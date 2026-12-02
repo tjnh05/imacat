@@ -23,6 +23,11 @@
   #deathTxt{left:50%;top:42%;transform:translate(-50%,-50%);font-size:44px;color:#fff;display:none;z-index:21;letter-spacing:6px;}
   #vignette{position:fixed;inset:0;pointer-events:none;z-index:9;box-shadow:inset 0 0 120px rgba(120,60,20,.35);opacity:0;transition:opacity .5s;}
   #invBadge{left:50%;top:8%;transform:translateX(-50%);font-size:15px;color:#8ff;background:rgba(0,60,80,.6);padding:5px 14px;border-radius:14px;display:none;}
+  #compass{left:50%;top:0;transform:translateX(-50%);width:72%;height:36px;background:rgba(0,0,0,.45);border-radius:0 0 12px 12px;overflow:hidden;}
+  #compass .tick{position:absolute;bottom:0;left:50%;width:2px;height:12px;background:#ffd76a;transform:translateX(-50%);}
+  .cmp-item{position:absolute;top:14px;transform:translateX(-50%);font-size:13px;white-space:nowrap;}
+  .cmp-card{top:4px;color:#aaa;font-size:11px;}
+  #questPanel{right:16px;top:96px;font-size:13px;background:rgba(0,0,0,.5);padding:8px 12px;border-radius:10px;line-height:1.7;max-width:230px;}
   #start{position:fixed;inset:0;background:rgba(10,8,6,.88);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;cursor:pointer;}
   #start h1{font-size:40px;margin:0 0 8px;color:#ffd76a;letter-spacing:4px;}
   #start p{max-width:640px;line-height:1.9;font-size:15px;color:#ddd;margin:6px 0;}
@@ -37,6 +42,7 @@
   <b>F</b> 攻击奶奶（空手=猫爪拍，也能拍倒她）<br>
   <b>E</b> 拿起/戴上/推落杯子 &nbsp; <b>Q</b> 放下武器<br>
   <b>C</b> 压低身子钻家具底 &nbsp; <b>M</b> 切换午夜模式<br>
+  <b>, / .</b> 降低/提高鼠标灵敏度（当前 <b id="sensVal"></b>）<br>
   小心奶奶的平底锅，被拍到立刻重开！<br>
   只有<b>五级头（防爆头盔）</b>能挡一次锅，20%概率刷新
 </div>
@@ -46,6 +52,8 @@
 <div class="hud" id="weaponBadge"></div>
 <div class="hud" id="invBadge">重生无敌中…</div>
 <div class="hud" id="achBadge" style="right:16px;bottom:14px;font-size:13px;background:rgba(80,60,10,.7);border:1px solid #fc6;padding:5px 12px;border-radius:10px;display:none;"></div>
+<div class="hud" id="compass"><div class="tick"></div></div>
+<div class="hud" id="questPanel"></div>
 <div class="hud" id="deathTxt">喵呜——</div>
 <div id="deathFx"></div>
 <div id="vignette"></div>
@@ -86,6 +94,7 @@ const CFG = {
   grandmaStun: 2,                 // 杯子落地后奶奶停顿
   wakeDist: 1.0, sneakDist: 1.5,  // 午夜：惊醒距离 / 潜行成就距离
   surviveAfterBlock: 10,          // 挡锅后存活成就
+  mouseSens: 0.0018, turnSmooth: 20, bobAmp: 0.006,  // 手感：灵敏度/转身平滑系数/手持晃动幅度
 };
 
 /* ================= 基础 ================= */
@@ -386,6 +395,7 @@ const player = {
   vel: new THREE.Vector3(),
   feet: 0, onGround: true,
   yaw: 0, pitch: 0,
+  tYaw: 0, tPitch: 0,            // 平滑转身的目标角度（鼠标直接改这里）
   held: null,            // 'pan' | 'cleaver' | null
   helmet: false,
   crouch: false,
@@ -418,8 +428,8 @@ addEventListener('keydown', e => { keys[e.code] = true; if (['Space','KeyE','Key
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('mousemove', e => {
   if (!locked) return;
-  player.yaw -= e.movementX * 0.0023;
-  player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch - e.movementY * 0.0023));
+  player.tYaw -= e.movementX * CFG.mouseSens;
+  player.tPitch = Math.max(-1.45, Math.min(1.45, player.tPitch - e.movementY * CFG.mouseSens));
 });
 const startEl = document.getElementById('start');
 startEl.addEventListener('click', () => renderer.domElement.requestPointerLock());
@@ -429,6 +439,17 @@ document.addEventListener('pointerlockchange', () => {
 });
 let pressed = {};
 addEventListener('keydown', e => { pressed[e.code] = true; });
+function renderSens() {
+  document.getElementById('sensVal').textContent = Math.round(CFG.mouseSens / 0.0018 * 100) + '%';
+}
+addEventListener('keydown', e => {
+  if (e.code === 'Comma' || e.code === 'Period') {
+    CFG.mouseSens = Math.max(0.0006, Math.min(0.004, CFG.mouseSens * (e.code === 'Comma' ? 0.85 : 1.18)));
+    renderSens();
+    toast('鼠标灵敏度：' + document.getElementById('sensVal').textContent);
+  }
+});
+renderSens();
 
 /* ================= HUD / 音效 ================= */
 function toast(txt, big = false) {
@@ -619,6 +640,7 @@ function catAttack() {
     else if (weapon === 'pan') { snd.clang(); toast('一锅拍在奶奶头上！'); unlock('kill_pan'); }
     else { tone(600, 100, 0.15, 'sawtooth', 0.3); toast('菜刀命中！（用掉了）'); unlock('kill_cleaver'); }
     G.state = 'ko'; G.koT = 2.5;
+    questDone(0); if (weapon === 'pan') questDone(1);
     aggroDropPanToFloor();
     // 反杀奖励：重置厨房锅（保证可循环玩）
     kitchenPan.enabled = true; kitchenPan.mesh.position.copy(kitchenPan.home); kitchenPan.mesh.visible = true;
@@ -715,7 +737,7 @@ function killCat() {
 function respawn() {
   player.pos.set(1.5, 0.62, 1.15);  // 奶奶的床上
   player.feet = 0.58; player.vel.set(0, 0, 0);
-  player.yaw = 0; player.pitch = 0;
+  player.yaw = 0; player.pitch = 0; player.tYaw = 0; player.tPitch = 0;
   player.dead = false;
   player.invulnT = CFG.respawnInvuln;
   // 恢复武器位置（清掉奶奶掉落的锅等额外拾取物）
@@ -762,6 +784,7 @@ function unlock(id) {
   try { localStorage.setItem('imacat-ach', JSON.stringify(unlocked)); } catch (e) {}
   toast('成就解锁：' + ACH[id], true);
   updateAchBadge();
+  if (id === 'survive_block') questDone(2);
 }
 function updateAchBadge() {
   const n = Object.keys(unlocked).filter(k => unlocked[k]).length;
@@ -781,6 +804,61 @@ function onCupLanded(pos) {
       toast('奶奶停下来去捡杯子：「哪个杯杯…」');
     }
   }
+}
+
+/* ================= 目标清单（新手引导三段） ================= */
+const QUESTS = [
+  { text: '空手按 F，用猫爪拍倒奶奶一次', done: false },
+  { text: '按 E 抄起平底锅，再把她拍倒一次', done: false },
+  { text: '戴上五级头挡下一次锅击，并活过 10 秒', done: false },
+];
+const questEl = document.getElementById('questPanel');
+function renderQuests() {
+  questEl.innerHTML = '<b style="color:#ffd76a">目标</b><br>' + QUESTS.map(q =>
+    q.done ? '<span style="color:#8d8;text-decoration:line-through;opacity:.7">✔ ' + q.text + '</span>'
+           : '<span style="color:#fc6">→ ' + q.text + '</span>').join('<br>');
+}
+function questDone(i) {
+  if (!QUESTS[i] || QUESTS[i].done) return;
+  QUESTS[i].done = true;
+  renderQuests();
+  if (i < QUESTS.length - 1) {
+    toast('目标完成：' + QUESTS[i].text, true);
+    toast('下一个目标：' + QUESTS[i + 1].text);
+  } else {
+    toast('全部目标完成！接下来想怎么整奶奶就怎么整', true);
+  }
+}
+if (unlocked.kill_bare || unlocked.kill_pan || unlocked.kill_cleaver) QUESTS[0].done = true;
+if (unlocked.kill_pan) QUESTS[1].done = true;
+if (unlocked.survive_block) QUESTS[2].done = true;
+renderQuests();
+
+/* ================= 顶部罗盘条 ================= */
+const compassEl = document.getElementById('compass');
+function cmpMark(label, th, color, card) {
+  if (Math.abs(th) > 2.5) return '';
+  const x = Math.max(3, Math.min(97, 50 + th / Math.PI * 55));
+  return '<span class="cmp-item' + (card ? ' cmp-card' : '') + '" style="left:' + x + '%;color:' + color + '">' + label + '</span>';
+}
+function updateCompass() {
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  // θ>0 = 目标在视野右侧
+  const bd = (tx, tz) => Math.atan2(tz * fx - tx * fz, tx * fx + tz * fz);
+  let h = '<div class="tick"></div>';
+  h += cmpMark('北', bd(0, -1), '#aaa', true);
+  h += cmpMark('东', bd(1, 0), '#aaa', true);
+  h += cmpMark('南', bd(0, 1), '#aaa', true);
+  h += cmpMark('西', bd(-1, 0), '#aaa', true);
+  const gp = grandma.position;
+  const gd = Math.hypot(gp.x - player.pos.x, gp.z - player.pos.z);
+  h += cmpMark('奶奶 ' + gd.toFixed(1) + 'm', bd(gp.x - player.pos.x, gp.z - player.pos.z), '#ff8a7a');
+  h += cmpMark('厨房', bd(9.9 - player.pos.x, 0.5 - player.pos.z), '#8fd3ff');
+  h += cmpMark('床', bd(1.5 - player.pos.x, 1.15 - player.pos.z), '#9fda9f');
+  if (helmetItem && helmetItem.mesh.visible) {
+    h += cmpMark('五级头', bd(helmetItem.mesh.position.x - player.pos.x, helmetItem.mesh.position.z - player.pos.z), '#ffd76a');
+  }
+  compassEl.innerHTML = h;
 }
 
 /* ================= 低姿态 / 午夜模式 ================= */
@@ -814,11 +892,11 @@ function toggleNight() {
 /* ================= 主循环 ================= */
 let prev = performance.now();
 let started = false;
-function loop() {
-  requestAnimationFrame(loop);
-  const now = performance.now();
-  let dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+function frame(dt) {
   if (player.attackCD > 0) player.attackCD -= dt;
+  const lookK = Math.min(1, dt * CFG.turnSmooth);
+  player.yaw += (player.tYaw - player.yaw) * lookK;
+  player.pitch += (player.tPitch - player.pitch) * lookK;
   // 成就计时器
   if (blockTime && !player.dead && performance.now() - blockTime > CFG.surviveAfterBlock * 1000) {
     unlock('survive_block'); blockTime = 0;
@@ -828,14 +906,14 @@ function loop() {
       && player.pos.x > cc.x0 && player.pos.x < cc.x1 && player.pos.z > cc.z0 && player.pos.z < cc.z1);
     if (c) { underT += dt; if (underT > 0.8) unlock('sofa_crawl'); } else underT = 0;
   } else underT = 0;
-  if (!started) { renderer.render(scene, camera); return; }
-  if (!locked) { renderer.render(scene, camera); return; }
+  if (!started || !locked) { renderer.render(scene, camera); return; }
 
   if (!player.dead) updatePlayer(dt);
   updateGrandma(dt);
   updateDoor(dt);
   updateProps(dt);
   updateView(dt);
+  updateCompass();
   if (player.invulnT > 0) {
     player.invulnT -= dt;
     document.getElementById('invBadge').style.display = player.invulnT > 0 ? 'block' : 'none';
@@ -865,6 +943,12 @@ function loop() {
     camera.position.y += (Math.random()-0.5)*shakeAmp;
   }
   renderer.render(scene, camera);
+}
+function loop() {
+  requestAnimationFrame(loop);
+  const now = performance.now();
+  const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+  frame(dt);
 }
 function updatePlayer(dt) {
   const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
@@ -939,7 +1023,7 @@ function updateView(dt) {
   } else {
     // 走路晃动
     const mv = Math.hypot(player.vel.x, player.vel.z);
-    viewModel.position.y = -0.26 + Math.sin(performance.now() * 0.008) * 0.012 * Math.min(1, mv / 3);
+    viewModel.position.y = -0.26 + Math.sin(performance.now() * 0.008) * CFG.bobAmp * Math.min(1, mv / 3);
   }
   // 头盔候选点上的头盔微微旋转提示
   if (helmetItem) helmetItem.mesh.rotation.y += dt * 1.2;
@@ -962,7 +1046,11 @@ camera.rotation.set(0, 0, 0, 'YXZ');
 // 调试钩子（自动化验证用，不影响玩法）
 window.__G = { CFG, player, grandma, G, pickables, rollHelmet, killCat, aggro, camera, THREE,
   catAttack, tryPickup, dropHeld, panHit, toggleCrouch, toggleNight, unlock, ACH, props,
+  QUESTS, questDone, updateCompass, compassEl, questEl,
+  setLook: (y, p) => { player.yaw = player.tYaw = y; player.pitch = player.tPitch = (p === undefined ? player.pitch : p); },
   debugRun: v => { started = true; locked = !!v; },
+  frame,
+  burst: s => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) frame(1 / 60); },
   get helmetItem() { return helmetItem; },
   get night() { return night; },
   get unlocked() { return unlocked; } };
