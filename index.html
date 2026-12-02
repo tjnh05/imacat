@@ -35,7 +35,8 @@
 <div class="hud" id="keys">
   <b>WASD</b> 移动 &nbsp; <b>Shift</b> 冲刺 &nbsp; <b>空格</b> 跳<br>
   <b>F</b> 攻击奶奶（空手=猫爪拍，也能拍倒她）<br>
-  <b>E</b> 拿起/戴上 &nbsp; <b>Q</b> 放下武器<br>
+  <b>E</b> 拿起/戴上/推落杯子 &nbsp; <b>Q</b> 放下武器<br>
+  <b>C</b> 压低身子钻家具底 &nbsp; <b>M</b> 切换午夜模式<br>
   小心奶奶的平底锅，被拍到立刻重开！<br>
   只有<b>五级头（防爆头盔）</b>能挡一次锅，20%概率刷新
 </div>
@@ -44,6 +45,7 @@
 <div class="hud" id="helmetBadge">🪖 五级头 ×1（可挡一次锅）</div>
 <div class="hud" id="weaponBadge"></div>
 <div class="hud" id="invBadge">重生无敌中…</div>
+<div class="hud" id="achBadge" style="right:16px;bottom:14px;font-size:13px;background:rgba(80,60,10,.7);border:1px solid #fc6;padding:5px 12px;border-radius:10px;display:none;"></div>
 <div class="hud" id="deathTxt">喵呜——</div>
 <div id="deathFx"></div>
 <div id="vignette"></div>
@@ -53,7 +55,8 @@
      沙发、电脑、桌子……全都是你的游乐场。</p>
   <p>提示：<b style="color:#ffd76a">按 F 可以攻击奶奶</b>——空手就是帅气的猫爪拍。<br>
      但她会抄起平底锅追你，被拍到 = 立刻在奶奶床上重生。<br>
-     厨房有平底锅和菜刀，房间里还有 20% 概率刷出三角洲五级头（能挡一次锅）。</p>
+     厨房有平底锅和菜刀，房间里还有 20% 概率刷出三角洲五级头（能挡一次锅）。<br>
+     <b style="color:#ffd76a">C 键</b>压低身子钻沙发底逃生，<b style="color:#ffd76a">M 键</b>切到午夜模式偷偷靠近打盹的奶奶，<b style="color:#ffd76a">E 键</b>还能把杯子推下桌！</p>
   <div class="go">点击开始（锁定鼠标）</div>
 </div>
 
@@ -78,6 +81,11 @@ const CFG = {
   houseW: 12, houseD: 8, wallH: 3,
   doorGap: [1.0, 2.05],           // 卧室门洞 x 范围（z=3 墙）
   doorOpenDist: 2.0,              // 碰近即开门
+  crawlEye: 0.16, crawlSpeed: 0.55, crawlClear: 0.22,  // 钻底：视线高度/速度系数/可通过净空
+  pushRange: 1.2,                 // E 主动推落物件距离
+  grandmaStun: 2,                 // 杯子落地后奶奶停顿
+  wakeDist: 1.0, sneakDist: 1.5,  // 午夜：惊醒距离 / 潜行成就距离
+  surviveAfterBlock: 10,          // 挡锅后存活成就
 };
 
 /* ================= 基础 ================= */
@@ -94,7 +102,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 document.getElementById('app').appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xffe8c8, 0x554433, 0.55));
+const hemi = new THREE.HemisphereLight(0xffe8c8, 0x554433, 0.55); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffdfb0, 1.1);
 sun.position.set(8, 10, 10); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -166,9 +174,11 @@ box(CFG.doorGap[0], WH, 0.12, mat.wall, CFG.doorGap[0]/2, WH/2, 3, {noShadow:tru
 box(Math.max(0,(3-CFG.doorGap[1])), WH, 0.12, mat.wall, (CFG.doorGap[1]+3)/2, WH/2, 3, {noShadow:true});
 box(0.12, WH, 3, mat.wall, 3, WH/2, 1.5, {noShadow:true}); // 卧室东墙 x=3
 // 窗（假发光面）
+const windowMats = [];
 function windowFx(x, z, ry, w=1.8) {
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.2),
-    new THREE.MeshStandardMaterial({ color:0x9ec7e8, emissive:0x87b5dd, emissiveIntensity:0.8 }));
+  const wm = new THREE.MeshStandardMaterial({ color:0x9ec7e8, emissive:0x87b5dd, emissiveIntensity:0.8 });
+  windowMats.push(wm);
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.2), wm);
   g.position.set(x, 1.7, z); g.rotation.y = ry; scene.add(g);
   const f = new THREE.Mesh(new THREE.BoxGeometry(w+0.2, 0.08, 0.08), mat.darkWood);
   f.position.set(x, 1.06, z); f.rotation.y = ry; scene.add(f);
@@ -193,17 +203,21 @@ let doorOpen = 0; // 0..1
 function sofa(x, z, ry) {
   const g = new THREE.Group(); scene.add(g); g.position.set(x, 0, z); g.rotation.y = ry;
   const t = (mesh) => { mesh.castShadow=true; mesh.receiveShadow=true; g.add(mesh); return mesh; };
-  const base = t(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 0.9), mat.sofa)); base.position.y = 0.32;
-  const back = t(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.65, 0.25), mat.sofa)); back.position.set(0, 0.75, -0.45);
-  const a1 = t(new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.6, 0.9), mat.sofa)); a1.position.set(-1.1, 0.55, 0);
+  const base = t(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 0.9), mat.sofa)); base.position.y = 0.475; // 底部留 0.25 净空可钻
+  const legM = new THREE.BoxGeometry(0.08, 0.25, 0.08);
+  for (const [lx, lz] of [[-1.0,-0.35],[1.0,-0.35],[1.0,0.35],[-1.0,0.35]]) {
+    const leg = t(new THREE.Mesh(legM, mat.darkWood)); leg.position.set(lx, 0.125, lz);
+  }
+  const back = t(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.65, 0.25), mat.sofa)); back.position.set(0, 1.02, -0.45);
+  const a1 = t(new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.6, 0.9), mat.sofa)); a1.position.set(-1.1, 0.82, 0);
   const a2 = a1.clone(); a2.position.x = 1.1;
-  const c1 = t(new THREE.Mesh(new THREE.BoxGeometry(1, 0.16, 0.75), mat.cushion)); c1.position.set(-0.52, 0.6, 0.02);
+  const c1 = t(new THREE.Mesh(new THREE.BoxGeometry(1, 0.16, 0.75), mat.cushion)); c1.position.set(-0.52, 0.78, 0.02);
   const c2 = c1.clone(); c2.position.x = 0.52;
   // 世界 AABB
   const s = Math.sin(ry), c = Math.cos(ry);
   const pts = [[-1.2,-0.6],[1.2,-0.6],[1.2,0.6],[-1.2,0.6]].map(([px,pz])=>[px*c-pz*s+x, px*s+pz*c+z]);
   colliders.push({ x0:Math.min(...pts.map(p=>p[0])), x1:Math.max(...pts.map(p=>p[0])),
-                   z0:Math.min(...pts.map(p=>p[1])), z1:Math.max(...pts.map(p=>p[1])), top:0.55, stand:true });
+                   z0:Math.min(...pts.map(p=>p[1])), z1:Math.max(...pts.map(p=>p[1])), top:0.7, bottom:0.25, stand:true });
 }
 sofa(8, 5.6, Math.PI);          // 面向电视（电视在南墙？-> 让电视在北）
 sofa(5.2, 5.9, 0);
@@ -215,8 +229,11 @@ const tvGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.78),
   new THREE.MeshStandardMaterial({ color:0x0b1c33, emissive:0x3f7fd0, emissiveIntensity:1.4 }));
 tvGlow.position.set(8, 1.05, 0.5); scene.add(tvGlow);
 
-// 茶几
-box(1.1, 0.42, 0.65, mat.wood, 6.6, 0.21, 5.2);
+// 茶几（板+四腿，底下可钻）
+box(1.1, 0.06, 0.65, mat.wood, 6.6, 0.42, 5.2, {collide:false});
+for (const [lx, lz] of [[-0.5,-0.27],[0.5,-0.27],[0.5,0.27],[-0.5,0.27]])
+  box(0.06, 0.39, 0.06, mat.darkWood, 6.6+lx, 0.195, 5.2+lz, {collide:false});
+colliders.push({ x0:6.05, x1:7.15, z0:4.875, z1:5.525, top:0.45, bottom:0.36, stand:true });
 // 地毯
 const rug = new THREE.Mesh(new THREE.CircleGeometry(1.5, 24), mat.rug);
 rug.rotation.x = -Math.PI/2; rug.position.set(6.6, 0.01, 5.2); rug.receiveShadow = true; scene.add(rug);
@@ -240,7 +257,10 @@ catBed.position.set(4.4, 0.07, 6.8); catBed.receiveShadow = true; scene.add(catB
 // ---- 厨房（东北角） ----
 box(2.6, 0.9, 0.7, mat.white, 10.6, 0.45, 0.5);            // 灶台柜（菜刀放上面）
 box(0.9, 0.03, 0.6, mat.black, 11.3, 0.915, 0.5, {stand:false}); // 灶
-box(2.4, 1.0, 0.8, mat.wood, 10, 0.5, 5.2);                 // 餐桌
+box(2.4, 0.08, 0.8, mat.wood, 10, 0.96, 5.2, {collide:false});   // 餐桌面板
+for (const [lx, lz] of [[-1.1,-0.35],[1.1,-0.35],[1.1,0.35],[-1.1,0.35]])
+  box(0.1, 0.92, 0.1, mat.darkWood, 10+lx, 0.46, 5.2+lz, {collide:false});
+colliders.push({ x0:8.8, x1:11.2, z0:4.8, z1:5.6, top:1.0, bottom:0.92, stand:false });
 box(0.5, 0.45, 0.5, mat.wood, 11.3, 0.225, 5.2, {top:0.45}); // 餐凳（矮）
 // 锅架（小立架，平底锅原版摆放处）
 box(0.5, 1.1, 0.4, mat.darkWood, 8.9, 0.55, 0.45);
@@ -257,7 +277,7 @@ const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.14, 0.36), M(0xf5e6c8
 pillow.position.set(1.5, 0.62, 0.45); scene.add(pillow);
 box(1.4, 1.0, 0.1, mat.darkWood, 1.5, 0.5, 0.15);           // 床头板
 box(0.8, 1.9, 0.5, mat.darkWood, 2.6, 0.95, 0.4);           // 衣柜
-const night = box(0.4, 0.45, 0.4, mat.wood, 0.45, 0.22, 1.9);
+const nightstand = box(0.4, 0.45, 0.4, mat.wood, 0.45, 0.22, 1.9);
 // 纸箱（头盔候选点）
 box(0.7, 0.5, 0.7, mat.box, 2.55, 0.25, 2.5);
 const box2 = box(0.6, 0.45, 0.6, mat.box, 11.4, 0.225, 7.3);
@@ -277,9 +297,9 @@ const props = [];
 function cup(x, y, z) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.11, 10), M(0xd05050, 0.6));
   m.position.set(x, y, z); m.castShadow = true; scene.add(m);
-  props.push({ mesh:m, home:new THREE.Vector3(x, y, z), fallen:false, vy:0, t:0 });
+  props.push({ mesh:m, home:new THREE.Vector3(x, y, z), fallen:false, landed:false, vy:0 });
 }
-cup(6.4, 0.475, 5.1); cup(6.8, 0.475, 5.35); cup(10.2, 1.025, 5.1); cup(0.7, 0.8, 5.0);
+cup(6.4, 0.505, 5.1); cup(6.8, 0.505, 5.35); cup(10.2, 1.035, 5.1); cup(0.7, 0.835, 5.0);
 
 /* ================= 奶奶 ================= */
 const grandma = new THREE.Group();
@@ -368,6 +388,7 @@ const player = {
   yaw: 0, pitch: 0,
   held: null,            // 'pan' | 'cleaver' | null
   helmet: false,
+  crouch: false,
   invulnT: 0,
   dead: false,
   swingT: -1,
@@ -443,9 +464,10 @@ const snd = {
 };
 
 /* ================= 碰撞 ================= */
-function resolve(pos, radius, fromY, stepH) {
+function resolve(pos, radius, fromY, stepH, crouch) {
   for (const c of colliders) {
     if (c.dynamic && doorOpen > 0.6) continue;
+    if (crouch && c.bottom !== undefined && c.bottom >= CFG.crawlClear) continue; // 钻过家具底下
     if (c.top <= fromY + stepH) continue;            // 矮的可站上去
     if (c.top <= 0.05) continue;
     const cx = Math.max(c.x0, Math.min(pos.x, c.x1));
@@ -478,7 +500,7 @@ function supportHeight(x, z, feetY) {
 
 /* ================= 奶奶 AI ================= */
 const G = {
-  state: 'patrol', t: 0, wp: 0, cd: 0, faceYaw: 0, koT: 0, blockedT: 0, lastPos: new THREE.Vector3(),
+  state: 'patrol', t: 0, wp: 0, cd: 0, faceYaw: 0, koT: 0, blockedT: 0, stunT: 0, lastPos: new THREE.Vector3(),
   patrolPts: [ [10, 3.2], [8.2, 4.6], [6.5, 3.2], [4, 4.5], [3.6, 2.2], [6.5, 6.2], [10, 6.2], [10.8, 1.8] ],
 };
 function grandmaSpeed() { return G.state === 'chase' ? CFG.grandmaChase : CFG.grandmaPatrol; }
@@ -499,6 +521,21 @@ function updateGrandma(dt) {
     }
     return;
   }
+  if (G.state === 'sleep') {
+    gmParts.handPan.visible = false;
+    const d = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
+    if (!player.dead) {
+      if (d < CFG.wakeDist) {
+        G.state = 'patrol';
+        toast('奶奶被你惊醒了！「小猫咪别跑！」');
+        tone(300, 500, 0.2, 'sine', 0.2);
+      } else if (d < CFG.sneakDist) {
+        unlock('midnight_sneak');
+      }
+    }
+    return;
+  }
+  if (G.stunT > 0) { G.stunT -= dt; return; }
   let target = null;
   if (G.state === 'chase') {
     target = { x: player.pos.x, z: player.pos.z };
@@ -558,6 +595,8 @@ function panHit() {
     snd.clang();
     toast('哐！！五级头挡下了这一锅，头盔碎了！', true);
     cameraShake(0.05, 0.5);
+    unlock('helmet_block');
+    blockTime = performance.now();
     return;
   }
   killCat();
@@ -573,11 +612,12 @@ function catAttack() {
   const toG = new THREE.Vector3(grandma.position.x - player.pos.x, 0, grandma.position.z - player.pos.z).normalize();
   const inFront = facing.dot(toG) > 0.4;
   const hit = G.state !== 'ko' && gd < CFG.attackRange && inFront;
-  if (player.held === 'cleaver' && hit) consumeCleaver();
+  const weapon = player.held;
+  if (weapon === 'cleaver' && hit) consumeCleaver();
   if (hit) {
-    if (!player.held) { snd.paw(); toast('猫爪拍！啪！'); }
-    else if (player.held === 'pan') { snd.clang(); toast('一锅拍在奶奶头上！'); }
-    else { tone(600, 100, 0.15, 'sawtooth', 0.3); toast('菜刀命中！（用掉了）'); }
+    if (!weapon) { snd.paw(); toast('猫爪拍！啪！'); unlock('kill_bare'); }
+    else if (weapon === 'pan') { snd.clang(); toast('一锅拍在奶奶头上！'); unlock('kill_pan'); }
+    else { tone(600, 100, 0.15, 'sawtooth', 0.3); toast('菜刀命中！（用掉了）'); unlock('kill_cleaver'); }
     G.state = 'ko'; G.koT = 2.5;
     aggroDropPanToFloor();
     // 反杀奖励：重置厨房锅（保证可循环玩）
@@ -613,7 +653,7 @@ function tryPickup() {
             + Math.abs(player.pos.y - p.mesh.position.y) * 0.5;
     if (d < bd) { bd = d; best = p; }
   }
-  if (!best) return;
+  if (!best) { pushProp(); return; }
   if (best.type === 'helmet') {
     player.helmet = true; best.enabled = false; scene.remove(best.mesh); helmetItem = null;
     document.getElementById('helmetBadge').style.display = 'block';
@@ -623,6 +663,19 @@ function tryPickup() {
     player.held = best.type; best.enabled = false; best.mesh.visible = false;
     setHeld(best.type); snd.pickup();
     toast(best.type === 'cleaver' ? '叼起菜刀（一次性，用完就没了）' : '叼起平底锅！');
+  }
+}
+function pushProp() {
+  const eye = player.feet + (player.crouch ? CFG.crawlEye : CFG.catEye);
+  for (const pr of props) {
+    if (pr.fallen) continue;
+    const d = Math.hypot(player.pos.x - pr.mesh.position.x, player.pos.z - pr.mesh.position.z);
+    if (d < CFG.pushRange && Math.abs(pr.mesh.position.y - eye) < 1.0) {
+      pr.fallen = true; pr.vy = 0.5;
+      tone(500, 300, 0.08, 'triangle', 0.15);
+      toast('一爪把杯子推下桌！');
+      return;
+    }
   }
 }
 function dropHeld(atFeet = true) {
@@ -641,11 +694,15 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE') tryPickup();
   if (e.code === 'KeyQ') { dropHeld(true); }
   if (e.code === 'KeyF') catAttack();
+  if (e.code === 'KeyC') toggleCrouch();
+  if (e.code === 'KeyM') toggleNight();
 });
 
 /* ================= 死亡 / 重生 ================= */
 function killCat() {
   player.dead = true;
+  blockTime = 0;
+  unlock('first_death');
   snd.meowDeath();
   document.getElementById('deathFx').style.opacity = 1;
   const dt2 = document.getElementById('deathTxt'); dt2.style.display = 'block';
@@ -685,6 +742,75 @@ function respawn() {
 let shakeAmp = 0, shakeT = 0;
 function cameraShake(amp, dur) { shakeAmp = amp; shakeT = dur; }
 
+/* ================= 成就 ================= */
+const ACH = {
+  first_death:    '一锅升天：第一次被平底锅拍死',
+  kill_bare:      '猫爪无敌：空手猫爪拍倒奶奶',
+  kill_pan:       '以锅还锅：用平底锅拍倒奶奶',
+  kill_cleaver:   '菜刀传说：用菜刀拍倒奶奶',
+  helmet_block:   '铁头功：五级头挡下一次平底锅',
+  survive_block:  '劫后余生：挡锅后 10 秒内没死',
+  cup_chaos:      '混乱制造者：累计弄落 3 个杯子',
+  sofa_crawl:     '猫的下盘：钻进家具底下',
+  midnight_sneak: '午夜猫步：夜里悄悄靠近睡着的奶奶',
+};
+let unlocked = {};
+try { unlocked = JSON.parse(localStorage.getItem('imacat-ach') || '{}'); } catch (e) {}
+function unlock(id) {
+  if (unlocked[id]) return;
+  unlocked[id] = 1;
+  try { localStorage.setItem('imacat-ach', JSON.stringify(unlocked)); } catch (e) {}
+  toast('成就解锁：' + ACH[id], true);
+  updateAchBadge();
+}
+function updateAchBadge() {
+  const n = Object.keys(unlocked).filter(k => unlocked[k]).length;
+  const b = document.getElementById('achBadge');
+  b.style.display = 'block';
+  b.textContent = '成就 ' + n + '/' + Object.keys(ACH).length;
+}
+updateAchBadge();
+let cupsFallen = 0, blockTime = 0, underT = 0;
+function onCupLanded(pos) {
+  cupsFallen++;
+  if (cupsFallen >= 3) unlock('cup_chaos');
+  if (G.state === 'patrol' || G.state === 'chase') {
+    const d = Math.hypot(grandma.position.x - pos.x, grandma.position.z - pos.z);
+    if (d < 2.5) {
+      G.stunT = CFG.grandmaStun;
+      toast('奶奶停下来去捡杯子：「哪个杯杯…」');
+    }
+  }
+}
+
+/* ================= 低姿态 / 午夜模式 ================= */
+function toggleCrouch() {
+  player.crouch = !player.crouch;
+  toast(player.crouch ? '压低身子——可以钻到家具底下（会变慢）' : '站起来');
+}
+let night = false;
+function toggleNight() {
+  night = !night;
+  hemi.intensity = night ? 0.10 : 0.55;
+  sun.intensity = night ? 0.10 : 1.1;
+  lamp1.intensity = night ? 3 : 18;
+  lamp2.intensity = night ? 1.5 : 10;
+  lamp3.intensity = night ? 1.5 : 8;
+  scene.background.set(night ? 0x07060c : 0x1a1410);
+  scene.fog.color.copy(scene.background);
+  windowMats.forEach(m => m.emissiveIntensity = night ? 0.05 : 0.8);
+  if (night) {
+    if (G.state !== 'ko') {
+      grandma.position.set(5.0, 0, 4.9);
+      G.state = 'sleep';
+    }
+    toast('午夜了，奶奶在沙发边打盹……轻手轻脚', true);
+  } else {
+    if (G.state === 'sleep') G.state = 'patrol';
+    toast('天亮了，奶奶又开始巡逻');
+  }
+}
+
 /* ================= 主循环 ================= */
 let prev = performance.now();
 let started = false;
@@ -693,6 +819,15 @@ function loop() {
   const now = performance.now();
   let dt = Math.min(0.05, (now - prev) / 1000); prev = now;
   if (player.attackCD > 0) player.attackCD -= dt;
+  // 成就计时器
+  if (blockTime && !player.dead && performance.now() - blockTime > CFG.surviveAfterBlock * 1000) {
+    unlock('survive_block'); blockTime = 0;
+  }
+  if (player.crouch && !player.dead) {
+    const c = colliders.find(cc => cc.bottom !== undefined && cc.bottom >= CFG.crawlClear
+      && player.pos.x > cc.x0 && player.pos.x < cc.x1 && player.pos.z > cc.z0 && player.pos.z < cc.z1);
+    if (c) { underT += dt; if (underT > 0.8) unlock('sofa_crawl'); } else underT = 0;
+  } else underT = 0;
   if (!started) { renderer.render(scene, camera); return; }
   if (!locked) { renderer.render(scene, camera); return; }
 
@@ -722,7 +857,7 @@ function loop() {
   setPrompt(hint);
 
   camera.position.copy(player.pos);
-  camera.position.y = player.feet + CFG.catEye;
+  camera.position.y = player.feet + (player.crouch ? CFG.crawlEye : CFG.catEye);
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
   if (shakeT > 0) {
     shakeT -= dt;
@@ -741,18 +876,21 @@ function updatePlayer(dt) {
   if (keys['KeyD']) { ix -= r.x; iz -= r.z; }
   const len = Math.hypot(ix, iz);
   const sprint = keys['ShiftLeft'] || keys['ShiftRight'];
-  const spd = (sprint ? CFG.catSprint : CFG.catWalk) * (player.held ? 0.9 : 1);
+  const spd = (sprint ? CFG.catSprint : CFG.catWalk) * (player.held ? 0.9 : 1) * (player.crouch ? CFG.crawlSpeed : 1);
   if (len > 0) { ix /= len; iz /= len; }
   player.vel.x += (ix * spd - player.vel.x) * Math.min(1, dt * (len > 0 ? CFG.catAccel/2 : CFG.catFriction));
   player.vel.z += (iz * spd - player.vel.z) * Math.min(1, dt * (len > 0 ? CFG.catAccel/2 : CFG.catFriction));
   const next = new THREE.Vector3(player.pos.x + player.vel.x * dt, 0, player.pos.z + player.vel.z * dt);
-  resolve(next, CFG.catRadius, player.feet, 0.35);
+  resolve(next, CFG.catRadius, player.feet, 0.35, player.crouch);
   player.pos.x = next.x; player.pos.z = next.z;
   // 重力 / 跳跃 / 上家具
   const sup = supportHeight(player.pos.x, player.pos.z, player.feet);
   if (player.onGround) {
     player.feet = sup;
-    if (keys['Space']) { player.vel.y = CFG.jumpV; player.onGround = false; tone(600, 900, 0.08, 'sine', 0.12); }
+    if (keys['Space']) {
+      if (player.crouch) toggleCrouch();
+      player.vel.y = CFG.jumpV; player.onGround = false; tone(600, 900, 0.08, 'sine', 0.12);
+    }
     if (sup < player.feet - 0.3) player.onGround = false;
   }
   if (!player.onGround) {
@@ -779,12 +917,15 @@ function updateDoor(dt) {
 }
 function updateProps(dt) {
   for (const pr of props) {
-    if (pr.fallen && pr.t < 1) {
-      pr.t += dt * 2.5;
+    if (pr.fallen && !pr.landed) {
       pr.vy -= 5 * dt;
       pr.mesh.position.y += pr.vy * dt;
       pr.mesh.rotation.z += dt * 6;
-      if (pr.mesh.position.y <= 0.055) { pr.mesh.position.y = 0.055; pr.t = 1; tone(900, 500, 0.06, 'triangle', 0.1); }
+      if (pr.mesh.position.y <= 0.055) {
+        pr.mesh.position.y = 0.055; pr.landed = true;
+        tone(900, 500, 0.06, 'triangle', 0.1);
+        onCupLanded(pr.mesh.position);
+      }
     }
   }
 }
@@ -820,8 +961,11 @@ camera.rotation.set(0, 0, 0, 'YXZ');
 
 // 调试钩子（自动化验证用，不影响玩法）
 window.__G = { CFG, player, grandma, G, pickables, rollHelmet, killCat, aggro, camera, THREE,
-  catAttack, tryPickup, dropHeld, panHit,
-  get helmetItem() { return helmetItem; } };
+  catAttack, tryPickup, dropHeld, panHit, toggleCrouch, toggleNight, unlock, ACH, props,
+  debugRun: v => { started = true; locked = !!v; },
+  get helmetItem() { return helmetItem; },
+  get night() { return night; },
+  get unlocked() { return unlocked; } };
 
 renderer.render(scene, camera);
 loop();
