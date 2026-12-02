@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我是猫 · 奶奶版</title>
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;background:#000;font-family:"PingFang SC","Microsoft YaHei",sans-serif;}
+  #app{position:fixed;inset:0;}
+  .hud{position:fixed;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);user-select:none;pointer-events:none;z-index:10;}
+  #crosshair{left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 4px rgba(0,0,0,.6);}
+  #keys{left:14px;top:12px;font-size:13px;line-height:1.7;background:rgba(0,0,0,.35);padding:10px 14px;border-radius:10px;}
+  #keys b{color:#ffd76a;}
+  #prompt{left:50%;bottom:16%;transform:translateX(-50%);font-size:20px;background:rgba(0,0,0,.55);padding:8px 18px;border-radius:20px;display:none;}
+  #prompt b{color:#ffd76a;}
+  #toasts{left:50%;top:12%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;}
+  .toast{font-size:17px;background:rgba(0,0,0,.6);padding:7px 16px;border-radius:18px;animation:tfade 3.2s forwards;}
+  .toast.big{font-size:24px;color:#ffd76a;}
+  @keyframes tfade{0%{opacity:0;transform:translateY(8px)}8%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+  #helmetBadge{right:16px;top:14px;font-size:14px;background:rgba(40,90,40,.75);border:1px solid #9f9;padding:6px 12px;border-radius:10px;display:none;}
+  #weaponBadge{right:16px;top:52px;font-size:14px;background:rgba(60,60,90,.75);border:1px solid #aab;padding:6px 12px;border-radius:10px;display:none;}
+  #deathFx{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1s;z-index:20;}
+  #deathTxt{left:50%;top:42%;transform:translate(-50%,-50%);font-size:44px;color:#fff;display:none;z-index:21;letter-spacing:6px;}
+  #vignette{position:fixed;inset:0;pointer-events:none;z-index:9;box-shadow:inset 0 0 120px rgba(120,60,20,.35);opacity:0;transition:opacity .5s;}
+  #invBadge{left:50%;top:8%;transform:translateX(-50%);font-size:15px;color:#8ff;background:rgba(0,60,80,.6);padding:5px 14px;border-radius:14px;display:none;}
+  #start{position:fixed;inset:0;background:rgba(10,8,6,.88);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;cursor:pointer;}
+  #start h1{font-size:40px;margin:0 0 8px;color:#ffd76a;letter-spacing:4px;}
+  #start p{max-width:640px;line-height:1.9;font-size:15px;color:#ddd;margin:6px 0;}
+  #start .go{margin-top:22px;font-size:20px;background:#c0392b;padding:12px 34px;border-radius:30px;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="hud" id="crosshair"></div>
+<div class="hud" id="keys">
+  <b>WASD</b> 移动 &nbsp; <b>Shift</b> 冲刺 &nbsp; <b>空格</b> 跳<br>
+  <b>F</b> 攻击奶奶（空手=猫爪拍，也能拍倒她）<br>
+  <b>E</b> 拿起/戴上 &nbsp; <b>Q</b> 放下武器<br>
+  小心奶奶的平底锅，被拍到立刻重开！<br>
+  只有<b>五级头（防爆头盔）</b>能挡一次锅，20%概率刷新
+</div>
+<div class="hud" id="prompt"></div>
+<div class="hud" id="toasts"></div>
+<div class="hud" id="helmetBadge">🪖 五级头 ×1（可挡一次锅）</div>
+<div class="hud" id="weaponBadge"></div>
+<div class="hud" id="invBadge">重生无敌中…</div>
+<div class="hud" id="deathTxt">喵呜——</div>
+<div id="deathFx"></div>
+<div id="vignette"></div>
+<div id="start">
+  <h1>我是猫 · 奶奶版</h1>
+  <p>你是一只猫，和老奶奶住在一间舒适的小平房里。<br>
+     沙发、电脑、桌子……全都是你的游乐场。</p>
+  <p>提示：<b style="color:#ffd76a">按 F 可以攻击奶奶</b>——空手就是帅气的猫爪拍。<br>
+     但她会抄起平底锅追你，被拍到 = 立刻在奶奶床上重生。<br>
+     厨房有平底锅和菜刀，房间里还有 20% 概率刷出三角洲五级头（能挡一次锅）。</p>
+  <div class="go">点击开始（锁定鼠标）</div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ================= 可调数值（集中在此，改一行即可） ================= */
+const CFG = {
+  catWalk: 3.0, catSprint: 5.5, catAccel: 18, catFriction: 10,
+  catEye: 0.38, catRadius: 0.30, jumpV: 6.0, gravity: 20,
+  grandmaPatrol: 1.2, grandmaChase: 4.2,
+  grandmaAttackRange: 1.7, grandmaWindup: 0.45, grandmaAttackCD: 1.2,
+  chaseGiveUp: 15,
+  cleaverRespawn: 20,
+  attackRange: 2.2, attackCD: 0.6,
+  pickupRange: 2.2,
+  respawnInvuln: 3,
+  helmetChance: 0.20,
+  houseW: 12, houseD: 8, wallH: 3,
+  doorGap: [1.0, 2.05],           // 卧室门洞 x 范围（z=3 墙）
+  doorOpenDist: 2.0,              // 碰近即开门
+};
+
+/* ================= 基础 ================= */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1410);
+scene.fog = new THREE.Fog(0x1a1410, 18, 40);
+const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.05, 100);
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.getElementById('app').appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffe8c8, 0x554433, 0.55));
+const sun = new THREE.DirectionalLight(0xffdfb0, 1.1);
+sun.position.set(8, 10, 10); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left=-10; sun.shadow.camera.right=14; sun.shadow.camera.top=10; sun.shadow.camera.bottom=-10;
+scene.add(sun);
+const lamp1 = new THREE.PointLight(0xffc37a, 18, 9, 2); lamp1.position.set(6, 2.6, 5); scene.add(lamp1);
+const lamp2 = new THREE.PointLight(0xffd9a0, 10, 7, 2); lamp2.position.set(10.5, 2.6, 1.8); scene.add(lamp2);
+const lamp3 = new THREE.PointLight(0xffe0b0, 8, 6, 2); lamp3.position.set(1.5, 2.4, 1.5); scene.add(lamp3);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ================= 材质 ================= */
+const M = (c, r=0.8, g=0.2) => new THREE.MeshStandardMaterial({ color:c, roughness:r, metalness:g });
+const mat = {
+  floor: M(0x9a7653, 0.9), wall: M(0xe8d9bd, 0.95), ceil: M(0xd9cbb2, 0.95),
+  wood: M(0x7a5230, 0.8), darkWood: M(0x4a2f1a, 0.8),
+  sofa: M(0x6b8f71, 0.95), cushion: M(0x7da383, 0.95),
+  red: M(0xc0392b, 0.8), black: M(0x202225, 0.7),
+  screen: new THREE.MeshStandardMaterial({ color:0x0a0f18, emissive:0x2a64c8, emissiveIntensity:1.2, roughness:0.3 }),
+  metal: M(0x9aa0a8, 0.35, 0.85), steel: M(0xc8ccd2, 0.3, 0.9),
+  white: M(0xf5f0e6, 0.9), blanket: M(0xa8432f, 0.95),
+  skin: M(0xe8b98a, 0.9), hair: M(0xdadada, 0.9),
+  rug: M(0x8c3b2e, 1), plant: M(0x3f7a3a, 0.9), pot: M(0xb06a3a, 0.9),
+  box: M(0xb98a55, 1), tv: M(0x111318, 0.5),
+  helmet: M(0x4b5320, 0.6, 0.4), visor: M(0x22252a, 0.4, 0.6),
+};
+
+/* ================= 碰撞体（AABB） ================= */
+const colliders = []; // {x0,z0,x1,z1,top}
+function box(w, h, d, m, x, y, z, opts = {}) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = opts.noShadow ? false : true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  if (opts.collide !== false)
+    colliders.push({ x0:x-w/2, z0:z-d/2, x1:x+w/2, z1:z+d/2, top:h, stand:opts.stand !== false });
+  return mesh;
+}
+
+/* ================= 房子 ================= */
+const HW = CFG.houseW, HD = CFG.houseD, WH = CFG.wallH;
+// 地板（木纹条）
+const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(HW, HD), mat.floor);
+floorMesh.rotation.x = -Math.PI/2; floorMesh.position.set(HW/2, 0, HD/2); floorMesh.receiveShadow = true;
+scene.add(floorMesh);
+{ // 地板缝
+  const planks = new THREE.Group();
+  const pm = new THREE.LineBasicMaterial({ color:0x6f5136 });
+  for (let x = 0; x <= HW; x += 1) {
+    const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,0.001,0), new THREE.Vector3(x,0.001,HD)]);
+    planks.add(new THREE.Line(g, pm));
+  }
+  scene.add(planks);
+}
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(HW, HD), mat.ceil);
+ceil.rotation.x = Math.PI/2; ceil.position.set(HW/2, WH, HD/2); scene.add(ceil);
+
+// 外墙
+box(HW+0.3, WH, 0.15, mat.wall, HW/2, WH/2, 0.075, {noShadow:true});                 // 北
+box(HW+0.3, WH, 0.15, mat.wall, HW/2, WH/2, HD-0.075, {noShadow:true});               // 南
+box(0.15, WH, HD, mat.wall, 0.075, WH/2, HD/2, {noShadow:true});                      // 西
+box(0.15, WH, HD, mat.wall, HW-0.075, WH/2, HD/2, {noShadow:true});                   // 东
+// 卧室隔墙：z=3，x=0..3，留门洞 doorGap
+box(CFG.doorGap[0], WH, 0.12, mat.wall, CFG.doorGap[0]/2, WH/2, 3, {noShadow:true});
+box(Math.max(0,(3-CFG.doorGap[1])), WH, 0.12, mat.wall, (CFG.doorGap[1]+3)/2, WH/2, 3, {noShadow:true});
+box(0.12, WH, 3, mat.wall, 3, WH/2, 1.5, {noShadow:true}); // 卧室东墙 x=3
+// 窗（假发光面）
+function windowFx(x, z, ry, w=1.8) {
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.2),
+    new THREE.MeshStandardMaterial({ color:0x9ec7e8, emissive:0x87b5dd, emissiveIntensity:0.8 }));
+  g.position.set(x, 1.7, z); g.rotation.y = ry; scene.add(g);
+  const f = new THREE.Mesh(new THREE.BoxGeometry(w+0.2, 0.08, 0.08), mat.darkWood);
+  f.position.set(x, 1.06, z); f.rotation.y = ry; scene.add(f);
+}
+windowFx(5.5, HD-0.12, Math.PI); windowFx(9.5, HD-0.12, Math.PI); windowFx(HW-0.12, 5.5, -Math.PI/2);
+
+/* ---- 卧室门（碰一下自动打开） ---- */
+const doorPivot = new THREE.Group();
+doorPivot.position.set(CFG.doorGap[0], 0, 3);
+const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(CFG.doorGap[1]-CFG.doorGap[0]+0.05, 2.2, 0.08), mat.wood);
+doorMesh.position.set((CFG.doorGap[1]-CFG.doorGap[0])/2, 1.1, 0);
+doorMesh.castShadow = true;
+const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), mat.steel);
+knob.position.set(CFG.doorGap[1]-CFG.doorGap[0]-0.12, 1.05, 0.07);
+doorPivot.add(doorMesh); doorPivot.add(knob); scene.add(doorPivot);
+const doorCollider = { x0:CFG.doorGap[0], z0:2.94, x1:CFG.doorGap[1], z1:3.06, top:2.2, stand:false, dynamic:true };
+colliders.push(doorCollider);
+let doorOpen = 0; // 0..1
+
+/* ---- 家具 ---- */
+// 沙发（可跳上去）
+function sofa(x, z, ry) {
+  const g = new THREE.Group(); scene.add(g); g.position.set(x, 0, z); g.rotation.y = ry;
+  const t = (mesh) => { mesh.castShadow=true; mesh.receiveShadow=true; g.add(mesh); return mesh; };
+  const base = t(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 0.9), mat.sofa)); base.position.y = 0.32;
+  const back = t(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.65, 0.25), mat.sofa)); back.position.set(0, 0.75, -0.45);
+  const a1 = t(new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.6, 0.9), mat.sofa)); a1.position.set(-1.1, 0.55, 0);
+  const a2 = a1.clone(); a2.position.x = 1.1;
+  const c1 = t(new THREE.Mesh(new THREE.BoxGeometry(1, 0.16, 0.75), mat.cushion)); c1.position.set(-0.52, 0.6, 0.02);
+  const c2 = c1.clone(); c2.position.x = 0.52;
+  // 世界 AABB
+  const s = Math.sin(ry), c = Math.cos(ry);
+  const pts = [[-1.2,-0.6],[1.2,-0.6],[1.2,0.6],[-1.2,0.6]].map(([px,pz])=>[px*c-pz*s+x, px*s+pz*c+z]);
+  colliders.push({ x0:Math.min(...pts.map(p=>p[0])), x1:Math.max(...pts.map(p=>p[0])),
+                   z0:Math.min(...pts.map(p=>p[1])), z1:Math.max(...pts.map(p=>p[1])), top:0.55, stand:true });
+}
+sofa(8, 5.6, Math.PI);          // 面向电视（电视在南墙？-> 让电视在北）
+sofa(5.2, 5.9, 0);
+
+// 电视柜 + 电视（北墙）
+box(1.8, 0.5, 0.45, mat.darkWood, 8, 0.25, 0.45);
+box(1.5, 0.9, 0.08, mat.tv, 8, 1.05, 0.45);
+const tvGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 0.78),
+  new THREE.MeshStandardMaterial({ color:0x0b1c33, emissive:0x3f7fd0, emissiveIntensity:1.4 }));
+tvGlow.position.set(8, 1.05, 0.5); scene.add(tvGlow);
+
+// 茶几
+box(1.1, 0.42, 0.65, mat.wood, 6.6, 0.21, 5.2);
+// 地毯
+const rug = new THREE.Mesh(new THREE.CircleGeometry(1.5, 24), mat.rug);
+rug.rotation.x = -Math.PI/2; rug.position.set(6.6, 0.01, 5.2); rug.receiveShadow = true; scene.add(rug);
+
+// 书桌 + 电脑（西墙，客厅区）
+box(1.6, 0.06, 0.8, mat.wood, 0.95, 0.75, 4.9);            // 桌面
+box(0.06, 0.74, 0.7, mat.darkWood, 0.15, 0.37, 4.9);        // 侧板
+box(0.06, 0.74, 0.7, mat.darkWood, 1.75, 0.37, 4.9);
+colliders.pop(); colliders.pop();
+colliders.push({ x0:0.15, z0:4.5, x1:1.75, z1:5.3, top:0.78, stand:true });
+const mon = box(0.62, 0.4, 0.05, mat.tv, 0.9, 1.05, 4.7, {stand:false});
+const monScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.34), mat.screen);
+monScreen.position.set(0.9, 1.05, 4.73); scene.add(monScreen);
+box(0.36, 0.02, 0.14, mat.black, 0.9, 0.79, 5.1, {stand:false});   // 键盘
+box(0.4, 0.5, 0.4, mat.wood, 1.6, 0.25, 5.6);                       // 椅子（凳）
+
+// 猫窝（小毯子，非碰撞）
+const catBed = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.14, 16), M(0xd8a05a, 1));
+catBed.position.set(4.4, 0.07, 6.8); catBed.receiveShadow = true; scene.add(catBed);
+
+// ---- 厨房（东北角） ----
+box(2.6, 0.9, 0.7, mat.white, 10.6, 0.45, 0.5);            // 灶台柜（菜刀放上面）
+box(0.9, 0.03, 0.6, mat.black, 11.3, 0.915, 0.5, {stand:false}); // 灶
+box(2.4, 1.0, 0.8, mat.wood, 10, 0.5, 5.2);                 // 餐桌
+box(0.5, 0.45, 0.5, mat.wood, 11.3, 0.225, 5.2, {top:0.45}); // 餐凳（矮）
+// 锅架（小立架，平底锅原版摆放处）
+box(0.5, 1.1, 0.4, mat.darkWood, 8.9, 0.55, 0.45);
+
+// ---- 卧室（西南小间） ----
+// 床：1.9(长z)x1.4(宽x)，床头靠北墙
+box(1.4, 0.42, 1.9, mat.wood, 1.5, 0.21, 1.15);             // 床体
+const bedTop = { x0:0.8, z0:0.2, x1:2.2, z1:2.1, top:0.5, stand:true }; colliders.push(bedTop);
+const mattress = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.16, 1.84), mat.white);
+mattress.position.set(1.5, 0.5, 1.15); mattress.castShadow = true; scene.add(mattress);
+const blanketM = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.1, 1.2), mat.blanket);
+blanketM.position.set(1.5, 0.56, 1.45); scene.add(blanketM);
+const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.14, 0.36), M(0xf5e6c8, 1));
+pillow.position.set(1.5, 0.62, 0.45); scene.add(pillow);
+box(1.4, 1.0, 0.1, mat.darkWood, 1.5, 0.5, 0.15);           // 床头板
+box(0.8, 1.9, 0.5, mat.darkWood, 2.6, 0.95, 0.4);           // 衣柜
+const night = box(0.4, 0.45, 0.4, mat.wood, 0.45, 0.22, 1.9);
+// 纸箱（头盔候选点）
+box(0.7, 0.5, 0.7, mat.box, 2.55, 0.25, 2.5);
+const box2 = box(0.6, 0.45, 0.6, mat.box, 11.4, 0.225, 7.3);
+
+// 绿植 + 台灯装饰
+const plantG = new THREE.Group(); plantG.position.set(11.4, 0, 3.4); scene.add(plantG);
+{ const p = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.35, 10), mat.pot); p.position.y = 0.17;
+  const s = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 1), mat.plant); s.position.y = 0.65;
+  plantG.add(p); plantG.add(s); }
+{ const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.4, 8), mat.metal);
+  stand.position.set(0.45, 0.65, 1.9); scene.add(stand);
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.18, 12), M(0xffdca0, 0.7));
+  shade.position.set(0.45, 0.92, 1.9); scene.add(shade); }
+
+/* ---- 可蹭倒的小物件（杯子） ---- */
+const props = [];
+function cup(x, y, z) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.11, 10), M(0xd05050, 0.6));
+  m.position.set(x, y, z); m.castShadow = true; scene.add(m);
+  props.push({ mesh:m, home:new THREE.Vector3(x, y, z), fallen:false, vy:0, t:0 });
+}
+cup(6.4, 0.475, 5.1); cup(6.8, 0.475, 5.35); cup(10.2, 1.025, 5.1); cup(0.7, 0.8, 5.0);
+
+/* ================= 奶奶 ================= */
+const grandma = new THREE.Group();
+const gmParts = {};
+{
+  const t = (mesh, parent = grandma) => { mesh.castShadow = true; parent.add(mesh); return mesh; };
+  const body = t(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.75, 12), mat.red)); body.position.y = 1.05;
+  const skirt = t(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.3, 12), mat.red)); skirt.position.y = 0.72;
+  gmParts.legL = t(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.6, 0.16), mat.black)); gmParts.legL.position.set(-0.12, 0.3, 0);
+  gmParts.legR = t(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.6, 0.16), mat.black)); gmParts.legR.position.set(0.12, 0.3, 0);
+  const head = t(new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 16), mat.skin)); head.position.y = 1.62;
+  const bun = t(new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 12), mat.hair)); bun.position.set(0, 1.78, -0.06);
+  const hair = t(new THREE.Mesh(new THREE.SphereGeometry(0.195, 16, 16, 0, Math.PI*2, 0, Math.PI*0.55), mat.hair)); hair.position.y = 1.65;
+  const eyeL = t(new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 6), mat.black), head); eyeL.position.set(-0.06, 0.02, 0.18);
+  const eyeR = eyeL.clone(); eyeR.position.x = 0.06; head.add(eyeR);
+  const mouth = t(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.015, 0.02), M(0x833)), head); mouth.position.set(0, -0.07, 0.185);
+  gmParts.mouth = mouth;
+  // 手臂（右臂可抬）
+  const sh = new THREE.Group(); sh.position.set(-0.34, 1.38, 0); grandma.add(sh);
+  const armL = t(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, 0.1), mat.red), sh); armL.position.y = -0.28;
+  gmParts.armL = sh;
+  const sh2 = new THREE.Group(); sh2.position.set(0.34, 1.38, 0); grandma.add(sh2);
+  const armR = t(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.55, 0.1), mat.red), sh2); armR.position.y = -0.28;
+  const handPan = makePan(0.6); handPan.position.set(0, -0.6, 0.12); handPan.rotation.x = Math.PI/2 * 0.2;
+  sh2.add(handPan); handPan.visible = false;
+  gmParts.armR = sh2; gmParts.handPan = handPan;
+}
+grandma.position.set(10, 0, 3); scene.add(grandma);
+
+function makePan(scale = 1) {
+  const g = new THREE.Group();
+  const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.17*scale, 0.15*scale, 0.05*scale, 20), mat.metal);
+  const h = new THREE.Mesh(new THREE.BoxGeometry(0.05*scale, 0.03*scale, 0.28*scale), mat.black);
+  h.position.z = 0.28*scale;
+  pan.castShadow = h.castShadow = true;
+  g.add(pan); g.add(h);
+  return g;
+}
+function makeCleaver() {
+  const g = new THREE.Group();
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.012), mat.steel);
+  blade.position.y = 0.05;
+  const h = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.03), mat.darkWood);
+  h.position.y = -0.07;
+  blade.castShadow = h.castShadow = true;
+  g.add(blade); g.add(h);
+  return g;
+}
+function makeHelmet(scale = 1) {
+  const g = new THREE.Group();
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.24*scale, 20, 14, 0, Math.PI*2, 0, Math.PI*0.62), mat.helmet);
+  shell.castShadow = true;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.235*scale, 0.028*scale, 8, 24), M(0x2f3518, 0.6));
+  rim.rotation.x = Math.PI/2; rim.position.y = 0.02*scale;
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.36*scale, 0.1*scale, 0.02*scale), mat.visor);
+  visor.position.set(0, -0.02*scale, 0.22*scale);
+  g.add(shell); g.add(rim); g.add(visor);
+  return g;
+}
+
+/* ================= 可拾取物 ================= */
+const pickables = []; // {type:'pan'|'cleaver'|'helmet', mesh, home, enabled}
+function addPickable(type, mesh, x, y, z) {
+  mesh.position.set(x, y, z); scene.add(mesh);
+  const p = { type, mesh, home:new THREE.Vector3(x, y, z), enabled:true };
+  pickables.push(p); return p;
+}
+const kitchenPan = addPickable('pan', makePan(), 8.9, 1.18, 0.45);
+const cleaver = addPickable('cleaver', makeCleaver(), 10.9, 0.97, 0.5);
+let helmetItem = null;
+const helmetSpots = [ [2.55, 0.62, 2.5], [11.4, 0.55, 7.3], [0.45, 0.56, 1.9], [4.4, 0.24, 6.8] ];
+
+function rollHelmet() {
+  if (helmetItem) { scene.remove(helmetItem.mesh); helmetItem = null; }
+  if (Math.random() < CFG.helmetChance) {
+    const s = helmetSpots[Math.floor(Math.random()*helmetSpots.length)];
+    helmetItem = addPickable('helmet', makeHelmet(0.62), s[0], s[1], s[2]);
+  }
+}
+
+/* ================= 玩家状态 ================= */
+const player = {
+  pos: new THREE.Vector3(6.6, 0, 7.2),
+  vel: new THREE.Vector3(),
+  feet: 0, onGround: true,
+  yaw: 0, pitch: 0,
+  held: null,            // 'pan' | 'cleaver' | null
+  helmet: false,
+  invulnT: 0,
+  dead: false,
+  swingT: -1,
+  attackCD: 0,
+};
+
+/* 手持模型（挂在相机上） */
+const viewModel = new THREE.Group();
+viewModel.position.set(0.32, -0.26, -0.6);
+camera.add(viewModel); scene.add(camera);
+let heldMesh = null;
+function setHeld(type) {
+  while (viewModel.children.length) viewModel.remove(viewModel.children[0]);
+  heldMesh = null;
+  if (type === 'pan') { heldMesh = makePan(1.1); heldMesh.rotation.set(-0.4, 0.5, 0.2); }
+  if (type === 'cleaver') { heldMesh = makeCleaver(); heldMesh.rotation.set(0.3, -0.6, 0); }
+  if (heldMesh) viewModel.add(heldMesh);
+  const badge = document.getElementById('weaponBadge');
+  badge.style.display = type ? 'block' : 'none';
+  badge.textContent = type === 'pan' ? '手持：平底锅' : type === 'cleaver' ? '手持：菜刀（一次性）' : '';
+}
+
+/* ================= 输入 ================= */
+const keys = {};
+let locked = false;
+addEventListener('keydown', e => { keys[e.code] = true; if (['Space','KeyE','KeyQ','KeyF'].includes(e.code)) e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('mousemove', e => {
+  if (!locked) return;
+  player.yaw -= e.movementX * 0.0023;
+  player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch - e.movementY * 0.0023));
+});
+const startEl = document.getElementById('start');
+startEl.addEventListener('click', () => renderer.domElement.requestPointerLock());
+document.addEventListener('pointerlockchange', () => {
+  locked = !!document.pointerLockElement;
+  startEl.style.display = locked ? 'none' : 'flex';
+});
+let pressed = {};
+addEventListener('keydown', e => { pressed[e.code] = true; });
+
+/* ================= HUD / 音效 ================= */
+function toast(txt, big = false) {
+  const d = document.createElement('div');
+  d.className = 'toast' + (big ? ' big' : ''); d.textContent = txt;
+  document.getElementById('toasts').appendChild(d);
+  setTimeout(() => d.remove(), 3300);
+}
+const promptEl = document.getElementById('prompt');
+function setPrompt(html) {
+  if (html) { promptEl.innerHTML = html; promptEl.style.display = 'block'; }
+  else promptEl.style.display = 'none';
+}
+let actx = null;
+function tone(f0, f1, dur, type = 'sine', vol = 0.25) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, actx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), actx.currentTime + dur);
+    g.gain.setValueAtTime(vol, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+    o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+  } catch (e) {}
+}
+const snd = {
+  meowDeath: () => { tone(700, 200, 0.7, 'sawtooth', 0.3); },
+  clang:     () => { tone(1200, 700, 0.25, 'square', 0.3); },
+  paw:       () => { tone(300, 150, 0.12, 'triangle', 0.3); },
+  grandmaUp: () => { tone(200, 400, 0.3, 'sine', 0.2); },
+  pickup:    () => { tone(500, 800, 0.12, 'sine', 0.2); },
+  door:      () => { tone(150, 120, 0.15, 'triangle', 0.15); },
+};
+
+/* ================= 碰撞 ================= */
+function resolve(pos, radius, fromY, stepH) {
+  for (const c of colliders) {
+    if (c.dynamic && doorOpen > 0.6) continue;
+    if (c.top <= fromY + stepH) continue;            // 矮的可站上去
+    if (c.top <= 0.05) continue;
+    const cx = Math.max(c.x0, Math.min(pos.x, c.x1));
+    const cz = Math.max(c.z0, Math.min(pos.z, c.z1));
+    const dx = pos.x - cx, dz = pos.z - cz;
+    const d2 = dx*dx + dz*dz;
+    if (d2 < radius*radius) {
+      if (d2 > 1e-9) { const d = Math.sqrt(d2); const push = radius - d; pos.x += dx/d*push; pos.z += dz/d*push; }
+      else {
+        const l = pos.x - c.x0, r = c.x1 - pos.x, t = pos.z - c.z0, b = c.z1 - pos.z;
+        const m = Math.min(l, r, t, b);
+        if (m === l) pos.x = c.x0 - radius; else if (m === r) pos.x = c.x1 + radius;
+        else if (m === t) pos.z = c.z0 - radius; else pos.z = c.z1 + radius;
+      }
+    }
+  }
+  pos.x = Math.max(0.3, Math.min(HW-0.3, pos.x));
+  pos.z = Math.max(0.3, Math.min(HD-0.3, pos.z));
+}
+function supportHeight(x, z, feetY) {
+  let best = 0;
+  for (const c of colliders) {
+    if (!c.stand || c.top < 0.06) continue;
+    if (x >= c.x0 - 0.1 && x <= c.x1 + 0.1 && z >= c.z0 - 0.1 && z <= c.z1 + 0.1) {
+      if (c.top <= feetY + 0.26 && c.top > best) best = c.top;
+    }
+  }
+  return best;
+}
+
+/* ================= 奶奶 AI ================= */
+const G = {
+  state: 'patrol', t: 0, wp: 0, cd: 0, faceYaw: 0, koT: 0, blockedT: 0, lastPos: new THREE.Vector3(),
+  patrolPts: [ [10, 3.2], [8.2, 4.6], [6.5, 3.2], [4, 4.5], [3.6, 2.2], [6.5, 6.2], [10, 6.2], [10.8, 1.8] ],
+};
+function grandmaSpeed() { return G.state === 'chase' ? CFG.grandmaChase : CFG.grandmaPatrol; }
+function updateGrandma(dt) {
+  gmParts.handPan.visible = (G.state === 'chase');
+  gmParts.mouth.material = G.state === 'chase' ? M(0x801810, 0.8) : M(0x833, 0.9); // 生气嘴
+  if (G.state === 'ko') {
+    G.koT -= dt;
+    grandma.rotation.x = Math.min(Math.PI * 0.45, grandma.rotation.x + dt * 4);
+    grandma.position.y = -0.1;
+    if (G.koT <= 0) {
+      grandma.rotation.x = 0; grandma.position.y = 0;
+      G.state = 'patrol';
+      G.wp = G.patrolPts.findIndex(p => Math.hypot(p[0]-grandma.position.x, p[1]-grandma.position.z) < 4);
+      if (G.wp < 0) G.wp = 0;
+      snd.grandmaUp();
+      toast('奶奶爬起来，像没事一样继续巡逻…');
+    }
+    return;
+  }
+  let target = null;
+  if (G.state === 'chase') {
+    target = { x: player.pos.x, z: player.pos.z };
+    G.t -= dt;
+    if (G.t <= 0) { G.state = 'patrol'; toast('奶奶放弃了：「去吃饭！」'); }
+  } else {
+    const p = G.patrolPts[G.wp];
+    target = { x: p[0], z: p[1] };
+    if (Math.hypot(grandma.position.x - p[0], grandma.position.z - p[1]) < 0.4)
+      G.wp = Math.floor(Math.random() * G.patrolPts.length);
+  }
+  // 移动 + 碰撞滑移
+  const dx = target.x - grandma.position.x, dz = target.z - grandma.position.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist > 0.05) {
+    const sp = grandmaSpeed();
+    const step = new THREE.Vector3(grandma.position.x + dx/dist*sp*dt, 0, grandma.position.z + dz/dist*sp*dt);
+    const before = grandma.position.clone();
+    resolve(step, 0.4, 0, 0.05);
+    grandma.position.x = step.x; grandma.position.z = step.z;
+    if (grandma.position.distanceTo(before) < sp*dt*0.3) G.blockedT += dt; else G.blockedT = 0;
+    if (G.blockedT > 3 && G.state === 'chase') { // 卡住太久：绕一步
+      grandma.position.x += (Math.random()-0.5)*0.6; grandma.position.z += (Math.random()-0.5)*0.6;
+      resolve(grandma.position, 0.4, 0, 0.05); G.blockedT = 0;
+    }
+    G.faceYaw = Math.atan2(dx, dz);
+    gmParts.legL.rotation.x = Math.sin(performance.now()*0.012*(G.state==='chase'?1.8:1)) * 0.5;
+    gmParts.legR.rotation.x = -gmParts.legL.rotation.x;
+  }
+  grandma.rotation.y += (() => { let d = G.faceYaw - grandma.rotation.y; while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI; return d * Math.min(1, dt*8); })();
+
+  // 平底锅攻击
+  G.cd -= dt;
+  const pd = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
+  if (G.state === 'chase' && pd < CFG.grandmaAttackRange && G.cd <= 0) {
+    G.cd = CFG.grandmaAttackCD;
+    gmParts.armR.rotation.x = -1.8; // 举锅
+    setTimeout(() => {
+      if (G.state !== 'chase') return;
+      gmParts.armR.rotation.x = 0.4; // 拍下
+      const d2 = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
+      if (d2 < CFG.grandmaAttackRange + 0.2) panHit();
+    }, CFG.grandmaWindup * 1000);
+  }
+}
+function aggro() {
+  if (G.state === 'ko') return;
+  G.state = 'chase'; G.t = CFG.chaseGiveUp;
+  toast('奶奶生气了！平底锅警告！', true);
+  tone(400, 200, 0.3, 'square', 0.2);
+}
+function panHit() {
+  if (player.dead || player.invulnT > 0) return;
+  if (player.helmet) {
+    player.helmet = false;
+    document.getElementById('helmetBadge').style.display = 'none';
+    snd.clang();
+    toast('哐！！五级头挡下了这一锅，头盔碎了！', true);
+    cameraShake(0.05, 0.5);
+    return;
+  }
+  killCat();
+}
+
+/* ================= 猫的攻击 ================= */
+function catAttack() {
+  if (player.dead || player.attackCD > 0) return;
+  player.attackCD = CFG.attackCD;
+  player.swingT = 0;
+  const gd = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
+  const facing = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  const toG = new THREE.Vector3(grandma.position.x - player.pos.x, 0, grandma.position.z - player.pos.z).normalize();
+  const inFront = facing.dot(toG) > 0.4;
+  const hit = G.state !== 'ko' && gd < CFG.attackRange && inFront;
+  if (player.held === 'cleaver' && hit) consumeCleaver();
+  if (hit) {
+    if (!player.held) { snd.paw(); toast('猫爪拍！啪！'); }
+    else if (player.held === 'pan') { snd.clang(); toast('一锅拍在奶奶头上！'); }
+    else { tone(600, 100, 0.15, 'sawtooth', 0.3); toast('菜刀命中！（用掉了）'); }
+    G.state = 'ko'; G.koT = 2.5;
+    aggroDropPanToFloor();
+    // 反杀奖励：重置厨房锅（保证可循环玩）
+    kitchenPan.enabled = true; kitchenPan.mesh.position.copy(kitchenPan.home); kitchenPan.mesh.visible = true;
+  } else {
+    tone(220, 180, 0.08, 'triangle', 0.12); // 挥空
+  }
+}
+function consumeCleaver() {
+  cleaver.enabled = false; cleaver.mesh.visible = false;
+  player.held = null; setHeld(null);
+  setTimeout(() => {
+    if (!player.dead && !cleaver.enabled) {
+      cleaver.enabled = true; cleaver.mesh.visible = true; cleaver.mesh.position.copy(cleaver.home);
+      toast('菜刀的碎片被重置了，台面上又出现一把菜刀');
+    }
+  }, CFG.cleaverRespawn * 1000);
+}
+function aggroDropPanToFloor() {
+  // 奶奶的锅掉地上，可拾取
+  const p = makePan();
+  p.rotation.z = Math.PI/2;
+  addPickable('pan', p, grandma.position.x + 0.5, 0.06, grandma.position.z);
+}
+
+/* ================= 拾取 / 放下 ================= */
+function tryPickup() {
+  if (player.dead) return;
+  let best = null, bd = CFG.pickupRange;
+  for (const p of pickables) {
+    if (!p.enabled || !p.mesh.visible) continue;
+    const d = Math.hypot(player.pos.x - p.mesh.position.x, player.pos.z - p.mesh.position.z)
+            + Math.abs(player.pos.y - p.mesh.position.y) * 0.5;
+    if (d < bd) { bd = d; best = p; }
+  }
+  if (!best) return;
+  if (best.type === 'helmet') {
+    player.helmet = true; best.enabled = false; scene.remove(best.mesh); helmetItem = null;
+    document.getElementById('helmetBadge').style.display = 'block';
+    snd.pickup(); toast('戴上五级头！可抵挡一次平底锅');
+  } else {
+    if (player.held) dropHeld(true);
+    player.held = best.type; best.enabled = false; best.mesh.visible = false;
+    setHeld(best.type); snd.pickup();
+    toast(best.type === 'cleaver' ? '叼起菜刀（一次性，用完就没了）' : '叼起平底锅！');
+  }
+}
+function dropHeld(atFeet = true) {
+  if (!player.held) return;
+  const src = pickables.find(p => p.type === player.held && !p.enabled && !p.mesh.visible);
+  player.held = null; setHeld(null);
+  if (!src) return;
+  if (atFeet) {
+    src.mesh.visible = true; src.mesh.rotation.set(0, 0, 0);
+    src.mesh.position.set(player.pos.x + 0.4, 0.06, player.pos.z);
+    src.enabled = true;
+  }
+}
+addEventListener('keydown', e => {
+  if (!locked) return;
+  if (e.code === 'KeyE') tryPickup();
+  if (e.code === 'KeyQ') { dropHeld(true); }
+  if (e.code === 'KeyF') catAttack();
+});
+
+/* ================= 死亡 / 重生 ================= */
+function killCat() {
+  player.dead = true;
+  snd.meowDeath();
+  document.getElementById('deathFx').style.opacity = 1;
+  const dt2 = document.getElementById('deathTxt'); dt2.style.display = 'block';
+  setTimeout(() => {
+    respawn();
+    dt2.style.display = 'none';
+    document.getElementById('deathFx').style.opacity = 0;
+  }, 1600);
+}
+function respawn() {
+  player.pos.set(1.5, 0.62, 1.15);  // 奶奶的床上
+  player.feet = 0.58; player.vel.set(0, 0, 0);
+  player.yaw = 0; player.pitch = 0;
+  player.dead = false;
+  player.invulnT = CFG.respawnInvuln;
+  // 恢复武器位置（清掉奶奶掉落的锅等额外拾取物）
+  for (const p of pickables) {
+    if (p !== kitchenPan && p !== cleaver && p !== helmetItem) scene.remove(p.mesh);
+  }
+  for (const p of [kitchenPan, cleaver]) {
+    p.enabled = true; p.mesh.visible = true; p.mesh.position.copy(p.home); p.mesh.rotation.set(0,0,0);
+  }
+  pickables.length = 0;
+  pickables.push(kitchenPan, cleaver);
+  setHeld(null); player.held = null;
+  // 奶奶若还在卧室附近，送回客厅
+  if (grandma.position.x < 4 && grandma.position.z < 4) {
+    grandma.position.set(6.5, 0, 3.2);
+  }
+  if (G.state === 'ko') { G.koT = 0; }
+  // 20% 重刷五级头
+  rollHelmet();
+  toast('你在奶奶的床上醒来了…（3秒无敌）');
+}
+
+/* ================= 相机抖动 ================= */
+let shakeAmp = 0, shakeT = 0;
+function cameraShake(amp, dur) { shakeAmp = amp; shakeT = dur; }
+
+/* ================= 主循环 ================= */
+let prev = performance.now();
+let started = false;
+function loop() {
+  requestAnimationFrame(loop);
+  const now = performance.now();
+  let dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+  if (player.attackCD > 0) player.attackCD -= dt;
+  if (!started) { renderer.render(scene, camera); return; }
+  if (!locked) { renderer.render(scene, camera); return; }
+
+  if (!player.dead) updatePlayer(dt);
+  updateGrandma(dt);
+  updateDoor(dt);
+  updateProps(dt);
+  updateView(dt);
+  if (player.invulnT > 0) {
+    player.invulnT -= dt;
+    document.getElementById('invBadge').style.display = player.invulnT > 0 ? 'block' : 'none';
+    document.getElementById('vignette').style.opacity = player.invulnT > 0 ? 1 : 0;
+  } else document.getElementById('vignette').style.opacity = 0;
+
+  // 交互提示
+  let hint = '';
+  for (const p of pickables) {
+    if (!p.enabled || !p.mesh.visible) continue;
+    const d = Math.hypot(player.pos.x - p.mesh.position.x, player.pos.z - p.mesh.position.z);
+    if (d < CFG.pickupRange) {
+      hint = p.type === 'helmet' ? '按 <b>E</b> 戴上 <b>五级头（防爆头盔）</b>'
+           : p.type === 'pan' ? '按 <b>E</b> 拿起 <b>平底锅</b>'
+           : '按 <b>E</b> 拿起 <b>菜刀</b>（一次性）';
+      break;
+    }
+  }
+  setPrompt(hint);
+
+  camera.position.copy(player.pos);
+  camera.position.y = player.feet + CFG.catEye;
+  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  if (shakeT > 0) {
+    shakeT -= dt;
+    camera.position.x += (Math.random()-0.5)*shakeAmp;
+    camera.position.y += (Math.random()-0.5)*shakeAmp;
+  }
+  renderer.render(scene, camera);
+}
+function updatePlayer(dt) {
+  const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  const r = new THREE.Vector3(f.z, 0, -f.x);
+  let ix = 0, iz = 0;
+  if (keys['KeyW']) { ix += f.x; iz += f.z; }
+  if (keys['KeyS']) { ix -= f.x; iz -= f.z; }
+  if (keys['KeyA']) { ix += r.x; iz += r.z; }
+  if (keys['KeyD']) { ix -= r.x; iz -= r.z; }
+  const len = Math.hypot(ix, iz);
+  const sprint = keys['ShiftLeft'] || keys['ShiftRight'];
+  const spd = (sprint ? CFG.catSprint : CFG.catWalk) * (player.held ? 0.9 : 1);
+  if (len > 0) { ix /= len; iz /= len; }
+  player.vel.x += (ix * spd - player.vel.x) * Math.min(1, dt * (len > 0 ? CFG.catAccel/2 : CFG.catFriction));
+  player.vel.z += (iz * spd - player.vel.z) * Math.min(1, dt * (len > 0 ? CFG.catAccel/2 : CFG.catFriction));
+  const next = new THREE.Vector3(player.pos.x + player.vel.x * dt, 0, player.pos.z + player.vel.z * dt);
+  resolve(next, CFG.catRadius, player.feet, 0.35);
+  player.pos.x = next.x; player.pos.z = next.z;
+  // 重力 / 跳跃 / 上家具
+  const sup = supportHeight(player.pos.x, player.pos.z, player.feet);
+  if (player.onGround) {
+    player.feet = sup;
+    if (keys['Space']) { player.vel.y = CFG.jumpV; player.onGround = false; tone(600, 900, 0.08, 'sine', 0.12); }
+    if (sup < player.feet - 0.3) player.onGround = false;
+  }
+  if (!player.onGround) {
+    player.vel.y -= CFG.gravity * dt;
+    player.feet += player.vel.y * dt;
+    const s2 = supportHeight(player.pos.x, player.pos.z, player.feet);
+    if (player.feet <= s2) { player.feet = s2; player.vel.y = 0; player.onGround = true; }
+  }
+  // 蹭倒桌上物件
+  const moving = Math.hypot(player.vel.x, player.vel.z) > 1.2;
+  for (const pr of props) {
+    if (pr.fallen) continue;
+    const d = Math.hypot(player.pos.x - pr.mesh.position.x, player.pos.z - pr.mesh.position.z);
+    if (d < 0.55 && moving) { pr.fallen = true; pr.vy = 0.5; }
+  }
+}
+function updateDoor(dt) {
+  const near = Math.hypot(player.pos.x - 1.5, player.pos.z - 3) < CFG.doorOpenDist;
+  const target = near ? 1 : 0;
+  const was = doorOpen;
+  doorOpen += (target - doorOpen) * Math.min(1, dt * 6);
+  if (was < 0.05 && doorOpen > 0.05) snd.door();
+  doorPivot.rotation.y = -doorOpen * Math.PI * 0.55;
+}
+function updateProps(dt) {
+  for (const pr of props) {
+    if (pr.fallen && pr.t < 1) {
+      pr.t += dt * 2.5;
+      pr.vy -= 5 * dt;
+      pr.mesh.position.y += pr.vy * dt;
+      pr.mesh.rotation.z += dt * 6;
+      if (pr.mesh.position.y <= 0.055) { pr.mesh.position.y = 0.055; pr.t = 1; tone(900, 500, 0.06, 'triangle', 0.1); }
+    }
+  }
+}
+function updateView(dt) {
+  // 挥击动画
+  if (player.swingT >= 0) {
+    player.swingT += dt * 5;
+    const s = Math.sin(Math.min(1, player.swingT) * Math.PI);
+    viewModel.rotation.x = -s * 1.6;
+    if (player.swingT >= 1) { player.swingT = -1; viewModel.rotation.x = 0; }
+  } else {
+    // 走路晃动
+    const mv = Math.hypot(player.vel.x, player.vel.z);
+    viewModel.position.y = -0.26 + Math.sin(performance.now() * 0.008) * 0.012 * Math.min(1, mv / 3);
+  }
+  // 头盔候选点上的头盔微微旋转提示
+  if (helmetItem) helmetItem.mesh.rotation.y += dt * 1.2;
+}
+
+/* ================= 启动 ================= */
+startEl.addEventListener('click', () => {
+  if (!started) {
+    started = true;
+    rollHelmet();
+    setTimeout(() => toast('按 F 可以攻击奶奶（空手=猫爪拍）', true), 800);
+    setTimeout(() => toast('被平底锅拍到会立刻死掉哦，喵'), 3600);
+  }
+}, { once:false });
+
+// 初始相机（进入锁定前也能预览房间）
+camera.position.set(6.6, CFG.catEye, 7.2);
+camera.rotation.set(0, 0, 0, 'YXZ');
+
+// 调试钩子（自动化验证用，不影响玩法）
+window.__G = { CFG, player, grandma, G, pickables, rollHelmet, killCat, aggro, camera, THREE,
+  catAttack, tryPickup, dropHeld, panHit,
+  get helmetItem() { return helmetItem; } };
+
+renderer.render(scene, camera);
+loop();
+</script>
+</body>
+</html>
