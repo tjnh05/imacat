@@ -35,7 +35,7 @@
   #taskBtn{left:14px;bottom:14px;width:58px;height:58px;border-radius:16px;background:rgba(0,0,0,.55);border:1px solid #ffd76a;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;z-index:12;}
   #taskBtn:hover{background:rgba(60,45,10,.75);}
   #taskPanel{position:fixed;inset:0;background:rgba(10,8,6,.9);z-index:25;display:none;align-items:center;justify-content:center;}
-  #taskPanel .box{width:min(560px,92vw);max-height:76vh;background:#241d15;border:1px solid #ffd76a;border-radius:14px;padding:18px 22px;color:#fff;overflow:hidden;}
+  #taskPanel .box{width:min(560px,92vw);max-height:76vh;background:#241d15;border:1px solid #ffd76a;border-radius:14px;padding:18px 22px;color:#fff;overflow:auto;}
   #taskPanel h2{margin:0 0 4px;color:#ffd76a;font-size:26px;}
   #taskPanel .tip{opacity:.7;font-size:13px;margin:2px 0 12px;}
   #taskList .t{padding:10px 14px;border-radius:10px;margin:8px 0;background:rgba(255,255,255,.06);}
@@ -43,6 +43,13 @@
   #taskList .t.done b{color:#8d8;}
   #taskList .bar{height:6px;background:rgba(255,255,255,.15);border-radius:3px;margin-top:8px;}
   #taskList .bar i{display:block;height:100%;background:#ffd76a;border-radius:3px;}
+  #taskList .rw{font-size:12px;color:#fc6;opacity:.85;margin-top:5px;}
+  #furRow{margin-top:12px;border-top:1px dashed rgba(255,215,106,.4);padding-top:12px;font-size:15px;color:#ffd76a;}
+  #furSwatches{margin-left:12px;}
+  .fur{display:inline-block;width:26px;height:26px;border-radius:50%;margin:0 6px;cursor:pointer;pointer-events:auto;border:2px solid rgba(255,255,255,.25);vertical-align:middle;}
+  .fur:hover{border-color:#fff;}
+  .fur.sel{border-color:#ffd76a;box-shadow:0 0 8px #ffd76a;}
+  .fur.lock{filter:grayscale(1) brightness(.35);cursor:not-allowed;}
 </style>
 </head>
 <body>
@@ -54,7 +61,7 @@
   <b>E</b> 拿起/戴上/推落杯子 &nbsp; <b>Q</b> 把武器甩飞出去<br>
   奶奶看电视时：跳上双人沙发，按 <b>F</b> 戳遥控器的红色关机键<br>
   <b>C</b> 压低身子钻家具底 &nbsp; <b>M</b> 切换午夜模式<br>
-  <b>3</b> 灶台烤肉（开烤/翻面） &nbsp; <b>T</b> 打开任务页（左下角猫爪手表）<br>
+  <b>3</b> 灶台烤肉（开烤/翻面） &nbsp; <b>T</b> 任务页（↑↓浏览 · 1~6 换花色）<br>
   <b>, / .</b> 降低/提高鼠标灵敏度（当前 <b id="sensVal"></b>）<br>
   小心奶奶的平底锅，被拍到立刻重开！<br>
   只有<b>五级头（防爆头盔）</b>能挡一次锅，20%概率刷新
@@ -81,8 +88,9 @@
 </div>
 <div id="taskPanel"><div class="box">
   <h2>任务</h2>
-  <div class="tip">↑ / ↓ 浏览任务 · <b>T</b> 或点空白处关闭</div>
+  <div class="tip">↑ / ↓ 浏览任务 · 数字键 1~6 或点色块切换已解锁花色 · <b>T</b> 关闭</div>
   <div id="taskList"></div>
+  <div id="furRow"><b>外观</b><span id="furSwatches"></span></div>
 </div></div>
 <div class="hud" id="deathTxt">喵呜——</div>
 <div id="deathFx"></div>
@@ -95,7 +103,7 @@
      厨房有平底锅和菜刀，房间里还有 20% 概率刷出三角洲五级头（能挡一次锅）。<br>
      <b style="color:#ffd76a">C 键</b>压低身子钻沙发底逃生，<b style="color:#ffd76a">M 键</b>切到午夜模式偷偷靠近打盹的奶奶，<b style="color:#ffd76a">E 键</b>还能把杯子推下桌！<br>
      奶奶每隔 40 秒会坐到沙发上看<b style="color:#ffd76a">猫吃猫条</b>的照片轮播——跳上双人沙发按 <b style="color:#ffd76a">F</b> 戳遥控器红色关机键，她就起身走开了。<br>
-     沙发后面的灶台上有一口<b style="color:#ffd76a">焊死的平底锅</b>：按 <b style="color:#ffd76a">3</b> 开烤、再按 3 翻面，烤出金黄完美<b style="color:#ffd76a">烤肉</b>当上烤肉达人（烤糊了就别怪猫）。左下角<b style="color:#ffd76a">猫爪手表</b>能看任务进度。</p>
+     沙发后面的灶台上有一口<b style="color:#ffd76a">焊死的平底锅</b>：按 <b style="color:#ffd76a">3</b> 开烤、再按 3 翻面，烤出金黄完美<b style="color:#ffd76a">烤肉</b>当上烤肉达人——香味能让追你的奶奶罢手，烤糊了浓烟会把她引来发火。左下角<b style="color:#ffd76a">猫爪手表</b>看任务：完成任务解锁<b style="color:#ffd76a">猫花色</b>，空手时那只猫爪和电视里的猫片都会换色！</p>
   <div class="go">点击开始（锁定鼠标）</div>
 </div>
 
@@ -119,6 +127,10 @@ const CFG = {
   helmetChance: 0.20,
   houseW: 20, houseD: 11, wallH: 3,
   attackMasterNeed: 10,      // 任务：攻击达人 = 累计拍倒奶奶次数
+  dodgeNeed: 3,              // 任务：忍者猫 = 被追到奶奶放弃的存活次数
+  burnNeed: 5,               // 任务：祭品大师 = 烤糊次数
+  bbqSmokeAnger: 6,          // 烤糊时奶奶在此距离内会闻到烟味赶来发火
+  eatTime: 4,                // 完美烤肉后奶奶偷吃时长（秒）
   bbqRate: 2.5, bbqFlip: 9, bbqPerfect: [60, 90], bbqBurn: 110,  // 烤肉：被动火候/秒、按3翻面+、完美区间、烤糊阈值
   tvSitInterval: 40,   // 奶奶每隔 40 秒去沙发坐下看电视
   tvWatchTime: 12,     // 每次看 12 秒
@@ -178,6 +190,9 @@ const mat = {
   box: M(0xb98a55, 1), tv: M(0x111318, 0.5),
   helmet: M(0x4b5320, 0.6, 0.4), visor: M(0x22252a, 0.4, 0.6),
 };
+/* 猫毛色（外观奖励）：共享材质 + 电视照片用的 css 色 */
+let furCss = '#8f8f96';
+const catFurMat = M(0x8f8f96, 0.9);
 
 /* ================= 碰撞体（AABB） ================= */
 const colliders = []; // {x0,z0,x1,z1,top}
@@ -280,7 +295,7 @@ function drawCatSlide(i) {
   c.fillStyle = ['#f7e8c9', '#e9d8f0', '#cfe8d8', '#f2d9c9', '#dceaf5'][i % 5];
   c.fillRect(0, 0, 320, 180);
   c.fillStyle = '#b98a55'; c.fillRect(30, 128, 260, 12);            // 桌板
-  const fur = ['#3a3a3a', '#8a5a2b', '#6b6b6b', '#2f2f2f', '#7a4a2a'][i % 5];
+  const fur = furCss;                                                       // 电视里的猫＝玩家当前毛色
   c.fillStyle = fur;
   c.beginPath(); c.ellipse(140, 108, 44, 26, 0, 0, Math.PI * 2); c.fill();   // 身体
   c.beginPath(); c.arc(188, 92, 20, 0, Math.PI * 2); c.fill();               // 头
@@ -553,13 +568,33 @@ const player = {
 const viewModel = new THREE.Group();
 viewModel.position.set(0.32, -0.26, -0.6);
 camera.add(viewModel); scene.add(camera);
+function makeCatPaw() {
+  const g = new THREE.Group();
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 12), catFurMat);
+  palm.scale.set(1, 0.75, 1.2);
+  const toeM = catFurMat;
+  const toes = [[-0.06, 0.03, -0.1], [0, 0.05, -0.13], [0.06, 0.03, -0.1]].map(p => {
+    const t = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), toeM);
+    t.position.set(...p); return t;
+  });
+  const bean = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), M(0xd9886f, 0.9, 0));
+  bean.scale.set(1, 0.45, 0.7); bean.position.set(0, -0.05, -0.02);
+  g.add(palm, ...toes, bean);
+  g.traverse(o => { o.castShadow = false; });
+  return g;
+}
+const catPaw = makeCatPaw();
+catPaw.position.set(0.02, -0.03, 0.12);
+catPaw.rotation.set(0.45, 0.15, 0.25);
+viewModel.add(catPaw);
 let heldMesh = null;
 function setHeld(type) {
-  while (viewModel.children.length) viewModel.remove(viewModel.children[0]);
+  if (heldMesh) viewModel.remove(heldMesh);
   heldMesh = null;
   if (type === 'pan') { heldMesh = makePan(1.1); heldMesh.rotation.set(-0.4, 0.5, 0.2); }
   if (type === 'cleaver') { heldMesh = makeCleaver(); heldMesh.rotation.set(0.3, -0.6, 0); }
   if (heldMesh) viewModel.add(heldMesh);
+  catPaw.visible = !type;
   const badge = document.getElementById('weaponBadge');
   badge.style.display = type ? 'block' : 'none';
   badge.textContent = type === 'pan' ? '手持：平底锅' : type === 'cleaver' ? '手持：菜刀（一次性）' : '';
@@ -667,6 +702,7 @@ function supportHeight(x, z, feetY) {
 const G = {
   state: 'patrol', t: 0, wp: 0, cd: 0, faceYaw: 0, koT: 0, blockedT: 0, stunT: 0, lastPos: new THREE.Vector3(),
   tvTimer: 0, watchT: 0, sitting: false, tvSeat: { x: 8, z: 6.3 },   // 看电视行为
+  eatT: 0, eatSpot: { x: 6.6, z: 9.5 },                              // 完美烤肉：过来灶台前偷吃
   patrolPts: [ [13, 4], [10.5, 5.8], [8, 4.2], [5, 5.5], [4.5, 2.5], [8, 8.6], [13, 8.6], [16.5, 5] ],
 };
 function grandmaSpeed() { return G.state === 'chase' ? CFG.grandmaChase : CFG.grandmaPatrol; }
@@ -679,7 +715,7 @@ function updateGrandma(dt) {
     grandma.position.y = -0.1;
     if (G.koT <= 0) {
       grandma.rotation.x = 0; grandma.position.y = 0;
-      gmParts.head.rotation.y = 0; G.sitting = false;
+      gmParts.head.rotation.y = 0; gmParts.head.rotation.x = -0.12; G.sitting = false;
       // 定稿修改：爬起来不巡逻，抄锅报仇追击
       G.state = 'chase'; G.t = CFG.chaseGiveUp;
       snd.grandmaUp();
@@ -703,11 +739,16 @@ function updateGrandma(dt) {
   }
   if (G.stunT > 0) { G.stunT -= dt; return; }
   if (G.state === 'watch') { updateWatch(dt); return; }
+  if (G.state === 'eat') { updateEat(dt); return; }
   let target = null;
   if (G.state === 'chase') {
     target = { x: player.pos.x, z: player.pos.z };
     G.t -= dt;
-    if (G.t <= 0) { G.state = 'patrol'; G.tvTimer = 0; toast('奶奶放弃了：「去吃饭！」'); }
+    if (G.t <= 0) {
+      G.state = 'patrol'; G.tvTimer = 0;
+      taskAdd('dodgeCount', 1);
+      toast('奶奶放弃了：「去吃饭！」你活下来了');
+    }
   } else {
     G.tvTimer += dt;
     if (G.tvTimer >= CFG.tvSitInterval) {
@@ -812,9 +853,36 @@ function standUp() {
   G.sitting = false; grandma.position.y = 0;
   gmParts.torso.rotation.x = 0.14; gmParts.head.rotation.y = 0;
 }
+function updateEat(dt) {
+  const dx = G.eatSpot.x - grandma.position.x, dz = G.eatSpot.z - grandma.position.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist > 0.5) {                                   // 走向灶台
+    grandma.position.y = 0;
+    const sp = CFG.grandmaPatrol * 1.2;
+    const step = new THREE.Vector3(grandma.position.x + dx/dist*sp*dt, 0, grandma.position.z + dz/dist*sp*dt);
+    resolve(step, 0.4, 0, 0.05);
+    grandma.position.x = step.x; grandma.position.z = step.z;
+    G.faceYaw = Math.atan2(dx, dz);
+    const swing = Math.sin(performance.now() * 0.012) * 0.45;
+    gmParts.legL.rotation.x = swing; gmParts.legR.rotation.x = -swing;
+  } else {                                            // 低头偷吃
+    G.faceYaw = Math.atan2(7.4 - grandma.position.x, 10.4 - grandma.position.z);
+    G.eatT += dt;
+    gmParts.head.rotation.x = -0.55 + Math.sin(performance.now() * 0.008) * 0.18; // 一点头一点头地啃
+    gmParts.armR.rotation.x = -1.1; gmParts.armRel.rotation.x = -1.2;              // 手伸向锅
+    if (G.eatT >= CFG.eatTime) {
+      gmParts.head.rotation.x = -0.12; gmParts.armR.rotation.x = 0.12; gmParts.armRel.rotation.x = -0.25;
+      G.state = 'patrol'; G.tvTimer = 0; G.eatT = 0;
+      G.wp = Math.floor(Math.random() * G.patrolPts.length);
+      toast('奶奶抹抹嘴："还行还行，比我烤得好。"');
+    }
+  }
+  grandma.rotation.y += (() => { let d = G.faceYaw - grandma.rotation.y; while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI; return d * Math.min(1, dt*8); })();
+}
 function aggro() {
   if (G.state === 'ko') return;
   G.state = 'chase'; G.t = CFG.chaseGiveUp;
+  gmParts.head.rotation.x = -0.12;
   toast('奶奶生气了！平底锅警告！', true);
   tone(400, 200, 0.3, 'square', 0.2);
 }
@@ -860,7 +928,7 @@ function catAttack() {
     G.state = 'ko'; G.koT = 2.5;
     questDone(0); if (weapon === 'pan') questDone(1);
     taskAdd('atkCount', 1);
-    if (prevState === 'patrol' || prevState === 'watch' || prevState === 'sleep') taskAdd('oopsCount', 1);
+    if (prevState === 'patrol' || prevState === 'watch' || prevState === 'sleep' || prevState === 'eat') taskAdd('oopsCount', 1);
     aggroDropPanToFloor();
     // 反杀奖励：重置厨房锅（保证可循环玩）
     kitchenPan.enabled = true; kitchenPan.mesh.position.copy(kitchenPan.home); kitchenPan.mesh.visible = true;
@@ -925,12 +993,16 @@ function updateBBQ(dt) {
       toast('滋滋冒油，金黄焦香——完美烤肉！', true);
       tone(700, 1100, 0.2, 'sine', 0.2);
       taskAdd('bbqCount', 1);
+      grandmaCameToEat();
     }
     if (c >= CFG.bbqBurn) {
       BBQ.active = false; BBQ.cook = 0;
       bbqMeat.material.color.set(0xc0392b);
-      toast('烤糊了！灶台上只剩一块黑炭…奶奶叹了口气', true);
+      toast('烤糊了！灶台上只剩一块黑炭…', true);
       tone(200, 80, 0.4, 'sawtooth', 0.2);
+      taskAdd('burnCount', 1);
+      for (let k = 0; k < 5; k++) spawnPuff();   // 浓烟滚滚
+      grandmaSmelledSmoke();
     }
   }
   for (let i = smokePuffs.length - 1; i >= 0; i--) {
@@ -940,6 +1012,27 @@ function updateBBQ(dt) {
     p.mesh.material.opacity = Math.max(0, 0.6 - p.t * 0.5);
     if (p.t > 1.2) { scene.remove(p.mesh); smokePuffs.splice(i, 1); }
   }
+}
+function grandmaCameToEat() {
+  if (G.state === 'ko' || G.state === 'sleep' || G.state === 'eat' || player.dead) return;
+  if (G.state === 'chase') {                              // 香味降仇恨：放下锅不追了
+    G.state = 'patrol'; G.tvTimer = 0;
+    toast('奶奶放下平底锅吸了吸鼻子："好香…这次先不追你。"');
+    return;
+  }
+  if (G.state === 'watch') standUp();
+  G.state = 'eat'; G.eatT = 0;
+  toast('奶奶小跑过来："让我尝尝这小猫烤的！"');
+}
+function grandmaSmelledSmoke() {
+  if (G.state === 'ko' || G.state === 'chase' || G.state === 'sleep') return;
+  const d = Math.hypot(grandma.position.x - 7.4, grandma.position.z - 10.4);
+  if (d > CFG.bbqSmokeAnger) return;                      // 太远，没闻到
+  if (G.state === 'watch') standUp();
+  if (G.state === 'eat') { gmParts.head.rotation.x = -0.12; G.eatT = 0; }
+  G.state = 'chase'; G.t = CFG.chaseGiveUp;
+  toast('糊烟飘到奶奶鼻子底下：「把厨房烤成这样？！」', true);
+  tone(400, 200, 0.3, 'square', 0.2);
 }
 
 /* ================= 拾取 / 放下 ================= */
@@ -1028,7 +1121,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') catAttack();
   if (e.code === 'KeyC') toggleCrouch();
   if (e.code === 'KeyM') toggleNight();
-  if (e.code === 'Digit3' && nearStove()) bbqFlip();
+  if (e.code === 'Digit3' && nearStove() && !taskPanelOpen) bbqFlip();
 });
 
 /* ================= 死亡 / 重生 ================= */
@@ -1108,14 +1201,47 @@ function updateAchBadge() {
 }
 updateAchBadge();
 
-/* ================= 任务页（猫爪手表按钮，↑↓ 浏览） ================= */
+/* ================= 任务页（猫爪手表按钮，↑↓ 浏览，数字键换外观） ================= */
 const TASKS = [
-  { id: 'attack_master', name: '攻击达人', desc: '累计把奶奶拍倒 10 次', target: CFG.attackMasterNeed, key: 'atkCount' },
-  { id: 'oops', name: '我不是故意的', desc: '奶奶没追你时（巡逻/看电视/打盹），偷袭拍倒她一次', target: 1, key: 'oopsCount' },
-  { id: 'bbq_master', name: '烤肉达人', desc: '灶台固定锅里烤出一份完美烤肉：靠近灶台按 3 开烤，再按 3 翻面，金黄时最香，烤过头就糊', target: 1, key: 'bbqCount' },
+  { id: 'attack_master', name: '攻击达人', desc: '累计把奶奶拍倒 10 次', target: CFG.attackMasterNeed, key: 'atkCount', fur: 'black' },
+  { id: 'oops', name: '我不是故意的', desc: '奶奶没追你时（巡逻/看电视/打盹/偷吃），偷袭拍倒她一次', target: 1, key: 'oopsCount', fur: 'white' },
+  { id: 'bbq_master', name: '烤肉达人', desc: '灶台固定锅里烤出一份完美烤肉：靠近灶台按 3 开烤，再按 3 翻面，金黄时最香（香味还能让追你的奶奶罢手）', target: 1, key: 'bbqCount', fur: 'orange' },
+  { id: 'dodge_master', name: '忍者猫', desc: '被奶奶持锅追击时，活到她放弃 3 次（15 秒别被拍到）', target: CFG.dodgeNeed, key: 'dodgeCount', fur: 'smoke' },
+  { id: 'burn_master', name: '祭品大师', desc: '烤糊 5 次——糊味飘过去奶奶会亲自赶来发火', target: CFG.burnNeed, key: 'burnCount', fur: 'burnt' },
 ];
-let taskData = { atkCount: 0, oopsCount: 0, bbqCount: 0 };
+const FURS = [
+  { id: 'gray',   name: '猫灰',   css: '#8f8f96' },
+  { id: 'black',  name: '午夜黑', css: '#26262b' },
+  { id: 'white',  name: '雪白',   css: '#e8e6e0' },
+  { id: 'orange', name: '金黄',   css: '#c9853c' },
+  { id: 'smoke',  name: '雪茄灰', css: '#6b7a8a' },
+  { id: 'burnt',  name: '糊炭色', css: '#3a322c' },
+];
+let taskData = { atkCount: 0, oopsCount: 0, bbqCount: 0, dodgeCount: 0, burnCount: 0 };
 try { Object.assign(taskData, JSON.parse(localStorage.getItem('imacat-tasks') || '{}')); } catch (e) {}
+let furSave = { sel: 'gray', unlocked: ['gray'] };
+try {
+  const s = JSON.parse(localStorage.getItem('imacat-furs') || '{}');
+  if (s.sel) furSave.sel = s.sel;
+  if (Array.isArray(s.unlocked)) furSave.unlocked = Array.from(new Set(['gray', ...s.unlocked]));
+} catch (e) {}
+function furOf(id) { return FURS.find(f => f.id === id); }
+function applyFur(id) {
+  let f = furOf(id); if (!f) return;
+  if (!furSave.unlocked.includes(f.id)) f = furOf('gray');
+  furCss = f.css; catFurMat.color.set(f.css);
+  furSave.sel = f.id;
+  try { localStorage.setItem('imacat-furs', JSON.stringify(furSave)); } catch (e) {}
+  if (taskPanelOpen) renderTasks();
+}
+function furUnlock(taskId) {
+  const f = FURS.find(x => x.id === (TASKS.find(t => t.id === taskId) || {}).fur);
+  if (!f || furSave.unlocked.includes(f.id)) return;
+  furSave.unlocked.push(f.id);
+  try { localStorage.setItem('imacat-furs', JSON.stringify(furSave)); } catch (e) {}
+  applyFur(f.id);
+  toast('解锁新花色「' + f.name + '」！已自动换上，任务页可随时切换', true);
+}
 function taskProgress(t) { return Math.min(taskData[t.key] || 0, t.target); }
 function taskAdd(key, n) {
   taskData[key] = (taskData[key] || 0) + n;
@@ -1125,6 +1251,7 @@ function taskAdd(key, n) {
     t.celebrated = true;
     toast('任务完成：' + t.name + '！', true);
     tone(600, 1000, 0.25, 'sine', 0.25);
+    furUnlock(t.id);
   }
   if (taskPanelOpen) renderTasks();
 }
@@ -1132,15 +1259,35 @@ TASKS.forEach(t => { t.celebrated = taskProgress(t) >= t.target; });
 let taskPanelOpen = false, taskSel = 0;
 const taskPanel = document.getElementById('taskPanel');
 const taskListEl = document.getElementById('taskList');
+const furSwatchesEl = document.getElementById('furSwatches');
+applyFur(furSave.sel);
 function renderTasks() {
   taskListEl.innerHTML = TASKS.map((t, i) => {
     const p = taskProgress(t), done = p >= t.target;
+    const f = furOf(t.fur);
     return '<div class="t' + (i === taskSel ? ' sel' : '') + (done ? ' done' : '') + '">' +
       '<b>' + (done ? '✔ ' : '') + t.name + '</b> <span style="opacity:.75;font-size:13px">' + p + ' / ' + t.target + '</span><br>' +
       '<span style="font-size:13px;opacity:.85">' + t.desc + '</span>' +
+      '<div class="rw">奖励：花色「' + f.name + '」' + (furSave.unlocked.includes(f.id) ? '（已解锁）' : '') + '</div>' +
       '<div class="bar"><i style="width:' + (p / t.target * 100) + '%"></i></div></div>';
   }).join('');
+  furSwatchesEl.innerHTML = FURS.map((f, i) => {
+    const locked = !furSave.unlocked.includes(f.id);
+    return '<span class="fur' + (f.id === furSave.sel ? ' sel' : '') + (locked ? ' lock' : '') +
+      '" data-f="' + f.id + '" style="background:' + f.css + '" title="' + (i + 1) + ' ' + f.name + (locked ? '（完成任务解锁）' : '') + '"></span>';
+  }).join('');
 }
+furSwatchesEl.addEventListener('click', e => {
+  const el = e.target.closest('.fur'); if (!el) return;
+  const f = furOf(el.dataset.f);
+  if (!furSave.unlocked.includes(f.id)) {
+    const t = TASKS.find(x => x.fur === f.id);
+    toast('「' + f.name + '」还没解锁：完成任务' + (t ? '『' + t.name + '』' : ''));
+    return;
+  }
+  applyFur(f.id);
+  toast('换上衣衫：' + f.name);
+});
 function openTasks() {
   taskPanelOpen = true; renderTasks();
   taskPanel.style.display = 'flex';
@@ -1156,6 +1303,14 @@ addEventListener('keydown', e => {
     e.preventDefault();
     taskSel = Math.max(0, Math.min(TASKS.length - 1, taskSel + (e.code === 'ArrowDown' ? 1 : -1)));
     renderTasks();
+    const selEl = taskListEl.querySelector('.t.sel');
+    if (selEl) selEl.scrollIntoView({ block: 'nearest' });
+  }
+  const d = /^Digit([1-6])$/.exec(e.code);
+  if (d) {
+    const f = FURS[+d[1] - 1];
+    if (furSave.unlocked.includes(f.id)) { applyFur(f.id); toast('换上衣衫：' + f.name); }
+    else toast('「' + f.name + '」还没解锁：完成任务『' + (TASKS.find(t => t.fur === f.id) || {}).name + '』');
   }
   if (e.code === 'Escape') closeTasks();
 });
@@ -1435,6 +1590,7 @@ window.__G = { CFG, player, grandma, G, pickables, rollHelmet, killCat, aggro, c
   catAttack, tryPickup, dropHeld, throwHeld, thrown, panHit, toggleCrouch, toggleNight, unlock, ACH, props, gmParts,
   QUESTS, questDone, updateCompass, compassEl, questEl, remoteMesh, pressRemotePower, setTv, updateWatch,
   TASKS, taskData, taskAdd, openTasks, closeTasks, taskPanel, taskListEl,
+  FURS, furSave, applyFur, furUnlock, catFurMat, catPaw, grandmaCameToEat, grandmaSmelledSmoke,
   BBQ, bbqFlip, nearStove, stovePan, bbqMeat,
   get tvOn() { return tvOn; },
   get taskPanelOpen() { return taskPanelOpen; },
