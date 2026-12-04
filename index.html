@@ -9,8 +9,16 @@
   #app{position:fixed;inset:0;}
   .hud{position:fixed;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);user-select:none;pointer-events:none;z-index:10;}
   #crosshair{left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 4px rgba(0,0,0,.6);}
-  #keys{left:14px;top:12px;font-size:13px;line-height:1.7;background:rgba(0,0,0,.35);padding:10px 14px;border-radius:10px;}
+  #keys{left:14px;top:12px;font-size:13px;line-height:1.7;background:rgba(0,0,0,.35);padding:10px 14px;border-radius:10px;max-width:260px;}
   #keys b{color:#ffd76a;}
+  #coinLine{color:#ffd76a;font-size:15px;margin-bottom:4px;}
+  #taskStrip{border-bottom:1px dashed rgba(255,255,255,.25);padding-bottom:6px;margin-bottom:6px;}
+  #taskStrip .tk{font-size:12px;line-height:1.6;}
+  #taskStrip .tk b{color:#fff;}
+  #taskStrip .tk.done b{color:#8d8;}
+  #taskStrip .tk.done{opacity:.75;}
+  #taskStrip .cp{color:#ffd76a;font-size:11px;}
+  #keysTip{font-size:12px;opacity:.92;}
   #prompt{left:50%;bottom:16%;transform:translateX(-50%);font-size:20px;background:rgba(0,0,0,.55);padding:8px 18px;border-radius:20px;display:none;}
   #prompt b{color:#ffd76a;}
   #toasts{left:50%;top:12%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;}
@@ -27,7 +35,7 @@
   #compass .tick{position:absolute;bottom:0;left:50%;width:2px;height:12px;background:#ffd76a;transform:translateX(-50%);}
   .cmp-item{position:absolute;top:14px;transform:translateX(-50%);font-size:13px;white-space:nowrap;}
   .cmp-card{top:4px;color:#aaa;font-size:11px;}
-  #questPanel{right:16px;top:96px;font-size:13px;background:rgba(0,0,0,.5);padding:8px 12px;border-radius:10px;line-height:1.7;max-width:230px;}
+  #questPanel{font-size:12px;line-height:1.6;}
   #start{position:fixed;inset:0;background:rgba(10,8,6,.88);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;cursor:pointer;}
   #start h1{font-size:40px;margin:0 0 8px;color:#ffd76a;letter-spacing:4px;}
   #start p{max-width:640px;line-height:1.9;font-size:15px;color:#ddd;margin:6px 0;}
@@ -38,12 +46,13 @@
   #taskPanel .box{width:min(560px,92vw);max-height:76vh;background:#241d15;border:1px solid #ffd76a;border-radius:14px;padding:18px 22px;color:#fff;overflow:auto;}
   #taskPanel h2{margin:0 0 4px;color:#ffd76a;font-size:26px;}
   #taskPanel .tip{opacity:.7;font-size:13px;margin:2px 0 12px;}
-  #taskList .t{padding:10px 14px;border-radius:10px;margin:8px 0;background:rgba(255,255,255,.06);}
-  #taskList .t.sel{outline:2px solid #ffd76a;background:rgba(255,215,106,.1);}
-  #taskList .t.done b{color:#8d8;}
-  #taskList .bar{height:6px;background:rgba(255,255,255,.15);border-radius:3px;margin-top:8px;}
-  #taskList .bar i{display:block;height:100%;background:#ffd76a;border-radius:3px;}
-  #taskList .rw{font-size:12px;color:#fc6;opacity:.85;margin-top:5px;}
+  #shopList .gd{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;margin:8px 0;background:rgba(255,255,255,.06);font-size:14px;}
+  #shopList .gd b{font-size:16px;}
+  #shopList .gd.own{outline:1px solid #8d8;}
+  #shopList .price{color:#ffd76a;white-space:nowrap;}
+  #shopList button{pointer-events:auto;background:#c0392b;color:#fff;border:none;border-radius:8px;padding:7px 18px;font-size:14px;cursor:pointer;}
+  #shopList button:hover{background:#e04a38;}
+  #shopList button:disabled{background:#555;cursor:not-allowed;}
   #furRow{margin-top:12px;border-top:1px dashed rgba(255,215,106,.4);padding-top:12px;font-size:15px;color:#ffd76a;}
   #furSwatches{margin-left:12px;}
   .fur{display:inline-block;width:26px;height:26px;border-radius:50%;margin:0 6px;cursor:pointer;pointer-events:auto;border:2px solid rgba(255,255,255,.25);vertical-align:middle;}
@@ -56,15 +65,18 @@
 <div id="app"></div>
 <div class="hud" id="crosshair"></div>
 <div class="hud" id="keys">
-  <b>WASD</b> 移动 &nbsp; <b>Shift</b> 冲刺 &nbsp; <b>空格</b> 跳<br>
-  <b>F</b> 攻击奶奶（空手=猫爪拍，也能拍倒她）<br>
-  <b>E</b> 拿起/戴上/推落杯子 &nbsp; <b>Q</b> 把武器甩飞出去<br>
-  奶奶看电视时：跳上双人沙发，按 <b>F</b> 戳遥控器的红色关机键<br>
-  <b>C</b> 压低身子钻家具底 &nbsp; <b>M</b> 切换午夜模式<br>
-  <b>3</b> 灶台烤肉（开烤/翻面） &nbsp; <b>T</b> 任务页（↑↓浏览 · 1~6 换花色）<br>
-  <b>, / .</b> 降低/提高鼠标灵敏度（当前 <b id="sensVal"></b>）<br>
-  小心奶奶的平底锅，被拍到立刻重开！<br>
-  只有<b>五级头（防爆头盔）</b>能挡一次锅，20%概率刷新
+  <div id="coinLine">🪙 猫猫币 <b id="coinVal">0</b> <span style="font-size:11px;opacity:.8">（按 T 逛商城）</span></div>
+  <div id="taskStrip"></div>
+  <div id="questPanel"></div>
+  <div id="keysTip">
+    <b>F</b> 攻击：空手猫爪拍 / 挥锅 / <b>持枪瞄奶奶=开枪</b><br>
+    <b>E</b> 拿起/戴上/推杯子 &nbsp; <b>Q</b> 甩飞武器 &nbsp; <b>R</b> 换弹<br>
+    <b>WASD</b> 移动 &nbsp; <b>Shift</b> 冲刺 &nbsp; <b>空格</b> 跳<br>
+    <b>3</b> 灶台烤肉 &nbsp; <b>C</b> 钻家具底 &nbsp; <b>M</b> 午夜模式<br>
+    <b>T</b> 商城（买枪/换花色） &nbsp; <b>, / .</b> 鼠标灵敏度（<b id="sensVal"></b>）<br>
+    奶奶看电视时：跳上双人沙发按 <b>F</b> 戳遥控器红键<br>
+    小心平底锅！被拍到立刻重开；<b>五级头</b>可挡一次（20% 刷出）
+  </div>
 </div>
 <div class="hud" id="prompt"></div>
 <div class="hud" id="toasts"></div>
@@ -73,8 +85,7 @@
 <div class="hud" id="invBadge">重生无敌中…</div>
 <div class="hud" id="achBadge" style="right:16px;bottom:14px;font-size:13px;background:rgba(80,60,10,.7);border:1px solid #fc6;padding:5px 12px;border-radius:10px;display:none;"></div>
 <div class="hud" id="compass"><div class="tick"></div></div>
-<div class="hud" id="questPanel"></div>
-<div class="hud" id="taskBtn" title="任务（T）">
+<div class="hud" id="taskBtn" title="商城（T）">
   <svg width="42" height="42" viewBox="0 0 40 40">
     <g fill="#ffd76a">
       <circle cx="12" cy="9" r="3.2"/><circle cx="19" cy="6.5" r="3.2"/><circle cx="26" cy="9" r="3.2"/>
@@ -87,9 +98,9 @@
   </svg>
 </div>
 <div id="taskPanel"><div class="box">
-  <h2>任务</h2>
-  <div class="tip">↑ / ↓ 浏览任务 · 数字键 1~6 或点色块切换已解锁花色 · <b>T</b> 关闭</div>
-  <div id="taskList"></div>
+  <h2>猫猫商城</h2>
+  <div class="tip">猫猫币余额：<b id="shopCoins">0</b> 🪙（完成任务每个 +30） · 手枪放电视柜、AK47 放餐桌，买完去取 &nbsp;·&nbsp; 数字键 1~6 换花色 · <b>T</b> 关闭</div>
+  <div id="shopList"></div>
   <div id="furRow"><b>外观</b><span id="furSwatches"></span></div>
 </div></div>
 <div class="hud" id="deathTxt">喵呜——</div>
@@ -103,7 +114,8 @@
      厨房有平底锅和菜刀，房间里还有 20% 概率刷出三角洲五级头（能挡一次锅）。<br>
      <b style="color:#ffd76a">C 键</b>压低身子钻沙发底逃生，<b style="color:#ffd76a">M 键</b>切到午夜模式偷偷靠近打盹的奶奶，<b style="color:#ffd76a">E 键</b>还能把杯子推下桌！<br>
      奶奶每隔 40 秒会坐到沙发上看<b style="color:#ffd76a">猫吃猫条</b>的照片轮播——跳上双人沙发按 <b style="color:#ffd76a">F</b> 戳遥控器红色关机键，她就起身走开了。<br>
-     沙发后面的灶台上有一口<b style="color:#ffd76a">焊死的平底锅</b>：按 <b style="color:#ffd76a">3</b> 开烤、再按 3 翻面，烤出金黄完美<b style="color:#ffd76a">烤肉</b>当上烤肉达人——香味能让追你的奶奶罢手，烤糊了浓烟会把她引来发火。左下角<b style="color:#ffd76a">猫爪手表</b>看任务：完成任务解锁<b style="color:#ffd76a">猫花色</b>，空手时那只猫爪和电视里的猫片都会换色！</p>
+     沙发后面的灶台上有一口<b style="color:#ffd76a">焊死的平底锅</b>：按 <b style="color:#ffd76a">3</b> 开烤、再按 3 翻面，烤出金黄完美<b style="color:#ffd76a">烤肉</b>当上烤肉达人——香味能让追你的奶奶罢手，烤糊了浓烟会把她引来发火。<br>
+     左上角常驻<b style="color:#ffd76a">任务榜</b>：每完成一个任务得 <b style="color:#ffd76a">30 猫猫币</b>，左下角<b style="color:#ffd76a">猫爪手表</b>打开<b style="color:#ffd76a">商城</b>——<b style="color:#ffd76a">手枪 30 币</b>、<b style="color:#ffd76a">AK47 120 币</b>，端枪瞄着奶奶按 F 就能远程放倒她（R 换弹）；完成任务还解锁猫花色，爪子和电视里的猫片都会换色！</p>
   <div class="go">点击开始（锁定鼠标）</div>
 </div>
 
@@ -132,6 +144,11 @@ const CFG = {
   bbqSmokeAnger: 6,          // 烤糊时奶奶在此距离内会闻到烟味赶来发火
   eatTime: 4,                // 完美烤肉后奶奶偷吃时长（秒）
   bbqRate: 2.5, bbqFlip: 9, bbqPerfect: [60, 90], bbqBurn: 110,  // 烤肉：被动火候/秒、按3翻面+、完美区间、烤糊阈值
+  coinPerTask: 30,       // 每完成一个任务获得猫猫币
+  pistolCost: 30, akCost: 120,
+  pistolMag: 5, akMag: 20,          // 弹匣容量
+  pistolReload: 2, akReload: 1,     // 换弹秒数
+  gunRange: 16, gunAimDot: 0.95,    // 开枪射程 / 瞄准判定（朝向点积阈值）
   tvSitInterval: 40,   // 奶奶每隔 40 秒去沙发坐下看电视
   tvWatchTime: 12,     // 每次看 12 秒
   throwV: 7.5,         // Q 扔锅初速
@@ -506,6 +523,24 @@ function makePan(scale = 1) {
   g.add(pan); g.add(h);
   return g;
 }
+function makeGun(type) {
+  const g = new THREE.Group();
+  const dark = M(0x2b2f36, 0.4, 0.7);
+  if (type === 'pistol') {
+    const slide = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.24), dark); slide.position.y = 0.02;
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.15, 0.07), M(0x4a3524, 0.8));
+    grip.position.set(0, -0.08, 0.06); grip.rotation.x = 0.32;
+    g.add(slide, grip);
+  } else {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.08, 0.44), M(0x8a5a2b, 0.7));
+    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.3), dark); barrel.position.set(0, 0.005, -0.36);
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.15, 0.08), dark); mag.position.set(0, -0.1, -0.04); mag.rotation.x = 0.55;
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.2), M(0x8a5a2b, 0.7)); stock.position.set(0, -0.005, 0.32);
+    g.add(body, barrel, mag, stock);
+  }
+  g.traverse(o => { o.castShadow = true; });
+  return g;
+}
 function makeCleaver() {
   const g = new THREE.Group();
   const blade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.012), mat.steel);
@@ -593,17 +628,20 @@ function setHeld(type) {
   heldMesh = null;
   if (type === 'pan') { heldMesh = makePan(1.1); heldMesh.rotation.set(-0.4, 0.5, 0.2); }
   if (type === 'cleaver') { heldMesh = makeCleaver(); heldMesh.rotation.set(0.3, -0.6, 0); }
+  if (type === 'pistol') { heldMesh = makeGun('pistol'); heldMesh.rotation.set(-0.12, 0.12, 0); }
+  if (type === 'ak') { heldMesh = makeGun('ak'); heldMesh.rotation.set(-0.08, 0.06, 0); heldMesh.position.set(-0.04, 0, -0.12); }
   if (heldMesh) viewModel.add(heldMesh);
   catPaw.visible = !type;
   const badge = document.getElementById('weaponBadge');
   badge.style.display = type ? 'block' : 'none';
   badge.textContent = type === 'pan' ? '手持：平底锅' : type === 'cleaver' ? '手持：菜刀（一次性）' : '';
+  if (type === 'pistol' || type === 'ak') refreshGunHud();
 }
 
 /* ================= 输入 ================= */
 const keys = {};
 let locked = false;
-addEventListener('keydown', e => { keys[e.code] = true; if (['Space','KeyE','KeyQ','KeyF'].includes(e.code)) e.preventDefault(); });
+addEventListener('keydown', e => { keys[e.code] = true; if (['Space','KeyE','KeyQ','KeyF','KeyR'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('mousemove', e => {
   if (!locked) return;
@@ -920,21 +958,25 @@ function catAttack() {
   const hit = G.state !== 'ko' && gd < CFG.attackRange && inFront;
   const weapon = player.held;
   const prevState = G.state;
+  if (weapon === 'pistol' || weapon === 'ak') { gunShot(); return; }   // 枪械：远程开枪
   if (weapon === 'cleaver' && hit) consumeCleaver();
   if (hit) {
     if (!weapon) { snd.paw(); toast('猫爪拍！啪！'); unlock('kill_bare'); }
     else if (weapon === 'pan') { snd.clang(); toast('一锅拍在奶奶头上！'); unlock('kill_pan'); }
     else { tone(600, 100, 0.15, 'sawtooth', 0.3); toast('菜刀命中！（用掉了）'); unlock('kill_cleaver'); }
-    G.state = 'ko'; G.koT = 2.5;
-    questDone(0); if (weapon === 'pan') questDone(1);
-    taskAdd('atkCount', 1);
-    if (prevState === 'patrol' || prevState === 'watch' || prevState === 'sleep' || prevState === 'eat') taskAdd('oopsCount', 1);
-    aggroDropPanToFloor();
-    // 反杀奖励：重置厨房锅（保证可循环玩）
-    kitchenPan.enabled = true; kitchenPan.mesh.position.copy(kitchenPan.home); kitchenPan.mesh.visible = true;
+    knockDownGrandma(prevState, weapon);
   } else {
     tone(220, 180, 0.08, 'triangle', 0.12); // 挥空
   }
+}
+function knockDownGrandma(prevState, weapon) {
+  G.state = 'ko'; G.koT = 2.5;
+  questDone(0); if (weapon === 'pan') questDone(1);
+  taskAdd('atkCount', 1);
+  if (prevState === 'patrol' || prevState === 'watch' || prevState === 'sleep' || prevState === 'eat') taskAdd('oopsCount', 1);
+  aggroDropPanToFloor();
+  // 反杀奖励：重置厨房锅（保证可循环玩）
+  kitchenPan.enabled = true; kitchenPan.mesh.position.copy(kitchenPan.home); kitchenPan.mesh.visible = true;
 }
 function consumeCleaver() {
   cleaver.enabled = false; cleaver.mesh.visible = false;
@@ -1053,8 +1095,14 @@ function tryPickup() {
   } else {
     if (player.held) dropHeld(true);
     player.held = best.type; best.enabled = false; best.mesh.visible = false;
+    if (best.type === 'pistol' || best.type === 'ak') {
+      player.gunAmmo[best.type] = GUNS[best.type].mag; player.reloadT = 0;
+    }
     setHeld(best.type); snd.pickup();
-    toast(best.type === 'cleaver' ? '叼起菜刀（一次性，用完就没了）' : '叼起平底锅！');
+    if (best.type === 'pistol' || best.type === 'ak') {
+      toast('端起' + GUNS[best.type].name + '！瞄着奶奶按 F 开枪，R 换弹');
+    } else if (best.type === 'cleaver') toast('叼起菜刀（一次性，用完就没了）');
+    else toast('叼起平底锅！');
   }
 }
 function pushProp() {
@@ -1094,7 +1142,8 @@ function throwHeld() {
   src.mesh.position.set(player.pos.x + f.x*0.4, player.feet + 0.35, player.pos.z + f.z*0.4);
   thrown.push({ src, vel: new THREE.Vector3(f.x*CFG.throwV, 3.0, f.z*CFG.throwV), spin: 9 });
   tone(350, 140, 0.18, 'triangle', 0.22);
-  toast('你把' + (type === 'pan' ? '平底锅' : '菜刀') + '甩飞了出去！');
+  const gname = type === 'pan' ? '平底锅' : type === 'cleaver' ? '菜刀' : GUNS[type].name;
+  toast('你把' + gname + '甩飞了出去！');
 }
 function updateThrown(dt) {
   for (let i = thrown.length - 1; i >= 0; i--) {
@@ -1119,9 +1168,10 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE') tryPickup();
   if (e.code === 'KeyQ') { throwHeld(); }
   if (e.code === 'KeyF') catAttack();
+  if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyC') toggleCrouch();
   if (e.code === 'KeyM') toggleNight();
-  if (e.code === 'Digit3' && nearStove() && !taskPanelOpen) bbqFlip();
+  if (e.code === 'Digit3' && nearStove() && !shopOpen) bbqFlip();
 });
 
 /* ================= 死亡 / 重生 ================= */
@@ -1148,13 +1198,17 @@ function respawn() {
   for (const th of thrown) scene.remove(th.src.mesh);
   thrown.length = 0;
   for (const p of pickables) {
-    if (p !== kitchenPan && p !== cleaver && p !== helmetItem) scene.remove(p.mesh);
-  }
-  for (const p of [kitchenPan, cleaver]) {
-    p.enabled = true; p.mesh.visible = true; p.mesh.position.copy(p.home); p.mesh.rotation.set(0,0,0);
+    if (p !== kitchenPan && p !== cleaver && p !== helmetItem && p !== gunItems.pistol && p !== gunItems.ak) scene.remove(p.mesh);
   }
   pickables.length = 0;
   pickables.push(kitchenPan, cleaver);
+  for (const p of [kitchenPan, cleaver]) {
+    p.enabled = true; p.mesh.visible = true; p.mesh.position.copy(p.home); p.mesh.rotation.set(0,0,0);
+  }
+  // 拥有的枪重置回货架并补满备弹
+  if (coinData.owned.pistol) spawnGunItem('pistol');
+  if (coinData.owned.ak) spawnGunItem('ak');
+  player.gunAmmo.pistol = 0; player.gunAmmo.ak = 0; player.reloadT = 0;
   setHeld(null); player.held = null;
   // 奶奶若还在卧室附近，送回客厅
   if (grandma.position.x < 4 && grandma.position.z < 4) {
@@ -1201,7 +1255,7 @@ function updateAchBadge() {
 }
 updateAchBadge();
 
-/* ================= 任务页（猫爪手表按钮，↑↓ 浏览，数字键换外观） ================= */
+/* ================= 任务榜（常驻左上） + 猫猫币 + 商城 + 枪械 ================= */
 const TASKS = [
   { id: 'attack_master', name: '攻击达人', desc: '累计把奶奶拍倒 10 次', target: CFG.attackMasterNeed, key: 'atkCount', fur: 'black' },
   { id: 'oops', name: '我不是故意的', desc: '奶奶没追你时（巡逻/看电视/打盹/偷吃），偷袭拍倒她一次', target: 1, key: 'oopsCount', fur: 'white' },
@@ -1232,7 +1286,7 @@ function applyFur(id) {
   furCss = f.css; catFurMat.color.set(f.css);
   furSave.sel = f.id;
   try { localStorage.setItem('imacat-furs', JSON.stringify(furSave)); } catch (e) {}
-  if (taskPanelOpen) renderTasks();
+  if (shopOpen) renderShop();
 }
 function furUnlock(taskId) {
   const f = FURS.find(x => x.id === (TASKS.find(t => t.id === taskId) || {}).fur);
@@ -1240,7 +1294,7 @@ function furUnlock(taskId) {
   furSave.unlocked.push(f.id);
   try { localStorage.setItem('imacat-furs', JSON.stringify(furSave)); } catch (e) {}
   applyFur(f.id);
-  toast('解锁新花色「' + f.name + '」！已自动换上，任务页可随时切换', true);
+  toast('解锁新花色「' + f.name + '」！已自动换上，商城页可随时切换', true);
 }
 function taskProgress(t) { return Math.min(taskData[t.key] || 0, t.target); }
 function taskAdd(key, n) {
@@ -1249,27 +1303,143 @@ function taskAdd(key, n) {
   const t = TASKS.find(x => x.key === key);
   if (t && !t.celebrated && taskProgress(t) >= t.target) {
     t.celebrated = true;
-    toast('任务完成：' + t.name + '！', true);
+    coinData.coins += CFG.coinPerTask; saveCoins();
+    toast('任务完成：' + t.name + '！猫猫币 +' + CFG.coinPerTask + ' 🪙', true);
     tone(600, 1000, 0.25, 'sine', 0.25);
     furUnlock(t.id);
   }
-  if (taskPanelOpen) renderTasks();
+  renderTopPanel();
+  if (shopOpen) renderShop();
 }
 TASKS.forEach(t => { t.celebrated = taskProgress(t) >= t.target; });
-let taskPanelOpen = false, taskSel = 0;
-const taskPanel = document.getElementById('taskPanel');
-const taskListEl = document.getElementById('taskList');
-const furSwatchesEl = document.getElementById('furSwatches');
-applyFur(furSave.sel);
-function renderTasks() {
-  taskListEl.innerHTML = TASKS.map((t, i) => {
+
+/* ---- 猫猫币 ---- */
+let coinData = { coins: 0, owned: {} };
+try {
+  const s = JSON.parse(localStorage.getItem('imacat-coins') || '{}');
+  if (typeof s.coins === 'number') coinData.coins = s.coins;
+  if (s.owned) coinData.owned = s.owned;
+} catch (e) {}
+function saveCoins() { try { localStorage.setItem('imacat-coins', JSON.stringify(coinData)); } catch (e) {} }
+
+/* ---- 枪械 ---- */
+const GUNS = {
+  pistol: { name: '手枪',  cost: CFG.pistolCost, mag: CFG.pistolMag, reload: CFG.pistolReload,
+            spot: [8.7, 0.56, 0.62], desc: '弹匣 5 发 · 换弹 2s · 瞄奶奶按 F 开枪' },
+  ak:     { name: 'AK47', cost: CFG.akCost,     mag: CFG.akMag,     reload: CFG.akReload,
+            spot: [12.9, 1.05, 6.0], desc: '弹匣 20 发 · 换弹 1s · 火力全开' },
+};
+const gunItems = {};                 // type -> pickable
+player.gunAmmo = { pistol: 0, ak: 0 };
+player.reloadT = 0;
+function spawnGunItem(type) {
+  const g = GUNS[type];
+  if (gunItems[type]) {
+    const it = gunItems[type];
+    it.enabled = true; it.mesh.visible = true;
+    it.mesh.position.set(...g.spot); it.mesh.rotation.set(0, 0, 0);
+    if (!pickables.includes(it)) pickables.push(it);
+    return it;
+  }
+  const mesh = makeGun(type);
+  mesh.rotation.y = type === 'ak' ? 0.6 : 1.2;
+  const it = addPickable(type, mesh, ...g.spot);
+  gunItems[type] = it;
+  return it;
+}
+function buyGun(type) {
+  const g = GUNS[type]; if (!g) return;
+  if (coinData.owned[type]) { toast('已经买过啦，去' + (type === 'pistol' ? '电视柜' : '餐桌') + '取'); return; }
+  if (coinData.coins < g.cost) { toast('猫猫币不够：还差 ' + (g.cost - coinData.coins) + ' 🪙'); return; }
+  coinData.coins -= g.cost; coinData.owned[type] = true; saveCoins();
+  spawnGunItem(type);
+  toast('购买成功！' + g.name + '放在' + (type === 'pistol' ? '电视柜上' : '餐桌上') + '，按 E 拿走', true);
+  tone(880, 1320, 0.15, 'sine', 0.2);
+  renderTopPanel(); renderShop();
+}
+function refreshGunHud() {
+  const badge = document.getElementById('weaponBadge');
+  const type = player.held;
+  if (type !== 'pistol' && type !== 'ak') return;
+  const g = GUNS[type];
+  badge.textContent = g.name + ' ' + player.gunAmmo[type] + '/' + g.mag +
+    (player.reloadT > 0 ? '（换弹中…）' : ' · R 换弹');
+}
+function startReload() {
+  const type = player.held;
+  if ((type !== 'pistol' && type !== 'ak') || player.reloadT > 0) return;
+  const g = GUNS[type];
+  if (player.gunAmmo[type] >= g.mag) { toast('弹匣是满的'); return; }
+  player.reloadT = g.reload;
+  tone(900, 600, 0.08, 'square', 0.12);
+  refreshGunHud();
+}
+function gunShot() {
+  const type = player.held, g = GUNS[type];
+  if (player.reloadT > 0) { toast('换弹中…'); return; }
+  if (player.gunAmmo[type] <= 0) { toast('没子弹了！按 R 换弹'); startReload(); return; }
+  if (G.state === 'ko') { toast('奶奶已经躺了，别浪费子弹'); return; }
+  player.gunAmmo[type]--;
+  tone(1400, 80, 0.13, 'square', 0.4); tone(320, 60, 0.22, 'sawtooth', 0.25);
+  cameraShake(0.02, 0.12);
+  const gd = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
+  const facing = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  const toG = new THREE.Vector3(grandma.position.x - player.pos.x, 0, grandma.position.z - player.pos.z).normalize();
+  const hit = gd < CFG.gunRange && facing.dot(toG) > CFG.gunAimDot;
+  const prevState = G.state;
+  if (hit) {
+    toast(type === 'ak' ? '哒哒哒——命中！' : '砰！命中！');
+    knockDownGrandma(prevState, type);
+  } else {
+    toast('砰——打空了！奶奶回头瞪了你一眼');
+    if (prevState === 'patrol' || prevState === 'watch' || prevState === 'eat') aggro();
+  }
+  if (player.gunAmmo[type] <= 0) startReload();
+  refreshGunHud();
+}
+function updateGun(dt) {
+  if (player.reloadT > 0) {
+    player.reloadT -= dt;
+    if (player.reloadT <= 0) {
+      player.reloadT = 0;
+      const type = player.held;
+      if (type === 'pistol' || type === 'ak') {
+        player.gunAmmo[type] = GUNS[type].mag;
+        tone(600, 1000, 0.08, 'square', 0.15);
+        toast('换弹完成');
+      }
+    }
+    refreshGunHud();
+  }
+}
+
+/* ---- 左上角常驻面板（任务榜 + 猫猫币） ---- */
+const taskStripEl = document.getElementById('taskStrip');
+const coinValEl = document.getElementById('coinVal');
+function renderTopPanel() {
+  coinValEl.textContent = coinData.coins;
+  taskStripEl.innerHTML = '<b>任务</b>' + TASKS.map(t => {
     const p = taskProgress(t), done = p >= t.target;
-    const f = furOf(t.fur);
-    return '<div class="t' + (i === taskSel ? ' sel' : '') + (done ? ' done' : '') + '">' +
-      '<b>' + (done ? '✔ ' : '') + t.name + '</b> <span style="opacity:.75;font-size:13px">' + p + ' / ' + t.target + '</span><br>' +
-      '<span style="font-size:13px;opacity:.85">' + t.desc + '</span>' +
-      '<div class="rw">奖励：花色「' + f.name + '」' + (furSave.unlocked.includes(f.id) ? '（已解锁）' : '') + '</div>' +
-      '<div class="bar"><i style="width:' + (p / t.target * 100) + '%"></i></div></div>';
+    return '<div class="tk' + (done ? ' done' : '') + '"><b>' + (done ? '✔ ' : '') + t.name + '</b> ' +
+      p + '/' + t.target + ' <span class="cp">+' + CFG.coinPerTask + '🪙</span></div>';
+  }).join('');
+}
+
+/* ---- 商城面板（原任务窗口：枪 + 外观） ---- */
+let shopOpen = false;
+const taskPanel = document.getElementById('taskPanel');
+const shopListEl = document.getElementById('shopList');
+const furSwatchesEl = document.getElementById('furSwatches');
+function renderShop() {
+  document.getElementById('shopCoins').textContent = coinData.coins;
+  shopListEl.innerHTML = Object.entries(GUNS).map(([type, g]) => {
+    const own = !!coinData.owned[type];
+    const can = coinData.coins >= g.cost;
+    return '<div class="gd' + (own ? ' own' : '') + '"><span><b>' + g.name + '</b> 🪙' + g.cost +
+      '<br><span style="font-size:12px;opacity:.8">' + g.desc + '</span></span>' +
+      (own ? '<span class="price">已拥有</span>'
+           : '<button data-buy="' + type + '"' + (can ? '' : ' disabled') + '>' + (can ? '购买' : '差 ' + (g.cost - coinData.coins)) + '</button>') +
+      '</div>';
   }).join('');
   furSwatchesEl.innerHTML = FURS.map((f, i) => {
     const locked = !furSave.unlocked.includes(f.id);
@@ -1277,6 +1447,10 @@ function renderTasks() {
       '" data-f="' + f.id + '" style="background:' + f.css + '" title="' + (i + 1) + ' ' + f.name + (locked ? '（完成任务解锁）' : '') + '"></span>';
   }).join('');
 }
+shopListEl.addEventListener('click', e => {
+  const b = e.target.closest('button[data-buy]'); if (!b) return;
+  buyGun(b.dataset.buy);
+});
 furSwatchesEl.addEventListener('click', e => {
   const el = e.target.closest('.fur'); if (!el) return;
   const f = furOf(el.dataset.f);
@@ -1288,32 +1462,28 @@ furSwatchesEl.addEventListener('click', e => {
   applyFur(f.id);
   toast('换上衣衫：' + f.name);
 });
-function openTasks() {
-  taskPanelOpen = true; renderTasks();
+function openShop() {
+  shopOpen = true; renderShop();
   taskPanel.style.display = 'flex';
   if (document.pointerLockElement) document.exitPointerLock();
 }
-function closeTasks() { taskPanelOpen = false; taskPanel.style.display = 'none'; }
-document.getElementById('taskBtn').addEventListener('click', e => { e.stopPropagation(); openTasks(); });
-taskPanel.addEventListener('click', e => { if (e.target === taskPanel) closeTasks(); });
+function closeShop() { shopOpen = false; taskPanel.style.display = 'none'; }
+document.getElementById('taskBtn').addEventListener('click', e => { e.stopPropagation(); openShop(); });
+taskPanel.addEventListener('click', e => { if (e.target === taskPanel) closeShop(); });
 addEventListener('keydown', e => {
-  if (e.code === 'KeyT') { taskPanelOpen ? closeTasks() : openTasks(); return; }
-  if (!taskPanelOpen) return;
-  if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
-    e.preventDefault();
-    taskSel = Math.max(0, Math.min(TASKS.length - 1, taskSel + (e.code === 'ArrowDown' ? 1 : -1)));
-    renderTasks();
-    const selEl = taskListEl.querySelector('.t.sel');
-    if (selEl) selEl.scrollIntoView({ block: 'nearest' });
-  }
+  if (e.code === 'KeyT') { shopOpen ? closeShop() : openShop(); return; }
+  if (!shopOpen) return;
   const d = /^Digit([1-6])$/.exec(e.code);
   if (d) {
     const f = FURS[+d[1] - 1];
     if (furSave.unlocked.includes(f.id)) { applyFur(f.id); toast('换上衣衫：' + f.name); }
     else toast('「' + f.name + '」还没解锁：完成任务『' + (TASKS.find(t => t.fur === f.id) || {}).name + '』');
   }
-  if (e.code === 'Escape') closeTasks();
+  if (e.code === 'Escape') closeShop();
 });
+applyFur(furSave.sel);
+renderTopPanel();
+for (const t of ['pistol', 'ak']) if (coinData.owned[t]) spawnGunItem(t);
 let cupsFallen = 0, blockTime = 0, underT = 0;
 function onCupLanded(pos) {
   cupsFallen++;
@@ -1437,6 +1607,7 @@ function frame(dt) {
   updateProps(dt);
   updateThrown(dt);
   updateBBQ(dt);
+  updateGun(dt);
   // 电视照片轮播（猫吃猫条）
   if (tvOn) {
     tvSlideT += dt;
@@ -1461,7 +1632,8 @@ function frame(dt) {
     if (d < CFG.pickupRange) {
       hint = p.type === 'helmet' ? '按 <b>E</b> 戴上 <b>五级头（防爆头盔）</b>'
            : p.type === 'pan' ? '按 <b>E</b> 拿起 <b>平底锅</b>'
-           : '按 <b>E</b> 拿起 <b>菜刀</b>（一次性）';
+           : p.type === 'cleaver' ? '按 <b>E</b> 拿起 <b>菜刀</b>（一次性）'
+           : '按 <b>E</b> 端起 <b>' + GUNS[p.type].name + '</b>';
       break;
     }
   }
@@ -1473,6 +1645,11 @@ function frame(dt) {
     hint = BBQ.active ? '烤肉中…按 <b>3</b> 翻面 · 火候 <b>' + Math.round(BBQ.cook) + '%</b>' +
       (BBQ.cook >= CFG.bbqPerfect[0] && BBQ.cook <= CFG.bbqPerfect[1] ? ' <b style="color:#fc6">金黄正好！</b>' : '')
       : '按 <b>3</b> 开始烤肉（固定锅里的肉归你管）';
+  }
+  if (!hint && (player.held === 'pistol' || player.held === 'ak')) {
+    const gt = player.held;
+    hint = '瞄着奶奶按 <b>F</b> 开枪 · 弹药 <b>' + player.gunAmmo[gt] + '/' + GUNS[gt].mag + '</b>' +
+      (player.reloadT > 0 ? '（换弹中…）' : ' · 按 <b>R</b> 换弹');
   }
   setPrompt(hint);
 
@@ -1589,11 +1766,12 @@ camera.rotation.set(0, 0, 0, 'YXZ');
 window.__G = { CFG, player, grandma, G, pickables, rollHelmet, killCat, aggro, camera, THREE,
   catAttack, tryPickup, dropHeld, throwHeld, thrown, panHit, toggleCrouch, toggleNight, unlock, ACH, props, gmParts,
   QUESTS, questDone, updateCompass, compassEl, questEl, remoteMesh, pressRemotePower, setTv, updateWatch,
-  TASKS, taskData, taskAdd, openTasks, closeTasks, taskPanel, taskListEl,
+  TASKS, taskData, taskAdd, openShop, closeShop, taskPanel, shopListEl,
   FURS, furSave, applyFur, furUnlock, catFurMat, catPaw, grandmaCameToEat, grandmaSmelledSmoke,
+  coinData, GUNS, gunItems, buyGun, gunShot, startReload, renderTopPanel,
   BBQ, bbqFlip, nearStove, stovePan, bbqMeat,
   get tvOn() { return tvOn; },
-  get taskPanelOpen() { return taskPanelOpen; },
+  get shopOpen() { return shopOpen; },
   setLook: (y, p) => { player.yaw = player.tYaw = y; player.pitch = player.tPitch = (p === undefined ? player.pitch : p); },
   debugRun: v => { started = true; locked = !!v; },
   frame,
