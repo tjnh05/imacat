@@ -32,6 +32,17 @@
   #start h1{font-size:40px;margin:0 0 8px;color:#ffd76a;letter-spacing:4px;}
   #start p{max-width:640px;line-height:1.9;font-size:15px;color:#ddd;margin:6px 0;}
   #start .go{margin-top:22px;font-size:20px;background:#c0392b;padding:12px 34px;border-radius:30px;}
+  #taskBtn{left:14px;bottom:14px;width:58px;height:58px;border-radius:16px;background:rgba(0,0,0,.55);border:1px solid #ffd76a;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;z-index:12;}
+  #taskBtn:hover{background:rgba(60,45,10,.75);}
+  #taskPanel{position:fixed;inset:0;background:rgba(10,8,6,.9);z-index:25;display:none;align-items:center;justify-content:center;}
+  #taskPanel .box{width:min(560px,92vw);max-height:76vh;background:#241d15;border:1px solid #ffd76a;border-radius:14px;padding:18px 22px;color:#fff;overflow:hidden;}
+  #taskPanel h2{margin:0 0 4px;color:#ffd76a;font-size:26px;}
+  #taskPanel .tip{opacity:.7;font-size:13px;margin:2px 0 12px;}
+  #taskList .t{padding:10px 14px;border-radius:10px;margin:8px 0;background:rgba(255,255,255,.06);}
+  #taskList .t.sel{outline:2px solid #ffd76a;background:rgba(255,215,106,.1);}
+  #taskList .t.done b{color:#8d8;}
+  #taskList .bar{height:6px;background:rgba(255,255,255,.15);border-radius:3px;margin-top:8px;}
+  #taskList .bar i{display:block;height:100%;background:#ffd76a;border-radius:3px;}
 </style>
 </head>
 <body>
@@ -43,6 +54,7 @@
   <b>E</b> 拿起/戴上/推落杯子 &nbsp; <b>Q</b> 把武器甩飞出去<br>
   奶奶看电视时：跳上双人沙发，按 <b>F</b> 戳遥控器的红色关机键<br>
   <b>C</b> 压低身子钻家具底 &nbsp; <b>M</b> 切换午夜模式<br>
+  <b>3</b> 灶台烤肉（开烤/翻面） &nbsp; <b>T</b> 打开任务页（左下角猫爪手表）<br>
   <b>, / .</b> 降低/提高鼠标灵敏度（当前 <b id="sensVal"></b>）<br>
   小心奶奶的平底锅，被拍到立刻重开！<br>
   只有<b>五级头（防爆头盔）</b>能挡一次锅，20%概率刷新
@@ -55,18 +67,35 @@
 <div class="hud" id="achBadge" style="right:16px;bottom:14px;font-size:13px;background:rgba(80,60,10,.7);border:1px solid #fc6;padding:5px 12px;border-radius:10px;display:none;"></div>
 <div class="hud" id="compass"><div class="tick"></div></div>
 <div class="hud" id="questPanel"></div>
+<div class="hud" id="taskBtn" title="任务（T）">
+  <svg width="42" height="42" viewBox="0 0 40 40">
+    <g fill="#ffd76a">
+      <circle cx="12" cy="9" r="3.2"/><circle cx="19" cy="6.5" r="3.2"/><circle cx="26" cy="9" r="3.2"/>
+      <ellipse cx="19" cy="17" rx="8" ry="6"/>
+    </g>
+    <rect x="11" y="25" width="16" height="4" rx="2" fill="#8a5a2b"/>
+    <circle cx="19" cy="31" r="6" fill="#f5f0e6" stroke="#c0392b" stroke-width="1.6"/>
+    <line x1="19" y1="31" x2="19" y2="27.5" stroke="#333" stroke-width="1.2"/>
+    <line x1="19" y1="31" x2="21.5" y2="32" stroke="#333" stroke-width="1.2"/>
+  </svg>
+</div>
+<div id="taskPanel"><div class="box">
+  <h2>任务</h2>
+  <div class="tip">↑ / ↓ 浏览任务 · <b>T</b> 或点空白处关闭</div>
+  <div id="taskList"></div>
+</div></div>
 <div class="hud" id="deathTxt">喵呜——</div>
 <div id="deathFx"></div>
 <div id="vignette"></div>
 <div id="start">
-  <h1>我是猫 · 奶奶版</h1>
-  <p>你是一只猫，和老奶奶住在一间舒适的小平房里。<br>
+  <h1>我是猫 · 奶奶版</h1>  <p>你是一只猫，和老奶奶住在一间舒适的小平房里。<br>
      沙发、电脑、桌子……全都是你的游乐场。</p>
   <p>提示：<b style="color:#ffd76a">按 F 可以攻击奶奶</b>——空手就是帅气的猫爪拍。<br>
      但她会抄起平底锅追你，被拍到 = 立刻在奶奶床上重生。<br>
      厨房有平底锅和菜刀，房间里还有 20% 概率刷出三角洲五级头（能挡一次锅）。<br>
      <b style="color:#ffd76a">C 键</b>压低身子钻沙发底逃生，<b style="color:#ffd76a">M 键</b>切到午夜模式偷偷靠近打盹的奶奶，<b style="color:#ffd76a">E 键</b>还能把杯子推下桌！<br>
-     奶奶每隔 40 秒会坐到沙发上看<b style="color:#ffd76a">猫吃猫条</b>的照片轮播——跳上双人沙发按 <b style="color:#ffd76a">F</b> 戳遥控器红色关机键，她就起身走开了。</p>
+     奶奶每隔 40 秒会坐到沙发上看<b style="color:#ffd76a">猫吃猫条</b>的照片轮播——跳上双人沙发按 <b style="color:#ffd76a">F</b> 戳遥控器红色关机键，她就起身走开了。<br>
+     沙发后面的灶台上有一口<b style="color:#ffd76a">焊死的平底锅</b>：按 <b style="color:#ffd76a">3</b> 开烤、再按 3 翻面，烤出金黄完美<b style="color:#ffd76a">烤肉</b>当上烤肉达人（烤糊了就别怪猫）。左下角<b style="color:#ffd76a">猫爪手表</b>能看任务进度。</p>
   <div class="go">点击开始（锁定鼠标）</div>
 </div>
 
@@ -88,7 +117,9 @@ const CFG = {
   pickupRange: 2.2,
   respawnInvuln: 3,
   helmetChance: 0.20,
-  houseW: 16, houseD: 11, wallH: 3,
+  houseW: 20, houseD: 11, wallH: 3,
+  attackMasterNeed: 10,      // 任务：攻击达人 = 累计拍倒奶奶次数
+  bbqRate: 2.5, bbqFlip: 9, bbqPerfect: [60, 90], bbqBurn: 110,  // 烤肉：被动火候/秒、按3翻面+、完美区间、烤糊阈值
   tvSitInterval: 40,   // 奶奶每隔 40 秒去沙发坐下看电视
   tvWatchTime: 12,     // 每次看 12 秒
   throwV: 7.5,         // Q 扔锅初速
@@ -118,13 +149,14 @@ document.getElementById('app').appendChild(renderer.domElement);
 
 const hemi = new THREE.HemisphereLight(0xffe8c8, 0x554433, 0.55); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffdfb0, 1.1);
-sun.position.set(8, 10, 10); sun.castShadow = true;
+sun.position.set(10, 12, 10); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left=-10; sun.shadow.camera.right=14; sun.shadow.camera.top=10; sun.shadow.camera.bottom=-10;
+sun.shadow.camera.left=-16; sun.shadow.camera.right=16; sun.shadow.camera.top=14; sun.shadow.camera.bottom=-14;
 scene.add(sun);
 const lamp1 = new THREE.PointLight(0xffc37a, 18, 9, 2); lamp1.position.set(6, 2.6, 5); scene.add(lamp1);
 const lamp2 = new THREE.PointLight(0xffd9a0, 10, 8, 2); lamp2.position.set(12.8, 2.6, 3); scene.add(lamp2);
 const lamp3 = new THREE.PointLight(0xffe0b0, 8, 6, 2); lamp3.position.set(1.5, 2.4, 1.5); scene.add(lamp3);
+const lamp4 = new THREE.PointLight(0xfff0d0, 12, 9, 2); lamp4.position.set(8, 2.6, 9.6); scene.add(lamp4);
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
@@ -134,7 +166,7 @@ addEventListener('resize', () => {
 /* ================= 材质 ================= */
 const M = (c, r=0.8, g=0.2) => new THREE.MeshStandardMaterial({ color:c, roughness:r, metalness:g });
 const mat = {
-  floor: M(0x9a7653, 0.9), wall: M(0xe8d9bd, 0.95), ceil: M(0xd9cbb2, 0.95),
+  floor: M(0xffffff, 0.9), wall: M(0xffffff, 0.95), ceil: M(0xffffff, 0.95),
   wood: M(0x7a5230, 0.8), darkWood: M(0x4a2f1a, 0.8),
   sofa: M(0x6b8f71, 0.95), cushion: M(0x7da383, 0.95),
   red: M(0xc0392b, 0.8), black: M(0x202225, 0.7),
@@ -168,7 +200,7 @@ floorMesh.rotation.x = -Math.PI/2; floorMesh.position.set(HW/2, 0, HD/2); floorM
 scene.add(floorMesh);
 { // 地板缝
   const planks = new THREE.Group();
-  const pm = new THREE.LineBasicMaterial({ color:0x6f5136 });
+  const pm = new THREE.LineBasicMaterial({ color:0xd8d8d8 });
   for (let x = 0; x <= HW; x += 1) {
     const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,0.001,0), new THREE.Vector3(x,0.001,HD)]);
     planks.add(new THREE.Line(g, pm));
@@ -197,7 +229,8 @@ function windowFx(x, z, ry, w=1.8) {
   const f = new THREE.Mesh(new THREE.BoxGeometry(w+0.2, 0.08, 0.08), mat.darkWood);
   f.position.set(x, 1.06, z); f.rotation.y = ry; scene.add(f);
 }
-windowFx(7, HD-0.12, Math.PI); windowFx(11.5, HD-0.12, Math.PI); windowFx(HW-0.12, 7.5, -Math.PI/2);
+windowFx(7, HD-0.12, Math.PI); windowFx(11.5, HD-0.12, Math.PI);
+windowFx(HW-0.12, 7.5, -Math.PI/2); windowFx(HW-0.12, 3.5, -Math.PI/2); windowFx(15, 0.12, 0);
 
 /* ---- 卧室门（碰一下自动打开） ---- */
 const doorPivot = new THREE.Group();
@@ -317,16 +350,20 @@ box(0.4, 0.5, 0.4, mat.wood, 1.6, 0.25, 6.3);                       // 椅子（
 const catBed = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.14, 16), M(0xd8a05a, 1));
 catBed.position.set(4.4, 0.07, 7.6); catBed.receiveShadow = true; scene.add(catBed);
 
-// ---- 厨房（东北角） ----
-box(2.6, 0.9, 0.7, mat.white, 14.6, 0.45, 0.5);            // 灶台柜（菜刀放上面）
-box(0.9, 0.03, 0.6, mat.black, 15.3, 0.915, 0.5, {stand:false}); // 灶
-box(2.4, 0.08, 0.8, mat.wood, 13.4, 0.96, 6.0, {collide:false});   // 餐桌面板
+// ---- 厨房（沙发后面，南墙） ----
+box(4.6, 0.9, 0.7, mat.white, 8.6, 0.45, 10.4);            // 灶台柜（沿南墙）
+box(0.9, 0.03, 0.6, M(0x3a3a40, 0.4, 0.6), 7.4, 0.915, 10.4, {stand:false}); // 灶
+// 灶上的固定平底锅：焊死在灶里，拿不走（烤肉用）
+const stovePan = makePan(1.0);
+stovePan.position.set(7.4, 0.955, 10.4); scene.add(stovePan);
+const bbqMeat = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.13), M(0xc0392b, 0.6));
+bbqMeat.position.set(7.4, 0.99, 10.4); bbqMeat.castShadow = true; scene.add(bbqMeat);
+// 餐桌（东侧不变）
+box(2.4, 0.08, 0.8, mat.wood, 13.4, 0.96, 6.0, {collide:false});
 for (const [lx, lz] of [[-1.1,-0.35],[1.1,-0.35],[1.1,0.35],[-1.1,0.35]])
   box(0.1, 0.92, 0.1, mat.darkWood, 13.4+lx, 0.46, 6.0+lz, {collide:false});
 colliders.push({ x0:12.2, x1:14.6, z0:5.6, z1:6.4, top:1.0, bottom:0.92, stand:false });
 box(0.5, 0.45, 0.5, mat.wood, 14.7, 0.225, 6.0, {top:0.45}); // 餐凳（矮）
-// 锅架（小立架，平底锅原版摆放处）
-box(0.5, 1.1, 0.4, mat.darkWood, 12.7, 0.55, 0.45);
 
 // ---- 卧室（西南小间） ----
 // 床：1.9(长z)x1.4(宽x)，床头靠北墙
@@ -483,8 +520,8 @@ function addPickable(type, mesh, x, y, z) {
   const p = { type, mesh, home:new THREE.Vector3(x, y, z), enabled:true };
   pickables.push(p); return p;
 }
-const kitchenPan = addPickable('pan', makePan(), 12.7, 1.18, 0.45);
-const cleaver = addPickable('cleaver', makeCleaver(), 14.9, 0.97, 0.5);
+const kitchenPan = addPickable('pan', makePan(), 8.6, 0.97, 10.4);   // 能动的锅：固定锅旁边
+const cleaver = addPickable('cleaver', makeCleaver(), 9.6, 0.97, 10.4);
 let helmetItem = null;
 const helmetSpots = [ [2.55, 0.62, 2.5], [15.2, 0.55, 9.6], [0.45, 0.56, 1.9], [4.4, 0.24, 7.6] ];
 
@@ -630,7 +667,7 @@ function supportHeight(x, z, feetY) {
 const G = {
   state: 'patrol', t: 0, wp: 0, cd: 0, faceYaw: 0, koT: 0, blockedT: 0, stunT: 0, lastPos: new THREE.Vector3(),
   tvTimer: 0, watchT: 0, sitting: false, tvSeat: { x: 8, z: 6.3 },   // 看电视行为
-  patrolPts: [ [13, 4], [10.5, 5.8], [8, 4.2], [5, 5.5], [4.5, 2.5], [8, 8.2], [12.5, 8.2], [13.8, 2.2] ],
+  patrolPts: [ [13, 4], [10.5, 5.8], [8, 4.2], [5, 5.5], [4.5, 2.5], [8, 8.6], [13, 8.6], [16.5, 5] ],
 };
 function grandmaSpeed() { return G.state === 'chase' ? CFG.grandmaChase : CFG.grandmaPatrol; }
 function updateGrandma(dt) {
@@ -814,6 +851,7 @@ function catAttack() {
   const inFront = facing.dot(toG) > 0.4;
   const hit = G.state !== 'ko' && gd < CFG.attackRange && inFront;
   const weapon = player.held;
+  const prevState = G.state;
   if (weapon === 'cleaver' && hit) consumeCleaver();
   if (hit) {
     if (!weapon) { snd.paw(); toast('猫爪拍！啪！'); unlock('kill_bare'); }
@@ -821,6 +859,8 @@ function catAttack() {
     else { tone(600, 100, 0.15, 'sawtooth', 0.3); toast('菜刀命中！（用掉了）'); unlock('kill_cleaver'); }
     G.state = 'ko'; G.koT = 2.5;
     questDone(0); if (weapon === 'pan') questDone(1);
+    taskAdd('atkCount', 1);
+    if (prevState === 'patrol' || prevState === 'watch' || prevState === 'sleep') taskAdd('oopsCount', 1);
     aggroDropPanToFloor();
     // 反杀奖励：重置厨房锅（保证可循环玩）
     kitchenPan.enabled = true; kitchenPan.mesh.position.copy(kitchenPan.home); kitchenPan.mesh.visible = true;
@@ -843,6 +883,63 @@ function aggroDropPanToFloor() {
   const p = makePan();
   p.rotation.z = Math.PI/2;
   addPickable('pan', p, grandma.position.x + 0.5, 0.06, grandma.position.z);
+}
+
+/* ================= 灶台烤肉（按 3 开烤/翻面） ================= */
+const BBQ = { active: false, cook: 0, puffT: 0, perfect: false };
+const smokePuffs = [];
+function nearStove() { return Math.hypot(player.pos.x - 7.4, player.pos.z - 10.4) < 1.6; }
+function spawnPuff() {
+  const s = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6),
+    new THREE.MeshBasicMaterial({ color: 0xbbbbbb, transparent: true, opacity: 0.6 }));
+  s.position.set(7.4 + (Math.random()-0.5)*0.2, 1.05, 10.4 + (Math.random()-0.5)*0.2);
+  scene.add(s); smokePuffs.push({ mesh: s, t: 0 });
+}
+function bbqFlip() {
+  if (player.dead) return;
+  if (!BBQ.active) {
+    BBQ.active = true; BBQ.cook = 0; BBQ.perfect = false;
+    tone(500, 900, 0.12, 'sine', 0.18);
+    toast('开烤！按 3 翻面，别烤糊了', true);
+    return;
+  }
+  BBQ.cook += CFG.bbqFlip;
+  tone(900, 300, 0.1, 'sawtooth', 0.12);   // 滋啦
+  bbqMeat.rotation.z += Math.PI;           // 翻面
+  spawnPuff();
+}
+function updateBBQ(dt) {
+  if (BBQ.active) {
+    BBQ.cook += CFG.bbqRate * dt;
+    BBQ.puffT += dt;
+    if (BBQ.puffT > 0.5) { BBQ.puffT = 0; spawnPuff(); }
+    const c = BBQ.cook;
+    const col = c < CFG.bbqPerfect[0]
+      ? new THREE.Color(0xc0392b).lerp(new THREE.Color(0x8a5a2b), c / CFG.bbqPerfect[0])
+      : c <= CFG.bbqBurn
+        ? new THREE.Color(0x8a5a2b).lerp(new THREE.Color(0x2a1a10), (c - CFG.bbqPerfect[0]) / (CFG.bbqBurn - CFG.bbqPerfect[0]))
+        : new THREE.Color(0x15100c);
+    bbqMeat.material.color.copy(col);
+    if (!BBQ.perfect && c >= CFG.bbqPerfect[0] && c <= CFG.bbqPerfect[1]) {
+      BBQ.perfect = true;
+      toast('滋滋冒油，金黄焦香——完美烤肉！', true);
+      tone(700, 1100, 0.2, 'sine', 0.2);
+      taskAdd('bbqCount', 1);
+    }
+    if (c >= CFG.bbqBurn) {
+      BBQ.active = false; BBQ.cook = 0;
+      bbqMeat.material.color.set(0xc0392b);
+      toast('烤糊了！灶台上只剩一块黑炭…奶奶叹了口气', true);
+      tone(200, 80, 0.4, 'sawtooth', 0.2);
+    }
+  }
+  for (let i = smokePuffs.length - 1; i >= 0; i--) {
+    const p = smokePuffs[i]; p.t += dt;
+    p.mesh.position.y += dt * 0.5;
+    p.mesh.scale.setScalar(1 + p.t * 2.5);
+    p.mesh.material.opacity = Math.max(0, 0.6 - p.t * 0.5);
+    if (p.t > 1.2) { scene.remove(p.mesh); smokePuffs.splice(i, 1); }
+  }
 }
 
 /* ================= 拾取 / 放下 ================= */
@@ -931,6 +1028,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') catAttack();
   if (e.code === 'KeyC') toggleCrouch();
   if (e.code === 'KeyM') toggleNight();
+  if (e.code === 'Digit3' && nearStove()) bbqFlip();
 });
 
 /* ================= 死亡 / 重生 ================= */
@@ -1009,6 +1107,58 @@ function updateAchBadge() {
   b.textContent = '成就 ' + n + '/' + Object.keys(ACH).length;
 }
 updateAchBadge();
+
+/* ================= 任务页（猫爪手表按钮，↑↓ 浏览） ================= */
+const TASKS = [
+  { id: 'attack_master', name: '攻击达人', desc: '累计把奶奶拍倒 10 次', target: CFG.attackMasterNeed, key: 'atkCount' },
+  { id: 'oops', name: '我不是故意的', desc: '奶奶没追你时（巡逻/看电视/打盹），偷袭拍倒她一次', target: 1, key: 'oopsCount' },
+  { id: 'bbq_master', name: '烤肉达人', desc: '灶台固定锅里烤出一份完美烤肉：靠近灶台按 3 开烤，再按 3 翻面，金黄时最香，烤过头就糊', target: 1, key: 'bbqCount' },
+];
+let taskData = { atkCount: 0, oopsCount: 0, bbqCount: 0 };
+try { Object.assign(taskData, JSON.parse(localStorage.getItem('imacat-tasks') || '{}')); } catch (e) {}
+function taskProgress(t) { return Math.min(taskData[t.key] || 0, t.target); }
+function taskAdd(key, n) {
+  taskData[key] = (taskData[key] || 0) + n;
+  try { localStorage.setItem('imacat-tasks', JSON.stringify(taskData)); } catch (e) {}
+  const t = TASKS.find(x => x.key === key);
+  if (t && !t.celebrated && taskProgress(t) >= t.target) {
+    t.celebrated = true;
+    toast('任务完成：' + t.name + '！', true);
+    tone(600, 1000, 0.25, 'sine', 0.25);
+  }
+  if (taskPanelOpen) renderTasks();
+}
+TASKS.forEach(t => { t.celebrated = taskProgress(t) >= t.target; });
+let taskPanelOpen = false, taskSel = 0;
+const taskPanel = document.getElementById('taskPanel');
+const taskListEl = document.getElementById('taskList');
+function renderTasks() {
+  taskListEl.innerHTML = TASKS.map((t, i) => {
+    const p = taskProgress(t), done = p >= t.target;
+    return '<div class="t' + (i === taskSel ? ' sel' : '') + (done ? ' done' : '') + '">' +
+      '<b>' + (done ? '✔ ' : '') + t.name + '</b> <span style="opacity:.75;font-size:13px">' + p + ' / ' + t.target + '</span><br>' +
+      '<span style="font-size:13px;opacity:.85">' + t.desc + '</span>' +
+      '<div class="bar"><i style="width:' + (p / t.target * 100) + '%"></i></div></div>';
+  }).join('');
+}
+function openTasks() {
+  taskPanelOpen = true; renderTasks();
+  taskPanel.style.display = 'flex';
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function closeTasks() { taskPanelOpen = false; taskPanel.style.display = 'none'; }
+document.getElementById('taskBtn').addEventListener('click', e => { e.stopPropagation(); openTasks(); });
+taskPanel.addEventListener('click', e => { if (e.target === taskPanel) closeTasks(); });
+addEventListener('keydown', e => {
+  if (e.code === 'KeyT') { taskPanelOpen ? closeTasks() : openTasks(); return; }
+  if (!taskPanelOpen) return;
+  if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+    e.preventDefault();
+    taskSel = Math.max(0, Math.min(TASKS.length - 1, taskSel + (e.code === 'ArrowDown' ? 1 : -1)));
+    renderTasks();
+  }
+  if (e.code === 'Escape') closeTasks();
+});
 let cupsFallen = 0, blockTime = 0, underT = 0;
 function onCupLanded(pos) {
   cupsFallen++;
@@ -1069,7 +1219,7 @@ function updateCompass() {
   const gp = grandma.position;
   const gd = Math.hypot(gp.x - player.pos.x, gp.z - player.pos.z);
   h += cmpMark('奶奶 ' + gd.toFixed(1) + 'm', bd(gp.x - player.pos.x, gp.z - player.pos.z), '#ff8a7a');
-  h += cmpMark('厨房', bd(13.8 - player.pos.x, 1.5 - player.pos.z), '#8fd3ff');
+  h += cmpMark('厨房', bd(8 - player.pos.x, 10.4 - player.pos.z), '#8fd3ff');
   if (tvOn) h += cmpMark('电视', bd(8 - player.pos.x, 0.55 - player.pos.z), '#c9b8ff');
   h += cmpMark('床', bd(1.5 - player.pos.x, 1.15 - player.pos.z), '#9fda9f');
   if (helmetItem && helmetItem.mesh.visible) {
@@ -1131,6 +1281,7 @@ function frame(dt) {
   updateDoor(dt);
   updateProps(dt);
   updateThrown(dt);
+  updateBBQ(dt);
   // 电视照片轮播（猫吃猫条）
   if (tvOn) {
     tvSlideT += dt;
@@ -1162,6 +1313,11 @@ function frame(dt) {
   if (!hint && tvOn && player.feet > 0.45 &&
       Math.hypot(player.pos.x - remoteMesh.position.x, player.pos.z - remoteMesh.position.z) < 1.1) {
     hint = '按 <b>F</b> 戳遥控器上的 <b style="color:#f66">红色关机键</b>';
+  }
+  if (!hint && !player.dead && nearStove()) {
+    hint = BBQ.active ? '烤肉中…按 <b>3</b> 翻面 · 火候 <b>' + Math.round(BBQ.cook) + '%</b>' +
+      (BBQ.cook >= CFG.bbqPerfect[0] && BBQ.cook <= CFG.bbqPerfect[1] ? ' <b style="color:#fc6">金黄正好！</b>' : '')
+      : '按 <b>3</b> 开始烤肉（固定锅里的肉归你管）';
   }
   setPrompt(hint);
 
@@ -1278,7 +1434,10 @@ camera.rotation.set(0, 0, 0, 'YXZ');
 window.__G = { CFG, player, grandma, G, pickables, rollHelmet, killCat, aggro, camera, THREE,
   catAttack, tryPickup, dropHeld, throwHeld, thrown, panHit, toggleCrouch, toggleNight, unlock, ACH, props, gmParts,
   QUESTS, questDone, updateCompass, compassEl, questEl, remoteMesh, pressRemotePower, setTv, updateWatch,
+  TASKS, taskData, taskAdd, openTasks, closeTasks, taskPanel, taskListEl,
+  BBQ, bbqFlip, nearStove, stovePan, bbqMeat,
   get tvOn() { return tvOn; },
+  get taskPanelOpen() { return taskPanelOpen; },
   setLook: (y, p) => { player.yaw = player.tYaw = y; player.pitch = player.tPitch = (p === undefined ? player.pitch : p); },
   debugRun: v => { started = true; locked = !!v; },
   frame,
