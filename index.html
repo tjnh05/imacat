@@ -39,6 +39,8 @@
   #compass .tick{position:absolute;bottom:0;left:50%;width:2px;height:12px;background:#ffd76a;transform:translateX(-50%);}
   .cmp-item{position:absolute;top:14px;transform:translateX(-50%);font-size:13px;white-space:nowrap;}
   .cmp-card{top:4px;color:#aaa;font-size:11px;}
+  .cmp-edge{animation:cmpPulse 1.4s ease-in-out infinite;font-weight:bold;}
+  @keyframes cmpPulse{50%{opacity:.4;}}
   #questPanel{font-size:12px;line-height:1.6;}
   #start{position:fixed;inset:0;background:rgba(10,8,6,.88);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;cursor:pointer;}
   #start h1{font-size:40px;margin:0 0 8px;color:#ffd76a;letter-spacing:4px;}
@@ -121,7 +123,8 @@
     <b>T</b> 商城（买枪/换花色） &nbsp; <b>, / .</b> 鼠标灵敏度（<b id="sensVal"></b>）<br>
     奶奶看电视时：跳上双人沙发按 <b>F</b> 戳遥控器红键<br>
     小心平底锅！被拍到立刻重开；<b>五级头</b>可挡一次（20% 刷出）<br>
-    <b>手机/平板</b>：左半屏拖动=摇杆走位 · 右半屏滑动=转视角 · 右侧圆钮=攻击/拾取/换弹/跳跃等
+    <b>手机/平板</b>：左半屏拖动=摇杆走位 · 右半屏滑动=转视角 · 右侧圆钮=攻击/拾取/换弹/跳跃等<br>
+    <b>找奶奶</b>：罗盘边上的 <b>◀▶</b> = 她在背后那个方向 · 听到<b>脚步声</b>或看到 <b>🐾</b> = 她就在附近
   </div>
   </div>
 </div>
@@ -226,6 +229,7 @@ const CFG = {
   surviveAfterBlock: 10,          // 挡锅后存活成就
   mouseSens: 0.0018, turnSmooth: 20, bobAmp: 0.006,  // 手感：灵敏度/转身平滑系数/手持晃动幅度
   touchLookMul: 2.4, joyRadius: 52, joyZone: 0.42,    // 触屏(v1.8)：视角滑动倍率 / 摇杆半径px / 左半屏判定宽占比
+  stepHear: 14, stepInterval: 0.85, nearHint: 5,      // 找奶奶(v1.9)：脚步可闻半径 / 迈步间隔s(追击×0.6) / 「🐾有动静」提示距离
 };
 
 const isTouch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
@@ -890,6 +894,7 @@ const G = {
   state: 'patrol', t: 0, wp: 0, cd: 0, faceYaw: 0, koT: 0, blockedT: 0, stunT: 0, lastPos: new THREE.Vector3(),
   tvTimer: 0, watchT: 0, sitting: false, tvSeat: { x: 8, z: 6.3 },   // 看电视行为
   eatT: 0, eatSpot: { x: 6.6, z: 9.5 },                              // 完美烤肉：过来灶台前偷吃
+  steps: 0, stepT: 0,                                                // 脚步线索(v1.9)：已发声次数 / 迈步计时
   patrolPts: [ [13, 4], [10.5, 5.8], [8, 4.2], [5, 5.5], [4.5, 2.5], [8, 8.6], [13, 8.6], [16.5, 5] ],
 };
 function grandmaSpeed() { return G.state === 'chase' ? CFG.grandmaChase : CFG.grandmaPatrol; }
@@ -1072,6 +1077,18 @@ function aggro() {
   gmParts.head.rotation.x = -0.12;
   toast('奶奶生气了！平底锅警告！', true);
   tone(400, 200, 0.3, 'square', 0.2);
+}
+// 找奶奶线索(v1.9)：走动时按距离衰减播放脚步声，配合罗盘贴边箭头/🐾提示定位
+function updateGrandmaCue(dt) {
+  const walking = (G.state === 'patrol' || G.state === 'chase')
+    || (G.state === 'watch' && !G.sitting) || (G.state === 'eat' && G.eatT <= 0);
+  if (!walking || player.dead) return;
+  G.stepT -= dt;
+  if (G.stepT > 0) return;
+  G.stepT = G.state === 'chase' ? CFG.stepInterval * 0.6 : CFG.stepInterval;
+  const d = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
+  const vol = 0.22 * Math.pow(1 - d / CFG.stepHear, 2);   // 越近越响，超出 stepHear 静默
+  if (vol > 0.015) { tone(95, 55, 0.07, 'triangle', vol); G.steps++; }
 }
 function panHit() {
   if (player.dead || player.invulnT > 0) return;
@@ -1696,7 +1713,11 @@ startMoreBtn.addEventListener('click', e => {
 /* ================= 顶部罗盘条 ================= */
 const compassEl = document.getElementById('compass');
 function cmpMark(label, th, color, card) {
-  if (Math.abs(th) > 2.5) return '';
+  if (Math.abs(th) > 2.5) {
+    if (card) return '';
+    const right = th > 0;   // 目标在正后方：贴边箭头指示转头方向（v1.9）
+    return '<span class="cmp-item cmp-edge" style="left:' + (right ? 95 : 5) + '%;color:' + color + '">' + (right ? '▶ ' : '◀ ') + label + '</span>';
+  }
   const x = Math.max(3, Math.min(97, 50 + th / Math.PI * 55));
   return '<span class="cmp-item' + (card ? ' cmp-card' : '') + '" style="left:' + x + '%;color:' + color + '">' + label + '</span>';
 }
@@ -1711,7 +1732,7 @@ function updateCompass() {
   h += cmpMark('西', bd(-1, 0), '#aaa', true);
   const gp = grandma.position;
   const gd = Math.hypot(gp.x - player.pos.x, gp.z - player.pos.z);
-  h += cmpMark('奶奶 ' + gd.toFixed(1) + 'm', bd(gp.x - player.pos.x, gp.z - player.pos.z), '#ff8a7a');
+  h += cmpMark((gd < CFG.nearHint ? '🐾 ' : '') + '奶奶 ' + gd.toFixed(1) + 'm', bd(gp.x - player.pos.x, gp.z - player.pos.z), '#ff8a7a');
   h += cmpMark('厨房', bd(8 - player.pos.x, 10.4 - player.pos.z), '#8fd3ff');
   if (tvOn) h += cmpMark('电视', bd(8 - player.pos.x, 0.55 - player.pos.z), '#c9b8ff');
   h += cmpMark('床', bd(1.5 - player.pos.x, 1.15 - player.pos.z), '#9fda9f');
@@ -1771,6 +1792,7 @@ function frame(dt) {
 
   if (!player.dead) updatePlayer(dt);
   updateGrandma(dt);
+  updateGrandmaCue(dt);
   updateDoor(dt);
   updateProps(dt);
   updateThrown(dt);
