@@ -19,6 +19,10 @@
   #taskStrip .tk.done{opacity:.75;}
   #taskStrip .cp{color:#ffd76a;font-size:11px;}
   #keysTip{font-size:12px;opacity:.92;}
+  #helpBox{display:none;margin-top:6px;}
+  #helpBox.open{display:block;max-height:58vh;overflow-y:auto;pointer-events:auto;}
+  #helpToggle{font-size:12px;color:#ffd76a;background:rgba(255,215,106,.14);border:1px solid rgba(255,215,106,.5);padding:3px 12px;border-radius:12px;pointer-events:auto;cursor:pointer;display:inline-block;}
+  #helpToggle:hover{background:rgba(255,215,106,.3);}
   #prompt{left:50%;bottom:16%;transform:translateX(-50%);font-size:20px;background:rgba(0,0,0,.55);padding:8px 18px;border-radius:20px;display:none;}
   #prompt b{color:#ffd76a;}
   #toasts{left:50%;top:12%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;}
@@ -40,6 +44,10 @@
   #start h1{font-size:40px;margin:0 0 8px;color:#ffd76a;letter-spacing:4px;}
   #start p{max-width:640px;line-height:1.9;font-size:15px;color:#ddd;margin:6px 0;}
   #start .go{margin-top:22px;font-size:20px;background:#c0392b;padding:12px 34px;border-radius:30px;}
+  #start .more{display:none;}
+  #start .more.open{display:block;}
+  #startMoreBtn{cursor:pointer;color:#ffd76a;border:1px solid rgba(255,215,106,.55);padding:8px 22px;border-radius:20px;margin-top:6px;font-size:14px;pointer-events:auto;}
+  #startMoreBtn:hover{background:rgba(255,215,106,.15);}
   #taskBtn{left:14px;bottom:14px;width:58px;height:58px;border-radius:16px;background:rgba(0,0,0,.55);border:1px solid #ffd76a;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;z-index:12;}
   #taskBtn:hover{background:rgba(60,45,10,.75);}
   #taskPanel{position:fixed;inset:0;background:rgba(10,8,6,.9);z-index:25;display:none;align-items:center;justify-content:center;}
@@ -67,6 +75,8 @@
 <div class="hud" id="keys">
   <div id="coinLine">🪙 猫猫币 <b id="coinVal">0</b> <span style="font-size:11px;opacity:.8">（按 T 逛商城）</span></div>
   <div id="taskStrip"></div>
+  <span id="helpToggle">❓ 帮助 / 玩法（H）</span>
+  <div id="helpBox">
   <div id="questPanel"></div>
   <div id="keysTip">
     <b>F</b> 攻击：空手猫爪拍 / 挥锅 / <b>持枪瞄奶奶=开枪</b><br>
@@ -76,6 +86,7 @@
     <b>T</b> 商城（买枪/换花色） &nbsp; <b>, / .</b> 鼠标灵敏度（<b id="sensVal"></b>）<br>
     奶奶看电视时：跳上双人沙发按 <b>F</b> 戳遥控器红键<br>
     小心平底锅！被拍到立刻重开；<b>五级头</b>可挡一次（20% 刷出）
+  </div>
   </div>
 </div>
 <div class="hud" id="prompt"></div>
@@ -109,13 +120,18 @@
 <div id="start">
   <h1>我是猫 · 奶奶版</h1>  <p>你是一只猫，和老奶奶住在一间舒适的小平房里。<br>
      沙发、电脑、桌子……全都是你的游乐场。</p>
-  <p>提示：<b style="color:#ffd76a">按 F 可以攻击奶奶</b>——空手就是帅气的猫爪拍。<br>
-     但她会抄起平底锅追你，被拍到 = 立刻在奶奶床上重生。<br>
+  <p>精简版：<b style="color:#ffd76a">按 F 攻击奶奶</b>（持枪=开枪），小心她的平底锅，拍到即重开。<br>
+     左上角常驻<b style="color:#ffd76a">任务榜</b>：完成任务得 <b style="color:#ffd76a">30 猫猫币</b>，<b style="color:#ffd76a">T</b> 键逛商城买手枪 / AK47、换猫花色。<br>
+     烤肉按 <b style="color:#ffd76a">3</b> · 钻桌底 <b style="color:#ffd76a">C</b> · 午夜 <b style="color:#ffd76a">M</b> · 游戏中随时按 <b style="color:#ffd76a">H</b> 展开/收起帮助。</p>
+  <div class="more" id="startMore">
+    <p>按 F 可以攻击奶奶——空手就是帅气的猫爪拍。但她会抄起平底锅追你，被拍到 = 立刻在奶奶床上重生。<br>
      厨房有平底锅和菜刀，房间里还有 20% 概率刷出三角洲五级头（能挡一次锅）。<br>
      <b style="color:#ffd76a">C 键</b>压低身子钻沙发底逃生，<b style="color:#ffd76a">M 键</b>切到午夜模式偷偷靠近打盹的奶奶，<b style="color:#ffd76a">E 键</b>还能把杯子推下桌！<br>
      奶奶每隔 40 秒会坐到沙发上看<b style="color:#ffd76a">猫吃猫条</b>的照片轮播——跳上双人沙发按 <b style="color:#ffd76a">F</b> 戳遥控器红色关机键，她就起身走开了。<br>
      沙发后面的灶台上有一口<b style="color:#ffd76a">焊死的平底锅</b>：按 <b style="color:#ffd76a">3</b> 开烤、再按 3 翻面，烤出金黄完美<b style="color:#ffd76a">烤肉</b>当上烤肉达人——香味能让追你的奶奶罢手，烤糊了浓烟会把她引来发火。<br>
-     左上角常驻<b style="color:#ffd76a">任务榜</b>：每完成一个任务得 <b style="color:#ffd76a">30 猫猫币</b>，左下角<b style="color:#ffd76a">猫爪手表</b>打开<b style="color:#ffd76a">商城</b>——<b style="color:#ffd76a">手枪 30 币</b>、<b style="color:#ffd76a">AK47 120 币</b>，端枪瞄着奶奶按 F 就能远程放倒她（R 换弹）；完成任务还解锁猫花色，爪子和电视里的猫片都会换色！</p>
+     商城：<b style="color:#ffd76a">手枪 30 币</b>（放电视柜）、<b style="color:#ffd76a">AK47 120 币</b>（放餐桌），端枪瞄着奶奶按 F 就能远程放倒她（R 换弹）；完成任务还解锁猫花色，爪子和电视里的猫片都会换色！</p>
+  </div>
+  <div id="startMoreBtn">▸ 展开完整玩法说明</div>
   <div class="go">点击开始（锁定鼠标）</div>
 </div>
 
@@ -1525,6 +1541,25 @@ if (unlocked.kill_pan) QUESTS[1].done = true;
 if (unlocked.survive_block) QUESTS[2].done = true;
 renderQuests();
 
+/* ---- 帮助折叠（H 键 / 点击，默认收起） ---- */
+const helpBox = document.getElementById('helpBox');
+const helpToggle = document.getElementById('helpToggle');
+function toggleHelp(force) {
+  const open = force === undefined ? !helpBox.classList.contains('open') : !!force;
+  helpBox.classList.toggle('open', open);
+  helpToggle.textContent = open ? '✖ 收起帮助（H）' : '❓ 帮助 / 玩法（H）';
+}
+helpToggle.addEventListener('click', e => { e.stopPropagation(); toggleHelp(); });
+addEventListener('keydown', e => { if (e.code === 'KeyH') toggleHelp(); });
+const startMore = document.getElementById('startMore');
+const startMoreBtn = document.getElementById('startMoreBtn');
+startMoreBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  const open = !startMore.classList.contains('open');
+  startMore.classList.toggle('open', open);
+  startMoreBtn.textContent = open ? '▾ 收起玩法详说' : '▸ 展开完整玩法说明';
+});
+
 /* ================= 顶部罗盘条 ================= */
 const compassEl = document.getElementById('compass');
 function cmpMark(label, th, color, card) {
@@ -1755,6 +1790,7 @@ startEl.addEventListener('click', () => {
     rollHelmet();
     setTimeout(() => toast('按 F 可以攻击奶奶（空手=猫爪拍）', true), 800);
     setTimeout(() => toast('被平底锅拍到会立刻死掉哦，喵'), 3600);
+    setTimeout(() => toast('左上角按 H 展开帮助/玩法说明，再按收起'), 6600);
   }
 }, { once:false });
 
@@ -1769,6 +1805,7 @@ window.__G = { CFG, player, grandma, G, pickables, rollHelmet, killCat, aggro, c
   TASKS, taskData, taskAdd, openShop, closeShop, taskPanel, shopListEl,
   FURS, furSave, applyFur, furUnlock, catFurMat, catPaw, grandmaCameToEat, grandmaSmelledSmoke,
   coinData, GUNS, gunItems, buyGun, gunShot, startReload, renderTopPanel,
+  toggleHelp, get helpOpen() { return helpBox.classList.contains('open'); },
   BBQ, bbqFlip, nearStove, stovePan, bbqMeat,
   get tvOn() { return tvOn; },
   get shopOpen() { return shopOpen; },
