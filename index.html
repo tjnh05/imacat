@@ -232,6 +232,7 @@ const CFG = {
   mouseSens: 0.0018, turnSmooth: 20, bobAmp: 0.006,  // 手感：灵敏度/转身平滑系数/手持晃动幅度
   touchLookMul: 2.4, joyRadius: 52, joyZone: 0.42,    // 触屏(v1.8)：视角滑动倍率 / 摇杆半径px / 左半屏判定宽占比
   stepHear: 14, stepInterval: 0.85, nearHint: 5,      // 找奶奶(v1.9)：脚步可闻半径 / 迈步间隔s(追击×0.6) / 「🐾有动静」提示距离
+  deathSlowF: 0.22, deathCineT: 0.3,                  // 死亡慢镜头(v2.2)：时间缩放系数 / 镜头时长(游戏秒，÷系数≈1.4s现实)
 };
 
 const isTouch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
@@ -1362,11 +1363,22 @@ addEventListener('keydown', e => {
 });
 
 /* ================= 死亡 / 重生 ================= */
+let deathCine = 0;   // v2.2：>0 = 锅拍死亡慢镜头进行中（剩余游戏秒）
 function killCat() {
+  if (player.dead) return;
   player.dead = true;
   blockTime = 0;
   unlock('first_death');
   snd.meowDeath();
+  if (CFG.deathCineT > 0) {          // 先播慢镜头（锅怼脸+屏幕倾斜），完再黑屏
+    deathCine = CFG.deathCineT;
+    snd.clang();
+    cameraShake(0.09, 0.5);
+    return;
+  }
+  deathFade();
+}
+function deathFade() {
   document.getElementById('deathFx').style.opacity = 1;
   const dt2 = document.getElementById('deathTxt'); dt2.style.display = 'block';
   setTimeout(() => {
@@ -1381,6 +1393,7 @@ function respawn() {
   player.yaw = 0; player.pitch = 0; player.tYaw = 0; player.tPitch = 0;
   player.dead = false;
   player.invulnT = CFG.respawnInvuln;
+  deathCine = 0; player.swingT = -1; viewModel.rotation.x = 0;   // 慢镜头/挥爪残留清零
   // 恢复武器位置（清掉奶奶掉落的锅、飞行中的武器等额外拾取物）
   for (const th of thrown) scene.remove(th.src.mesh);
   thrown.length = 0;
@@ -1803,6 +1816,11 @@ function toggleNight() {
 let prev = performance.now();
 let started = false, paused = false;
 function frame(dt) {
+  if (deathCine > 0 && started && locked && !paused) {   // v2.2 死亡慢镜头：整个世界按 deathSlowF 降速推进
+    dt *= CFG.deathSlowF;
+    deathCine -= dt;
+    if (deathCine <= 0) { deathCine = 0; deathFade(); }
+  }
   if (player.attackCD > 0) player.attackCD -= dt;
   const lookK = Math.min(1, dt * CFG.turnSmooth);
   player.yaw += (player.tYaw - player.yaw) * lookK;
@@ -1878,6 +1896,13 @@ function frame(dt) {
     shakeT -= dt;
     camera.position.x += (Math.random()-0.5)*shakeAmp;
     camera.position.y += (Math.random()-0.5)*shakeAmp;
+  }
+  if (deathCine > 0) {         // 慢镜头演出：猫瘫倒侧翻、锅跟进画面、爪无力垂下
+    const k = 1 - deathCine / CFG.deathCineT;
+    camera.rotation.z = k * 0.55;
+    camera.position.y = Math.max(0.22, camera.position.y - k * (CFG.catEye - 0.15));
+    gmParts.armR.rotation.x = 0.4 + k * 0.9;   // 拍完顺势压下来怼脸
+    viewModel.rotation.x = -k * 1.2;
   }
   renderer.render(scene, camera);
 }
@@ -1998,6 +2023,7 @@ window.__G = { CFG, player, grandma, G, pickables, rollHelmet, killCat, aggro, c
   toggleHelp, get helpOpen() { return helpBox.classList.contains('open'); },
   isTouch, touchAxes, joy, get paused() { return paused; },
   toast, liveToasts, toastBoxEl,   // v2.0 防刷屏验证用
+  get deathCine() { return deathCine; },   // v2.2 慢镜头验证用
   BBQ, bbqFlip, nearStove, stovePan, bbqMeat,
   get tvOn() { return tvOn; },
   get shopOpen() { return shopOpen; },
