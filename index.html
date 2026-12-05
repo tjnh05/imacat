@@ -28,7 +28,9 @@
   #toasts{left:50%;top:12%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;}
   .toast{font-size:17px;background:rgba(0,0,0,.6);padding:7px 16px;border-radius:18px;animation:tfade 3.2s forwards;}
   .toast.big{font-size:24px;color:#ffd76a;}
+  .toast.bye{animation:tbye .22s forwards;}
   @keyframes tfade{0%{opacity:0;transform:translateY(8px)}8%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+  @keyframes tbye{to{opacity:0;transform:translateY(-6px) scale(.96)}}
   #helmetBadge{right:16px;top:14px;font-size:14px;background:rgba(40,90,40,.75);border:1px solid #9f9;padding:6px 12px;border-radius:10px;display:none;}
   #weaponBadge{right:16px;top:52px;font-size:14px;background:rgba(60,60,90,.75);border:1px solid #aab;padding:6px 12px;border-radius:10px;display:none;}
   #deathFx{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1s;z-index:20;}
@@ -732,6 +734,7 @@ function renderSens() {
   document.getElementById('sensVal').textContent = Math.round(CFG.mouseSens / 0.0018 * 100) + '%';
 }
 addEventListener('keydown', e => {
+  if (e.repeat) return;   // 长按自动重复不叠加提示（v2.0 防刷屏）
   if (e.code === 'Comma' || e.code === 'Period') {
     CFG.mouseSens = Math.max(0.0006, Math.min(0.004, CFG.mouseSens * (e.code === 'Comma' ? 0.85 : 1.18)));
     renderSens();
@@ -822,12 +825,27 @@ addEventListener('resize', updRotateHint);
 addEventListener('orientationchange', () => setTimeout(updRotateHint, 200));
 
 /* ================= HUD / 音效 ================= */
+const toastBoxEl = document.getElementById('toasts');
+const liveToasts = [], toastLastAt = {};   // v2.0 防刷屏：同文案去重 + 同屏最多 3 条
+function dropToast(t) { const i = liveToasts.indexOf(t); if (i >= 0) liveToasts.splice(i, 1); t.el.remove(); }
 function toast(txt, big = false) {
+  const dup = liveToasts.find(t => t.txt === txt);   // 同文案仍在屏上：只续命不新增
+  if (dup) { clearTimeout(dup.timer); dup.timer = setTimeout(() => dropToast(dup), 3300); return; }
+  const now = performance.now();
+  if (now - (toastLastAt[txt] || -9e9) < 1500) return;   // 刚消失的同文案 1.5s 内静默
+  toastLastAt[txt] = now;
   const d = document.createElement('div');
   d.className = 'toast' + (big ? ' big' : ''); d.textContent = txt;
-  document.getElementById('toasts').appendChild(d);
-  setTimeout(() => d.remove(), 3300);
+  const item = { txt, el: d, timer: setTimeout(() => dropToast(item), 3300) };
+  toastBoxEl.appendChild(d); liveToasts.push(item);
+  while (liveToasts.length > 3) {                        // 超出上限：最旧一条加速淡出
+    const old = liveToasts.shift();
+    clearTimeout(old.timer);
+    old.el.classList.add('bye');
+    setTimeout(() => old.el.remove(), 240);
+  }
 }
+function toastLater(txt, big, ms) { setTimeout(() => toast(txt, big), ms); }
 const promptEl = document.getElementById('prompt');
 function setPrompt(html) {
   if (html) { promptEl.innerHTML = html; promptEl.style.display = 'block'; }
@@ -1409,7 +1427,7 @@ function unlock(id) {
   if (unlocked[id]) return;
   unlocked[id] = 1;
   try { localStorage.setItem('imacat-ach', JSON.stringify(unlocked)); } catch (e) {}
-  toast('成就解锁：' + ACH[id], true);
+  toastLater('成就解锁：' + ACH[id], true, 500);   // 与击杀提示错开（v2.0）
   updateAchBadge();
   if (id === 'survive_block') questDone(2);
 }
@@ -1460,7 +1478,7 @@ function furUnlock(taskId) {
   furSave.unlocked.push(f.id);
   try { localStorage.setItem('imacat-furs', JSON.stringify(furSave)); } catch (e) {}
   applyFur(f.id);
-  toast('解锁新花色「' + f.name + '」！已自动换上，商城页可随时切换', true);
+  toastLater('解锁新花色「' + f.name + '」！已自动换上，商城页可随时切换', true, 1500);
 }
 function taskProgress(t) { return Math.min(taskData[t.key] || 0, t.target); }
 function taskAdd(key, n) {
@@ -1470,7 +1488,7 @@ function taskAdd(key, n) {
   if (t && !t.celebrated && taskProgress(t) >= t.target) {
     t.celebrated = true;
     coinData.coins += CFG.coinPerTask; saveCoins();
-    toast('任务完成：' + t.name + '！猫猫币 +' + CFG.coinPerTask + ' 🪙', true);
+    toastLater('任务完成：' + t.name + '！猫猫币 +' + CFG.coinPerTask + ' 🪙', true, 1000);
     tone(600, 1000, 0.25, 'sine', 0.25);
     furUnlock(t.id);
   }
@@ -1681,7 +1699,7 @@ function questDone(i) {
   renderQuests();
   if (i < QUESTS.length - 1) {
     toast('目标完成：' + QUESTS[i].text, true);
-    toast('下一个目标：' + QUESTS[i + 1].text);
+    toastLater('下一个目标：' + QUESTS[i + 1].text, false, 600);
   } else {
     toast('全部目标完成！接下来想怎么整奶奶就怎么整', true);
   }
@@ -1969,6 +1987,7 @@ window.__G = { CFG, player, grandma, G, pickables, rollHelmet, killCat, aggro, c
   coinData, GUNS, gunItems, buyGun, gunShot, startReload, renderTopPanel,
   toggleHelp, get helpOpen() { return helpBox.classList.contains('open'); },
   isTouch, touchAxes, joy, get paused() { return paused; },
+  toast, liveToasts, toastBoxEl,   // v2.0 防刷屏验证用
   BBQ, bbqFlip, nearStove, stovePan, bbqMeat,
   get tvOn() { return tvOn; },
   get shopOpen() { return shopOpen; },
