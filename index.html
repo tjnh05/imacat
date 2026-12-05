@@ -724,9 +724,12 @@ addEventListener('mousemove', e => {
 });
 const startEl = document.getElementById('start');
 startEl.addEventListener('click', () => { if (!isTouch) renderer.domElement.requestPointerLock(); });
+function syncStartOverlay() {   // v2.1：商城开着时，掉锁不弹开始页（否则开始页盖住商城导致按钮点不到）
+  startEl.style.display = (locked || (isTouch && started) || shopOpen) ? 'none' : 'flex';
+}
 document.addEventListener('pointerlockchange', () => {
   locked = !!document.pointerLockElement;
-  startEl.style.display = (locked || (isTouch && started)) ? 'none' : 'flex';
+  syncStartOverlay();
 });
 let pressed = {};
 addEventListener('keydown', e => { pressed[e.code] = true; });
@@ -1649,9 +1652,16 @@ furSwatchesEl.addEventListener('click', e => {
 function openShop() {
   shopOpen = true; paused = true; renderShop();
   taskPanel.style.display = 'flex';
+  syncStartOverlay();
   if (document.pointerLockElement) document.exitPointerLock();
 }
-function closeShop() { shopOpen = false; paused = false; taskPanel.style.display = 'none'; }
+function closeShop() {
+  shopOpen = false; paused = false; taskPanel.style.display = 'none';
+  if (!isTouch && started && !document.pointerLockElement) {   // v2.1：关店后尝试直接回锁，无缝续玩
+    try { const p = renderer.domElement.requestPointerLock(); if (p && p.catch) p.catch(syncStartOverlay); } catch (e) {}
+  }
+  setTimeout(syncStartOverlay, 120);   // 回锁失败（如 ESC 惩罚期/无手势）则弹开始页点击恢复
+}
 document.getElementById('taskBtn').addEventListener('click', e => { e.stopPropagation(); openShop(); });
 taskPanel.addEventListener('click', e => { if (e.target === taskPanel) closeShop(); });
 addEventListener('keydown', e => {
@@ -1992,7 +2002,7 @@ window.__G = { CFG, player, grandma, G, pickables, rollHelmet, killCat, aggro, c
   get tvOn() { return tvOn; },
   get shopOpen() { return shopOpen; },
   setLook: (y, p) => { player.yaw = player.tYaw = y; player.pitch = player.tPitch = (p === undefined ? player.pitch : p); },
-  debugRun: v => { started = true; locked = !!v; },
+  debugRun: v => { started = true; locked = !!v; syncStartOverlay(); },
   frame,
   burst: s => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) frame(1 / 60); },
   get helmetItem() { return helmetItem; },
