@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>我是猫 · 奶奶版</title>
 <style>
-  html,body{margin:0;padding:0;overflow:hidden;background:#000;font-family:"PingFang SC","Microsoft YaHei",sans-serif;}
+  html,body{margin:0;padding:0;overflow:hidden;background:#000;font-family:"PingFang SC","Microsoft YaHei",sans-serif;touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}
   #app{position:fixed;inset:0;}
   .hud{position:fixed;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8);user-select:none;pointer-events:none;z-index:10;}
   #crosshair{left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 0 4px rgba(0,0,0,.6);}
@@ -67,6 +67,41 @@
   .fur:hover{border-color:#fff;}
   .fur.sel{border-color:#ffd76a;box-shadow:0 0 8px #ffd76a;}
   .fur.lock{filter:grayscale(1) brightness(.35);cursor:not-allowed;}
+  /* ===== 触屏控制层（v1.8，手机/平板） ===== */
+  #touchLayer{position:fixed;inset:0;z-index:11;display:none;pointer-events:none;}
+  body.touch #touchLayer{display:block;}
+  #joyBase{position:absolute;display:none;width:150px;height:150px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,255,255,.06),rgba(255,255,255,.12));border:2px solid rgba(255,255,255,.35);}
+  #joyKnob{position:absolute;display:none;width:64px;height:64px;border-radius:50%;
+    background:radial-gradient(circle at 40% 35%,rgba(255,255,255,.7),rgba(255,215,106,.55));border:2px solid #ffd76a;
+    transform:translate(-50%,-50%);box-shadow:0 2px 10px rgba(0,0,0,.4);}
+  .tbtn{position:absolute;width:74px;height:74px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:15px;color:#fff;background:rgba(30,24,16,.55);border:2px solid rgba(255,215,106,.7);text-align:center;line-height:1.15;
+    pointer-events:auto;user-select:none;-webkit-user-select:none;touch-action:none;}
+  .tbtn:active,.tbtn.on{background:rgba(255,215,106,.35);transform:scale(.94);}
+  .tbtn small{font-size:10px;opacity:.8;display:block;}
+  #tbAttack{right:28px;bottom:120px;width:88px;height:88px;font-size:17px;background:rgba(150,40,30,.6);border-color:#ff8a75;}
+  #tbJump{right:132px;bottom:44px;}
+  #tbPick{right:36px;bottom:28px;}
+  #tbSprint{right:220px;bottom:118px;}
+  #tbReload{right:150px;bottom:210px;}
+  #tbThrow{right:250px;bottom:44px;}
+  #tbCrouch{right:250px;bottom:230px;}
+  #tbBbq{right:340px;bottom:120px;}
+  #btnNight{position:absolute;left:16px;bottom:90px;width:60px;height:60px;border-radius:16px;display:flex;align-items:center;justify-content:center;
+    font-size:13px;color:#8ff;background:rgba(0,40,60,.5);border:1px solid #8ff;pointer-events:auto;}
+  #rotateHint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:12;display:none;text-align:center;
+    background:rgba(0,0,0,.82);color:#ffd76a;padding:22px 28px;border-radius:16px;font-size:18px;border:1px solid #ffd76a;}
+  #rotateHint.show{display:block;}
+  /* 窄屏（手机竖屏/小窗）HUD 自动缩放 */
+  @media (max-width:560px){
+    #keys{font-size:11px;max-width:150px;padding:7px 9px;}
+    #coinLine{font-size:12px;} #taskStrip .tk{font-size:10px;} #keysTip{font-size:10px;}
+    #compass{width:80%;height:30px;} .cmp-item{font-size:11px;}
+    #prompt{font-size:15px;} .toast{font-size:14px;} .toast.big{font-size:19px;}
+    #start h1{font-size:28px;} #start p{font-size:13px;line-height:1.7;} #start .go{font-size:16px;padding:9px 26px;}
+    #helmetBadge,#weaponBadge{font-size:12px;padding:4px 9px;}
+  }
 </style>
 </head>
 <body>
@@ -85,7 +120,8 @@
     <b>3</b> 灶台烤肉 &nbsp; <b>C</b> 钻家具底 &nbsp; <b>M</b> 午夜模式<br>
     <b>T</b> 商城（买枪/换花色） &nbsp; <b>, / .</b> 鼠标灵敏度（<b id="sensVal"></b>）<br>
     奶奶看电视时：跳上双人沙发按 <b>F</b> 戳遥控器红键<br>
-    小心平底锅！被拍到立刻重开；<b>五级头</b>可挡一次（20% 刷出）
+    小心平底锅！被拍到立刻重开；<b>五级头</b>可挡一次（20% 刷出）<br>
+    <b>手机/平板</b>：左半屏拖动=摇杆走位 · 右半屏滑动=转视角 · 右侧圆钮=攻击/拾取/换弹/跳跃等
   </div>
   </div>
 </div>
@@ -114,6 +150,19 @@
   <div id="shopList"></div>
   <div id="furRow"><b>外观</b><span id="furSwatches"></span></div>
 </div></div>
+<div id="touchLayer">
+  <div id="joyBase"></div><div id="joyKnob"></div>
+  <div class="tbtn" id="tbAttack">攻击<small>F</small></div>
+  <div class="tbtn" id="tbPick">拾取<small>E</small></div>
+  <div class="tbtn" id="tbJump">跳跃<small>空格</small></div>
+  <div class="tbtn" id="tbSprint">冲刺<small>Shift</small></div>
+  <div class="tbtn" id="tbReload">换弹<small>R</small></div>
+  <div class="tbtn" id="tbThrow">甩出<small>Q</small></div>
+  <div class="tbtn" id="tbCrouch">矮身<small>C</small></div>
+  <div class="tbtn" id="tbBbq">烤肉<small>3</small></div>
+  <div class="tbtn" id="btnNight" style="width:60px;height:60px;font-size:13px;">午夜<small>M</small></div>
+</div>
+<div id="rotateHint">📱 建议横屏游玩<br><span style="font-size:13px;opacity:.8">把手机横过来，视野更开阔</span></div>
 <div class="hud" id="deathTxt">喵呜——</div>
 <div id="deathFx"></div>
 <div id="vignette"></div>
@@ -176,7 +225,10 @@ const CFG = {
   wakeDist: 1.0, sneakDist: 1.5,  // 午夜：惊醒距离 / 潜行成就距离
   surviveAfterBlock: 10,          // 挡锅后存活成就
   mouseSens: 0.0018, turnSmooth: 20, bobAmp: 0.006,  // 手感：灵敏度/转身平滑系数/手持晃动幅度
+  touchLookMul: 2.4, joyRadius: 52, joyZone: 0.42,    // 触屏(v1.8)：视角滑动倍率 / 摇杆半径px / 左半屏判定宽占比
 };
+
+const isTouch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
 
 /* ================= 基础 ================= */
 const scene = new THREE.Scene();
@@ -185,7 +237,7 @@ scene.fog = new THREE.Fog(0x1a1410, 18, 40);
 const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.05, 100);
 const renderer = new THREE.WebGLRenderer({ antialias:true });
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));  // 手机/平板降 DPR 保帧率
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -665,10 +717,10 @@ addEventListener('mousemove', e => {
   player.tPitch = Math.max(-1.45, Math.min(1.45, player.tPitch - e.movementY * CFG.mouseSens));
 });
 const startEl = document.getElementById('start');
-startEl.addEventListener('click', () => renderer.domElement.requestPointerLock());
+startEl.addEventListener('click', () => { if (!isTouch) renderer.domElement.requestPointerLock(); });
 document.addEventListener('pointerlockchange', () => {
   locked = !!document.pointerLockElement;
-  startEl.style.display = locked ? 'none' : 'flex';
+  startEl.style.display = (locked || (isTouch && started)) ? 'none' : 'flex';
 });
 let pressed = {};
 addEventListener('keydown', e => { pressed[e.code] = true; });
@@ -683,6 +735,87 @@ addEventListener('keydown', e => {
   }
 });
 renderSens();
+
+/* ================= 触屏控制（v1.8：手机/平板） ================= */
+const joyBaseEl = document.getElementById('joyBase');
+const joyKnobEl = document.getElementById('joyKnob');
+const rotateHintEl = document.getElementById('rotateHint');
+const touchAxes = { x: 0, y: 0 };
+const joy = { id: null, cx: 0, cy: 0 };
+let lookId = null, lookLX = 0, lookLY = 0;
+if (isTouch) {
+  document.body.classList.add('touch');
+  addEventListener('contextmenu', e => e.preventDefault());
+  document.querySelector('#start .go').textContent = '触摸开始（建议横屏）';
+  document.querySelector('#coinLine span').textContent = '（点左下猫爪逛商城）';
+}
+function joyShow(x, y) {
+  const r = CFG.joyRadius;
+  joy.cx = x; joy.cy = y;
+  joyBaseEl.style.display = joyKnobEl.style.display = 'block';
+  joyBaseEl.style.left = (x - r) + 'px'; joyBaseEl.style.top = (y - r) + 'px';
+  joyKnobEl.style.left = x + 'px'; joyKnobEl.style.top = y + 'px';
+}
+function joyMove(dx, dy) {
+  const r = CFG.joyRadius, len = Math.hypot(dx, dy);
+  const k = len > r ? r / len : 1;
+  joyKnobEl.style.left = (joy.cx + dx * k) + 'px';
+  joyKnobEl.style.top = (joy.cy + dy * k) + 'px';
+  touchAxes.x = dx * k / r; touchAxes.y = -dy * k / r;
+}
+function joyStop() { joy.id = null; touchAxes.x = touchAxes.y = 0; joyBaseEl.style.display = joyKnobEl.style.display = 'none'; }
+const cvEl = renderer.domElement;
+cvEl.addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (!locked) return;
+  for (const t of e.changedTouches) {
+    if (joy.id === null && t.clientX < innerWidth * CFG.joyZone) { joy.id = t.identifier; joyShow(t.clientX, t.clientY); }
+    else if (lookId === null) { lookId = t.identifier; lookLX = t.clientX; lookLY = t.clientY; }
+  }
+}, { passive: false });
+cvEl.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (!locked) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === joy.id) joyMove(t.clientX - joy.cx, t.clientY - joy.cy);
+    else if (t.identifier === lookId) {
+      const sens = CFG.mouseSens * CFG.touchLookMul;
+      player.tYaw -= (t.clientX - lookLX) * sens;
+      player.tPitch = Math.max(-1.45, Math.min(1.45, player.tPitch - (t.clientY - lookLY) * sens));
+      lookLX = t.clientX; lookLY = t.clientY;
+    }
+  }
+}, { passive: false });
+function cvTouchEnd(e) {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joy.id) joyStop();
+    if (t.identifier === lookId) lookId = null;
+  }
+}
+cvEl.addEventListener('touchend', cvTouchEnd);
+cvEl.addEventListener('touchcancel', cvTouchEnd);
+function tbtn(id, down, up, allowShop) {
+  const el = document.getElementById(id);
+  const go = e => { e.preventDefault(); e.stopPropagation(); if (!locked || (shopOpen && !allowShop)) return; el.classList.add('on'); if (down) down(); };
+  const stop = e => { if (e.cancelable) e.preventDefault(); el.classList.remove('on'); if (up) up(); };
+  el.addEventListener('touchstart', go, { passive: false });
+  el.addEventListener('touchend', stop, { passive: false });
+  el.addEventListener('touchcancel', stop, { passive: false });
+  el.addEventListener('mousedown', go);
+  el.addEventListener('mouseup', stop);
+}
+tbtn('tbAttack', () => catAttack());
+tbtn('tbPick', () => tryPickup());
+tbtn('tbJump', () => { keys['Space'] = true; }, () => { keys['Space'] = false; });
+tbtn('tbSprint', () => { keys['ShiftLeft'] = true; }, () => { keys['ShiftLeft'] = false; });
+tbtn('tbReload', () => startReload());
+tbtn('tbThrow', () => throwHeld());
+tbtn('tbCrouch', () => toggleCrouch());
+tbtn('tbBbq', () => { if (nearStove()) bbqFlip(); else toast('走近灶台才能烤肉哦'); });
+tbtn('btnNight', () => toggleNight());
+function updRotateHint() { rotateHintEl.classList.toggle('show', isTouch && matchMedia('(orientation: portrait)').matches && started); }
+addEventListener('resize', updRotateHint);
+addEventListener('orientationchange', () => setTimeout(updRotateHint, 200));
 
 /* ================= HUD / 音效 ================= */
 function toast(txt, big = false) {
@@ -1479,11 +1612,11 @@ furSwatchesEl.addEventListener('click', e => {
   toast('换上衣衫：' + f.name);
 });
 function openShop() {
-  shopOpen = true; renderShop();
+  shopOpen = true; paused = true; renderShop();
   taskPanel.style.display = 'flex';
   if (document.pointerLockElement) document.exitPointerLock();
 }
-function closeShop() { shopOpen = false; taskPanel.style.display = 'none'; }
+function closeShop() { shopOpen = false; paused = false; taskPanel.style.display = 'none'; }
 document.getElementById('taskBtn').addEventListener('click', e => { e.stopPropagation(); openShop(); });
 taskPanel.addEventListener('click', e => { if (e.target === taskPanel) closeShop(); });
 addEventListener('keydown', e => {
@@ -1619,7 +1752,7 @@ function toggleNight() {
 
 /* ================= 主循环 ================= */
 let prev = performance.now();
-let started = false;
+let started = false, paused = false;
 function frame(dt) {
   if (player.attackCD > 0) player.attackCD -= dt;
   const lookK = Math.min(1, dt * CFG.turnSmooth);
@@ -1634,7 +1767,7 @@ function frame(dt) {
       && player.pos.x > cc.x0 && player.pos.x < cc.x1 && player.pos.z > cc.z0 && player.pos.z < cc.z1);
     if (c) { underT += dt; if (underT > 0.8) unlock('sofa_crawl'); } else underT = 0;
   } else underT = 0;
-  if (!started || !locked) { renderer.render(scene, camera); return; }
+  if (!started || !locked || paused) { renderer.render(scene, camera); return; }
 
   if (!player.dead) updatePlayer(dt);
   updateGrandma(dt);
@@ -1712,12 +1845,18 @@ function updatePlayer(dt) {
   if (keys['KeyS']) { ix -= f.x; iz -= f.z; }
   if (keys['KeyA']) { ix += r.x; iz += r.z; }
   if (keys['KeyD']) { ix -= r.x; iz -= r.z; }
-  const len = Math.hypot(ix, iz);
+  // 触屏摇杆（v1.8）：touchAxes.y 前/后，x 左/右
+  if (isTouch && (touchAxes.x || touchAxes.y)) {
+    ix += f.x * touchAxes.y + r.x * touchAxes.x;
+    iz += f.z * touchAxes.y + r.z * touchAxes.x;
+  }
+  const rawLen = Math.hypot(ix, iz);
   const sprint = keys['ShiftLeft'] || keys['ShiftRight'];
-  const spd = (sprint ? CFG.catSprint : CFG.catWalk) * (player.held ? 0.9 : 1) * (player.crouch ? CFG.crawlSpeed : 1);
-  if (len > 0) { ix /= len; iz /= len; }
-  player.vel.x += (ix * spd - player.vel.x) * Math.min(1, dt * (len > 0 ? CFG.catAccel/2 : CFG.catFriction));
-  player.vel.z += (iz * spd - player.vel.z) * Math.min(1, dt * (len > 0 ? CFG.catAccel/2 : CFG.catFriction));
+  const spd = (sprint ? CFG.catSprint : CFG.catWalk) * (player.held ? 0.9 : 1) * (player.crouch ? CFG.crawlSpeed : 1)
+    * (isTouch ? Math.min(1, rawLen) : 1);   // 摇杆推一半=走一半速
+  if (rawLen > 0) { ix /= rawLen; iz /= rawLen; }
+  player.vel.x += (ix * spd - player.vel.x) * Math.min(1, dt * (rawLen > 0 ? CFG.catAccel/2 : CFG.catFriction));
+  player.vel.z += (iz * spd - player.vel.z) * Math.min(1, dt * (rawLen > 0 ? CFG.catAccel/2 : CFG.catFriction));
   const next = new THREE.Vector3(player.pos.x + player.vel.x * dt, 0, player.pos.z + player.vel.z * dt);
   resolve(next, CFG.catRadius, player.feet, 0.35, player.crouch);
   player.pos.x = next.x; player.pos.z = next.z;
@@ -1787,10 +1926,11 @@ function updateView(dt) {
 startEl.addEventListener('click', () => {
   if (!started) {
     started = true;
+    if (isTouch) { locked = true; startEl.style.display = 'none'; updRotateHint(); }
     rollHelmet();
-    setTimeout(() => toast('按 F 可以攻击奶奶（空手=猫爪拍）', true), 800);
+    setTimeout(() => toast(isTouch ? '点右下红色「攻击」按钮拍奶奶（空手=猫爪拍）' : '按 F 可以攻击奶奶（空手=猫爪拍）', true), 800);
     setTimeout(() => toast('被平底锅拍到会立刻死掉哦，喵'), 3600);
-    setTimeout(() => toast('左上角按 H 展开帮助/玩法说明，再按收起'), 6600);
+    setTimeout(() => toast(isTouch ? '左半屏拖动=摇杆走位 · 右半屏滑动=转视角 · 想看玩法点左上角「❓帮助」' : '左上角按 H 展开帮助/玩法说明，再按收起'), 6600);
   }
 }, { once:false });
 
@@ -1806,6 +1946,7 @@ window.__G = { CFG, player, grandma, G, pickables, rollHelmet, killCat, aggro, c
   FURS, furSave, applyFur, furUnlock, catFurMat, catPaw, grandmaCameToEat, grandmaSmelledSmoke,
   coinData, GUNS, gunItems, buyGun, gunShot, startReload, renderTopPanel,
   toggleHelp, get helpOpen() { return helpBox.classList.contains('open'); },
+  isTouch, touchAxes, joy, get paused() { return paused; },
   BBQ, bbqFlip, nearStove, stovePan, bbqMeat,
   get tvOn() { return tvOn; },
   get shopOpen() { return shopOpen; },
