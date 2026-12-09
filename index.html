@@ -197,7 +197,7 @@ import * as THREE from 'three';
 
 /* ================= 可调数值（集中在此，改一行即可） ================= */
 const CFG = {
-  catWalk: 3.0, catSprint: 5.5, catAccel: 18, catFriction: 10,
+  catWalk: 3.6, catSprint: 6.5, catAccel: 18, catFriction: 10,   // v2.3：走/冲刺小幅提速（原 3.0 / 5.5）
   catEye: 0.38, catRadius: 0.30, jumpV: 6.0, gravity: 20,
   grandmaPatrol: 1.2, grandmaChase: 4.2,
   grandmaAttackRange: 1.7, grandmaWindup: 0.45, grandmaAttackCD: 1.2,
@@ -233,6 +233,7 @@ const CFG = {
   touchLookMul: 2.4, joyRadius: 52, joyZone: 0.42,    // 触屏(v1.8)：视角滑动倍率 / 摇杆半径px / 左半屏判定宽占比
   stepHear: 14, stepInterval: 0.85, nearHint: 5,      // 找奶奶(v1.9)：脚步可闻半径 / 迈步间隔s(追击×0.6) / 「🐾有动静」提示距离
   deathSlowF: 0.22, deathCineT: 0.3,                  // 死亡慢镜头(v2.2)：时间缩放系数 / 镜头时长(游戏秒，÷系数≈1.4s现实)
+  plantTop: 0.5,                                      // 绿植(v2.3)：树冠顶高（猫视线 0.38m；原 1.0m 整段挡视线）
 };
 
 const isTouch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
@@ -492,7 +493,8 @@ const box2 = box(0.6, 0.45, 0.6, mat.box, 15.2, 0.225, 9.6);
 // 绿植 + 台灯装饰
 const plantG = new THREE.Group(); plantG.position.set(15.2, 0, 4.2); scene.add(plantG);
 { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.35, 10), mat.pot); p.position.y = 0.17;
-  const s = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 1), mat.plant); s.position.y = 0.65;
+  const plantR = Math.max(0.05, (CFG.plantTop - 0.28) / 2);   // 树冠球半径：底部埋进盆沿 0.28m
+  const s = new THREE.Mesh(new THREE.IcosahedronGeometry(plantR, 1), mat.plant); s.position.y = CFG.plantTop - plantR;
   plantG.add(p); plantG.add(s); }
 { const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.4, 8), mat.metal);
   stand.position.set(0.45, 0.65, 1.9); scene.add(stand);
