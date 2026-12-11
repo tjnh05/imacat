@@ -212,6 +212,8 @@ const CFG = {
   respawnInvuln: 3,
   helmetChance: 0.20,
   houseW: 20, houseD: 11, wallH: 3, houseScale: 3,   // v2.4：houseScale=客厅/厨房/餐厅坐标放大倍数（20×11 → 60×33m）
+  kitGap: 4,                 // v2.5：灶台柜南面到南墙的空道宽（m）——厨房整体前移，猫可贴南墙冲过去
+  tableN: 3, tableGap: 3,    // v2.5：客厅中央桌阵 N×N 张、中心间距（m），桌阵中心 = 房子正中
   attackMasterNeed: 10,      // 任务：攻击达人 = 累计拍倒奶奶次数
   dodgeNeed: 3,              // 任务：忍者猫 = 被追到奶奶放弃的存活次数
   burnNeed: 5,               // 任务：祭品大师 = 烤糊次数
@@ -467,8 +469,8 @@ const catBed = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.14, 16), M
 catBed.position.set(4.4*S, 0.07, 7.6*S); catBed.receiveShadow = true; scene.add(catBed);
 
 // ---- 厨房（沙发后面，南墙） ----
-const kitX = 8.6 * S, kitZ = HD - 0.6;                        // 灶台柜中心（贴南墙）
-box(4.6, 0.9, 0.7, mat.white, kitX, 0.45, kitZ);              // 灶台柜（沿南墙）
+const kitX = 8.6 * S, kitZ = HD - 0.35 - CFG.kitGap;          // v2.5：灶台柜前移成中岛，南面离南墙正好 kitGap（4m）冲刺道
+box(4.6, 0.9, 0.7, mat.white, kitX, 0.45, kitZ);              // 灶台柜（v2.5 起为中岛，南面离南墙 kitGap）
 box(0.9, 0.03, 0.6, M(0x3a3a40, 0.4, 0.6), kitX - 1.2, 0.915, kitZ, {stand:false}); // 灶
 // 灶上的固定平底锅：焊死在灶里，拿不走（烤肉用）
 const stovePan = makePan(1.0);
@@ -479,7 +481,7 @@ bbqMeat.position.set(kitX - 1.2, 0.99, kitZ); bbqMeat.castShadow = true; scene.a
 box(2.4, 0.08, 0.8, mat.wood, 13.4*S, 0.96, 6.0*S, {collide:false});
 for (const [lx, lz] of [[-1.1,-0.35],[1.1,-0.35],[1.1,0.35],[-1.1,0.35]])
   box(0.1, 0.92, 0.1, mat.darkWood, 13.4*S+lx, 0.46, 6.0*S+lz, {collide:false});
-colliders.push({ x0:13.4*S-1.2, x1:13.4*S+1.2, z0:6.0*S-0.4, z1:6.0*S+0.4, top:1.0, bottom:0.92, stand:false });
+colliders.push({ x0:13.4*S-1.2, x1:13.4*S+1.2, z0:6.0*S-0.4, z1:6.0*S+0.4, top:1.0, bottom:0.92, stand:false, noHide:true });   // v2.5：餐桌例外，钻底下也照打
 box(0.5, 0.45, 0.5, mat.wood, 14.7*S, 0.225, 6.0*S, {top:0.45}); // 餐凳（矮）
 
 // ---- 卧室（西南小间） ----
@@ -515,9 +517,38 @@ const props = [];
 function cup(x, y, z) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.11, 10), M(0xd05050, 0.6));
   m.position.set(x, y, z); m.castShadow = true; scene.add(m);
-  props.push({ mesh:m, home:new THREE.Vector3(x, y, z), fallen:false, landed:false, vy:0 });
+  props.push({ mesh:m, home:new THREE.Vector3(x, y, z), fallen:false, landed:false, vy:0, restY:0.055, kind:'cup' });
 }
 cup(6.6*S-0.2, 0.505, 6.0*S-0.1); cup(6.6*S+0.2, 0.505, 6.0*S+0.15); cup(13.4*S+0.2, 1.035, 6.0*S-0.1); cup(0.7, 0.835, deskZ+0.1);
+
+/* ---- v2.5：酒杯（高脚杯）+ 客厅中央桌阵（房子正中 N×N，间距 tableGap）+ 抹布 ---- */
+const glassMat = M(0xd8ecf5, 0.15, 0.1), wineMat = M(0x6b1d2f, 0.3, 0.1);
+function wineGlass(x, y, z) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.008, 12), glassMat); base.position.y = 0.004;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.09, 8), glassMat); stem.position.y = 0.053;
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.022, 0.1, 12), glassMat); bowl.position.y = 0.148;
+  const wine = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.021, 0.05, 12), wineMat); wine.position.y = 0.128;
+  g.add(base, stem, bowl, wine);
+  g.position.set(x, y, z); scene.add(g);
+  props.push({ mesh:g, home:new THREE.Vector3(x, y, z), fallen:false, landed:false, vy:0, restY:0.05, kind:'glass' });
+}
+const centerTables = [];
+{
+  const n = CFG.tableN, gap = CFG.tableGap, cloth = M(0x4f7fa8, 1);
+  const cx = HW / 2, cz = HD / 2;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const tx = cx + (i - (n - 1) / 2) * gap, tz = cz + (j - (n - 1) / 2) * gap;
+    box(1.2, 0.08, 0.8, mat.wood, tx, 0.96, tz, {collide:false});
+    for (const [lx, lz] of [[-0.5,-0.32],[0.5,-0.32],[0.5,0.32],[-0.5,0.32]])
+      box(0.1, 0.92, 0.1, mat.darkWood, tx+lx, 0.46, tz+lz, {collide:false});
+    colliders.push({ x0:tx-0.6, x1:tx+0.6, z0:tz-0.4, z1:tz+0.4, top:1.0, bottom:0.92, stand:true });
+    const rag = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.02, 0.24), cloth);
+    rag.position.set(tx - 0.3, 1.01, tz + 0.14); rag.rotation.y = 0.35; rag.castShadow = true; scene.add(rag);
+    centerTables.push({ x: tx, z: tz });
+    for (const [gx, gz] of [[0.02,-0.2],[0.34,-0.04],[0.16,0.2]]) wineGlass(tx + gx, 1.0, tz + gz);
+  }
+}
 
 /* ================= 奶奶 ================= */
 const grandma = new THREE.Group();
@@ -1033,7 +1064,7 @@ function updateGrandma(dt) {
   // 平底锅攻击
   G.cd -= dt;
   const pd = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
-  if (G.state === 'chase' && pd < CFG.grandmaAttackRange && G.cd <= 0) {
+  if (G.state === 'chase' && pd < CFG.grandmaAttackRange && G.cd <= 0 && !hiddenUnder()) {   // v2.5：猫钻家具底下够不着
     G.cd = CFG.grandmaAttackCD;
     gmParts.armR.rotation.x = -1.8; // 举锅
     setTimeout(() => {
@@ -1130,8 +1161,17 @@ function updateGrandmaCue(dt) {
   const vol = 0.22 * Math.pow(1 - d / CFG.stepHear, 2);   // 越近越响，超出 stepHear 静默
   if (vol > 0.015) { tone(95, 55, 0.07, 'triangle', vol); G.steps++; }
 }
+function hiddenUnder() {   // v2.5：蹲着钻进家具底下（bottom ≥ crawlClear）→ 奶奶够不着；餐桌 noHide 例外
+  if (!player.crouch || player.dead || player.feet > 0.2) return null;
+  for (const c of colliders) {
+    if (c.noHide || c.bottom === undefined || c.bottom < CFG.crawlClear) continue;
+    if (player.pos.x > c.x0 && player.pos.x < c.x1 && player.pos.z > c.z0 && player.pos.z < c.z1) return c;
+  }
+  return null;
+}
 function panHit() {
   if (player.dead || player.invulnT > 0) return;
+  if (hiddenUnder()) { toast('奶奶够不着你！'); return; }   // v2.5：钻家具底下拍空
   if (player.helmet) {
     player.helmet = false;
     document.getElementById('helmetBadge').style.display = 'none';
@@ -1319,7 +1359,7 @@ function pushProp() {
     if (d < CFG.pushRange && Math.abs(pr.mesh.position.y - eye) < 1.0) {
       pr.fallen = true; pr.vy = 0.5;
       tone(500, 300, 0.08, 'triangle', 0.15);
-      toast('一爪把杯子推下桌！');
+      toast('一爪把' + (pr.kind === 'glass' ? '酒杯' : '杯子') + '推下桌！');
       return;
     }
   }
@@ -1988,7 +2028,7 @@ function updatePlayer(dt) {
   for (const pr of props) {
     if (pr.fallen) continue;
     const d = Math.hypot(player.pos.x - pr.mesh.position.x, player.pos.z - pr.mesh.position.z);
-    if (d < 0.55 && moving) { pr.fallen = true; pr.vy = 0.5; }
+    if (d < 0.55 && moving && Math.abs(player.feet + (player.crouch ? CFG.crawlEye : CFG.catEye) - pr.mesh.position.y) < 0.5) { pr.fallen = true; pr.vy = 0.5; }
   }
   // 冲刺体力条(v2.4)：不满时显示，锁定时变红
   const sk = player.sprintLeft / CFG.sprintMax;
@@ -2010,8 +2050,8 @@ function updateProps(dt) {
       pr.vy -= 5 * dt;
       pr.mesh.position.y += pr.vy * dt;
       pr.mesh.rotation.z += dt * 6;
-      if (pr.mesh.position.y <= 0.055) {
-        pr.mesh.position.y = 0.055; pr.landed = true;
+      if (pr.mesh.position.y <= pr.restY) {
+        pr.mesh.position.y = pr.restY; pr.landed = true;
         tone(900, 500, 0.06, 'triangle', 0.1);
         onCupLanded(pr.mesh.position);
       }
@@ -2051,7 +2091,7 @@ camera.position.set(8*S, CFG.catEye, 8.2*S);
 camera.rotation.set(0, 0, 0, 'YXZ');
 
 // 调试钩子（自动化验证用，不影响玩法）
-window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, rollHelmet, killCat, aggro, camera, THREE,
+window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerTables, hiddenUnder, rollHelmet, killCat, aggro, camera, THREE,
   catAttack, tryPickup, dropHeld, throwHeld, thrown, panHit, toggleCrouch, toggleNight, unlock, ACH, props, gmParts,
   QUESTS, questDone, updateCompass, compassEl, questEl, remoteMesh, pressRemotePower, setTv, updateWatch,
   TASKS, taskData, taskAdd, openShop, closeShop, taskPanel, shopListEl,
