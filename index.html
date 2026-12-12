@@ -214,6 +214,8 @@ const CFG = {
   houseW: 20, houseD: 11, wallH: 3, houseScale: 3,   // v2.4：houseScale=客厅/厨房/餐厅坐标放大倍数（20×11 → 60×33m）
   kitGap: 4,                 // v2.5：灶台柜南面到南墙的空道宽（m）——厨房整体前移，猫可贴南墙冲过去
   tableN: 3, tableGap: 3,    // v2.5：客厅中央桌阵 N×N 张、中心间距（m），桌阵中心 = 房子正中
+  babySpeed: 0.8,            // v2.6：小婴儿爬行速度 m/s
+  babyCryTime: 6, babyCryHear: 70,   // v2.6：被打后大哭时长(s) / 奶奶听得见哭声的距离（70m = 全屋）
   attackMasterNeed: 10,      // 任务：攻击达人 = 累计拍倒奶奶次数
   dodgeNeed: 3,              // 任务：忍者猫 = 被追到奶奶放弃的存活次数
   burnNeed: 5,               // 任务：祭品大师 = 烤糊次数
@@ -1206,6 +1208,9 @@ function catAttack() {
   const prevState = G.state;
   if (weapon === 'pistol' || weapon === 'ak') { gunShot(); return; }   // 枪械：远程开枪
   if (weapon === 'cleaver' && hit) consumeCleaver();
+  const bd = Math.hypot(player.pos.x - baby.position.x, player.pos.z - baby.position.z);   // v2.6：打到小宝宝 → 大哭
+  const toB = new THREE.Vector3(baby.position.x - player.pos.x, 0, baby.position.z - player.pos.z).normalize();
+  if (bd < CFG.attackRange && bd > 0.01 && facing.dot(toB) > 0.4) babyHit();
   if (hit) {
     if (!weapon) { snd.paw(); toast('猫爪拍！啪！'); unlock('kill_bare'); }
     else if (weapon === 'pan') { snd.clang(); toast('一锅拍在奶奶头上！'); unlock('kill_pan'); }
@@ -1399,6 +1404,7 @@ function updateThrown(dt) {
     th.src.mesh.rotation.x += th.spin * dt;
     p.x = Math.max(0.25, Math.min(HW-0.25, p.x));
     p.z = Math.max(0.25, Math.min(HD-0.25, p.z));
+    if (!th.hitBaby && Math.hypot(p.x - baby.position.x, p.z - baby.position.z) < 0.45 && p.y < 0.7) { th.hitBaby = true; babyHit(); }   // v2.6
     const floor = supportHeight(p.x, p.z, p.y);
     if (p.y <= floor + 0.06 && th.vel.y < 0) {
       p.y = floor + 0.06;
@@ -1644,6 +1650,9 @@ function gunShot() {
   const facing = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   const toG = new THREE.Vector3(grandma.position.x - player.pos.x, 0, grandma.position.z - player.pos.z).normalize();
   const hit = gd < CFG.gunRange && facing.dot(toG) > CFG.gunAimDot;
+  const bd = Math.hypot(player.pos.x - baby.position.x, player.pos.z - baby.position.z);   // v2.6：开枪打中小宝宝 → 大哭
+  const toB = new THREE.Vector3(baby.position.x - player.pos.x, 0, baby.position.z - player.pos.z).normalize();
+  if (bd < CFG.gunRange && bd > 0.01 && facing.dot(toB) > CFG.gunAimDot) babyHit();
   const prevState = G.state;
   if (hit) {
     toast(type === 'ak' ? '哒哒哒——命中！' : '砰！命中！');
@@ -1760,6 +1769,100 @@ function onCupLanded(pos) {
       toast('奶奶停下来去捡杯子：「哪个杯杯…」');
     }
   }
+}
+
+/* ================= v2.6：小婴儿（会爬的小孩，自己不会攻击） ================= */
+const baby = new THREE.Group();
+const babyParts = {};
+const babyCol = { x0:0, x1:0, z0:0, z1:0, top:0.45, stand:false, isBaby:true };
+colliders.push(babyCol);
+const B = { state:'crawl', cryT:0, cryTick:0, crawlT:0, target:{ x:20, z:24 }, cried:0 };
+{
+  const t = (mesh, parent = baby) => { mesh.castShadow = true; parent.add(mesh); return mesh; };
+  const shirt = M(0x5b8fd0, 0.9), diaper = M(0xf5f0e6, 0.9), eyeM = M(0x2b1d12, 0.4, 0);
+  const body = t(new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.2, 4, 10), shirt));
+  body.rotation.x = Math.PI / 2; body.position.set(0, 0.14, 0.02);
+  const hips = t(new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), diaper));
+  hips.position.set(0, 0.13, -0.14); hips.scale.set(1, 0.9, 1);
+  const headG = new THREE.Group(); headG.position.set(0, 0.24, 0.2); baby.add(headG); babyParts.head = headG;
+  t(new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 14), mat.skin), headG);
+  t(new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), M(0x3a2a1a, 0.9)), headG).position.set(0, 0.1, 0);
+  for (const s of [-1, 1]) t(new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), eyeM), headG).position.set(0.04 * s, 0.015, 0.095);
+  const mouth = t(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.012, 0.02), M(0x8a4a44, 0.9)), headG);
+  mouth.position.set(0, -0.04, 0.098); babyParts.mouth = mouth;
+  const limb = (r, len, m) => t(new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 8), m));
+  babyParts.armL = limb(0.03, 0.1, shirt); babyParts.armL.position.set(-0.09, 0.07, 0.14);
+  babyParts.armR = limb(0.03, 0.1, shirt); babyParts.armR.position.set(0.09, 0.07, 0.14);
+  babyParts.legL = limb(0.035, 0.1, mat.skin); babyParts.legL.position.set(-0.07, 0.06, -0.2);
+  babyParts.legR = limb(0.035, 0.1, mat.skin); babyParts.legR.position.set(0.07, 0.06, -0.2);
+  baby.position.set(20, 0, 24);
+  scene.add(baby);
+  babyCol.x0 = baby.position.x - 0.22; babyCol.x1 = baby.position.x + 0.22;
+  babyCol.z0 = baby.position.z - 0.22; babyCol.z1 = baby.position.z + 0.22;
+}
+function babyBlocked(x, z) {
+  if (x < 0.5 || x > HW - 0.5 || z < 0.5 || z > HD - 0.5) return true;
+  for (const c of colliders) {
+    if (c.isBaby || c.top <= 0.05) continue;
+    const cx = Math.max(c.x0, Math.min(x, c.x1)), cz = Math.max(c.z0, Math.min(z, c.z1));
+    if (Math.hypot(x - cx, z - cz) < 0.25) return true;
+  }
+  return false;
+}
+function babyPickTarget() {
+  for (let i = 0; i < 12; i++) {
+    const x = 8 + Math.random() * 44, z = 8 + Math.random() * 22;
+    if (!babyBlocked(x, z)) { B.target = { x, z }; B.crawlT = 6 + Math.random() * 6; return; }
+  }
+  B.crawlT = 2;
+}
+function babyCrySound() {   // 「哇——」
+  tone(950, 520, 0.45, 'sawtooth', 0.32);
+  setTimeout(() => tone(880, 480, 0.4, 'sawtooth', 0.28), 380);
+  setTimeout(() => tone(1000, 540, 0.5, 'sawtooth', 0.3), 760);
+}
+function grandmaHearCry() {   // 奶奶听到小宝宝哭 → 提平底锅来打猫（婴儿自己不打人）
+  if (G.state === 'ko') return;
+  if (Math.hypot(grandma.position.x - baby.position.x, grandma.position.z - baby.position.z) > CFG.babyCryHear) return;
+  if (G.state !== 'chase') {
+    aggro();
+    toast('奶奶听到小宝宝哭了，抄起平底锅冲过来了！', true);
+  } else G.t = CFG.chaseGiveUp;
+}
+function babyHit() {   // 猫打了小宝宝 → 大哭
+  B.state = 'cry'; B.cryT = CFG.babyCryTime; B.cryTick = 2; B.cried++;
+  babyParts.mouth.scale.set(1.7, 3.2, 1);
+  toast('小宝宝被你弄哭了：「哇——」！', true);
+  babyCrySound();
+  grandmaHearCry();
+}
+function updateBaby(dt) {
+  babyCol.x0 = baby.position.x - 0.22; babyCol.x1 = baby.position.x + 0.22;
+  babyCol.z0 = baby.position.z - 0.22; babyCol.z1 = baby.position.z + 0.22;
+  if (B.state === 'cry') {
+    B.cryT -= dt; B.cryTick -= dt;
+    baby.position.y = 0.02; babyParts.head.rotation.x = -0.5;
+    if (B.cryTick <= 0) { B.cryTick = 2; babyCrySound(); grandmaHearCry(); }
+    if (B.cryT <= 0) {
+      B.state = 'crawl'; babyParts.mouth.scale.set(1, 1, 1); babyParts.head.rotation.x = 0;
+      toast('小宝宝哭累了，自己又爬走了');
+      babyPickTarget();
+    }
+    return;
+  }
+  const dx = B.target.x - baby.position.x, dz = B.target.z - baby.position.z;
+  const d = Math.hypot(dx, dz);
+  B.crawlT -= dt;
+  if (d < 0.3 || B.crawlT <= 0) babyPickTarget();
+  else {
+    const nx = baby.position.x + dx / d * CFG.babySpeed * dt, nz = baby.position.z + dz / d * CFG.babySpeed * dt;
+    if (babyBlocked(nx, nz)) babyPickTarget();
+    else { baby.position.x = nx; baby.position.z = nz; baby.rotation.y = Math.atan2(dx, dz); }
+  }
+  const ph = performance.now() * 0.009;
+  baby.position.y = Math.abs(Math.sin(ph)) * 0.015;
+  babyParts.armL.rotation.x = Math.sin(ph) * 0.7; babyParts.armR.rotation.x = -Math.sin(ph) * 0.7;
+  babyParts.legL.rotation.x = -Math.sin(ph) * 0.6; babyParts.legR.rotation.x = Math.sin(ph) * 0.6;
 }
 
 /* ================= 目标清单（新手引导三段） ================= */
@@ -1900,6 +2003,7 @@ function frame(dt) {
   updateDoor(dt);
   updateProps(dt);
   updateThrown(dt);
+  updateBaby(dt);
   updateBBQ(dt);
   updateGun(dt);
   // 电视照片轮播（猫吃猫条）
@@ -1944,6 +2048,9 @@ function frame(dt) {
     const gt = player.held;
     hint = '瞄着奶奶按 <b>F</b> 开枪 · 弹药 <b>' + player.gunAmmo[gt] + '/' + GUNS[gt].mag + '</b>' +
       (player.reloadT > 0 ? '（换弹中…）' : ' · 按 <b>R</b> 换弹');
+  }
+  if (!hint && !player.dead && Math.hypot(player.pos.x - baby.position.x, player.pos.z - baby.position.z) < CFG.attackRange) {
+    hint = '按 <b>F</b> 拍小宝宝（会大哭，奶奶会来打你）';
   }
   setPrompt(hint);
 
@@ -2091,7 +2198,7 @@ camera.position.set(8*S, CFG.catEye, 8.2*S);
 camera.rotation.set(0, 0, 0, 'YXZ');
 
 // 调试钩子（自动化验证用，不影响玩法）
-window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerTables, hiddenUnder, rollHelmet, killCat, aggro, camera, THREE,
+window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerTables, hiddenUnder, baby, B, babyHit, updateBaby, rollHelmet, killCat, aggro, camera, THREE,
   catAttack, tryPickup, dropHeld, throwHeld, thrown, panHit, toggleCrouch, toggleNight, unlock, ACH, props, gmParts,
   QUESTS, questDone, updateCompass, compassEl, questEl, remoteMesh, pressRemotePower, setTv, updateWatch,
   TASKS, taskData, taskAdd, openShop, closeShop, taskPanel, shopListEl,
