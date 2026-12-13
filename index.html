@@ -204,7 +204,7 @@
      <b style="color:#ffd76a">C 键</b>压低身子钻沙发底逃生，<b style="color:#ffd76a">M 键</b>切到午夜模式偷偷靠近打盹的奶奶，<b style="color:#ffd76a">E 键</b>还能把杯子推下桌！<br>
      奶奶每隔 40 秒会坐到沙发上看<b style="color:#ffd76a">猫吃猫条</b>的照片轮播——跳上双人沙发按 <b style="color:#ffd76a">F</b> 戳遥控器红色关机键，她就起身走开了。<br>
      沙发后面的灶台上有一口<b style="color:#ffd76a">焊死的平底锅</b>：按 <b style="color:#ffd76a">3</b> 开烤、再按 3 翻面，烤出金黄完美<b style="color:#ffd76a">烤肉</b>当上烤肉达人——香味能让追你的奶奶罢手，烤糊了浓烟会把她引来发火。<br>
-     商城：<b style="color:#ffd76a">手枪 30 币</b>（放电视柜）、<b style="color:#ffd76a">AK47 120 币</b>（放餐桌），端枪瞄着奶奶按 F 就能远程放倒她（R 换弹）；完成任务还解锁猫花色，爪子和电视里的猫片都会换色！</p>
+     商城：<b style="color:#ffd76a">手枪 30 币</b>、<b style="color:#ffd76a">AK47 120 币</b>——<b>两把枪都塞在冰箱里</b>，先按 E 扒开冰箱门才端得走；端枪瞄着奶奶按 F 就能远程放倒她（R 换弹）；完成任务还解锁猫花色，爪子和电视里的猫片都会换色！</p>
   </div>
   <div id="startMoreBtn">▸ 展开完整玩法说明</div>
   <div id="touchModeBtn">屏幕按键：自动</div>
@@ -222,7 +222,7 @@ const CFG = {
   catWalk: 10.9, catSprint: 100, catAccel: 18, catFriction: 10,   // v2.4：走 10.9 / 冲刺 100 m/s（原 3.6 / 6.5）
   sprintMax: 20, sprintRegen: 1,        // v2.4 冲刺体力：最多连冲 20s；不冲时每秒回 1s，回满才能再冲
   catEye: 0.38, catRadius: 0.30, jumpV: 6.0, gravity: 20,
-  grandmaPatrol: 1.2, grandmaChase: 5, grandmaChaseKO: 7.2,   // v2.4：未击倒追击 5 / 被击倒后报仇 7.2（原 4.2）
+  grandmaPatrol: 1.2, grandmaChase: 4.2, grandmaChaseKO: 6.0,   // v2.9：奶奶再慢一点（追击 5→4.2 / 报仇 7.2→6.0；巡逻 1.2 不变）
   grandmaAttackRange: 1.7, grandmaWindup: 0.45, grandmaAttackCD: 1.2,
   chaseGiveUp: 10,   // v2.7：奶奶生气（追击）时长 15s → 10s；同时也是小婴儿大哭的时长
   cleaverRespawn: 20,
@@ -273,6 +273,12 @@ const CFG = {
   boxHideSearch: 4, meowHear: 30,            // 奶奶在纸箱边找多久 / 喵声可闻距离
   furCost: 60, kittenCost: 60,               // 花色直接用币买的价格 / 小猫伙伴价格
   kittenLure: 10, kittenSpeed: 4,            // 小猫引开奶奶时长 / 小猫奔跑速度
+  /* ---- v2.9 ---- */
+  broomSweepFrac: 0.8,                        // 扫地时前 80% 的时间里把垃圾扫完（剩下的是收尾）
+  broomLen: 1.10,                             // 握点到刷毛底的长度（决定扫地时扫把的倾角）
+  broomSway: 0.34,                            // 扫地时扫把绕竖轴左右摆的幅度
+  babyCryRoll: 3.0,                           // 小婴儿大哭翻身角度（≈172°，躺平略侧）
+  babyCryY: 0.02,                             // 躺下后在「刚好贴地」基础上再抬高这点量（避免抖腿插进地板）
 };   // v2.4：客厅/厨房/餐厅坐标放大倍数（卧室 0..3 见方与家具尺寸不放大）
 const S = CFG.houseScale;
 
@@ -686,6 +692,19 @@ const gmParts = {};
   const handPan = makePan(0.6); handPan.position.set(0, -0.28, 0.12); handPan.rotation.x = Math.PI * 0.1;
   aR.el.add(handPan); handPan.visible = false;
   gmParts.handPan = handPan;
+  /* 扫把（v2.9）：长木柄 + 箍 + 刷毛。原点＝手握处，扫地时才出现，每帧按手的高度摆姿态让刷毛落在地上 */
+  const broom = new THREE.Group();
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.021, 1.12, 7), M(0x9a6a35, 0.85, 0.1));
+  stick.position.set(0, -0.42, 0);
+  const bind = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.038, 0.07, 8), M(0x2a2d33, 0.5, 0.5));
+  bind.position.set(0, -0.95, 0);
+  const brush = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.13, 0.08), M(0xd8b56a, 0.95, 0));
+  brush.position.set(0, -1.03, 0.01); brush.rotation.x = -0.16;
+  for (const m of [stick, bind, brush]) { m.castShadow = true; broom.add(m); }
+  broom.visible = false;
+  scene.add(broom); gmParts.broom = broom;
+  const grip = new THREE.Object3D(); grip.position.set(0, -0.30, 0.06); aR.el.add(grip);   // 右手握点
+  gmParts.grip = grip;
 
   /* 腿：髋→膝→布鞋（gmParts.legL/R 为髋部枢轴，rotation.x 绕髋摆动） */
   const mkLeg = s => {
@@ -1082,6 +1101,8 @@ function grandmaSpeed() {
 }
 function updateGrandma(dt) {
   gmParts.handPan.visible = (G.state === 'chase');
+  gmParts.broom.visible = (G.state === 'sweep');   // v2.9：只有扫地才拿扫把；不扫时把手臂摆回原位
+  if (G.state !== 'sweep') gmParts.armR.rotation.z = 0;
   gmParts.mouth.material = G.state === 'chase' ? M(0x801810, 0.8) : M(0x8a4a44, 0.9); // 生气嘴
   if (G.state !== 'chase') G.anger = Math.max(0, G.anger - CFG.angerCool * dt);   // v2.8：不追了就慢慢消气
   if (G.state === 'ko') {
@@ -1460,13 +1481,16 @@ function tryPickup() {
     if (d < bd) { bd = d; best = p; }
   }
   if (!best) { pushProp(); return; }   // v2.8：垃圾桶也可在这里被推倒（kind==='trash'）
+  takePickable(best);
+}
+function takePickable(best) {
   if (best.type === 'helmet') {
     player.helmet = true; best.enabled = false; scene.remove(best.mesh); helmetItem = null;
     document.getElementById('helmetBadge').style.display = 'block';
     snd.pickup(); toast('戴上五级头！可抵挡一次平底锅');
   } else {
     if (player.held) dropHeld(true);
-    player.held = best.type; best.enabled = false; best.mesh.visible = false;
+    player.held = best.type; best.enabled = false; best.mesh.visible = false; best.inFridge = false;
     if (best.type === 'pistol' || best.type === 'ak') {
       player.gunAmmo[best.type] = GUNS[best.type].mag; player.reloadT = 0;
     }
@@ -1736,11 +1760,12 @@ try {
 function saveCoins() { try { localStorage.setItem('imacat-coins', JSON.stringify(coinData)); } catch (e) {} }
 
 /* ---- 枪械 ---- */
+/* v2.9：手枪与 AK47 都刷在冰箱里（隔凉、藏得住），得先扒开冰箱门才拿得到 */
 const GUNS = {
   pistol: { name: '手枪',  cost: CFG.pistolCost, mag: CFG.pistolMag, reload: CFG.pistolReload,
-            spot: [8*S + 0.7, 0.56, 0.62], desc: '弹匣 5 发 · 换弹 2s · 瞄奶奶按 F 开枪' },
+            spot: [fridgeX - 0.2, 0.12, kitZ - 0.18], rot: 0.9, desc: '弹匣 5 发 · 换弹 2s · 瞄奶奶按 F 开枪' },
   ak:     { name: 'AK47', cost: CFG.akCost,     mag: CFG.akMag,     reload: CFG.akReload,
-            spot: [13.4*S - 0.5, 1.05, 6.0*S], desc: '弹匣 20 发 · 换弹 1s · 火力全开' },
+            spot: [fridgeX + 0.06, 0.13, kitZ + 0.22], rot: Math.PI / 2, desc: '弹匣 20 发 · 换弹 1s · 火力全开' },
 };
 const gunItems = {};                 // type -> pickable
 player.gunAmmo = { pistol: 0, ak: 0 };
@@ -1749,24 +1774,37 @@ function spawnGunItem(type) {
   const g = GUNS[type];
   if (gunItems[type]) {
     const it = gunItems[type];
-    it.enabled = true; it.mesh.visible = true;
-    it.mesh.position.set(...g.spot); it.mesh.rotation.set(0, 0, 0);
+    it.enabled = true; it.inFridge = true;
+    it.mesh.position.set(...g.spot); it.mesh.rotation.set(0, g.rot, 0);
+    it.mesh.visible = false;                                  // 由 updateFridge 按门开/关同步显隐
     if (!pickables.includes(it)) pickables.push(it);
     return it;
   }
   const mesh = makeGun(type);
-  mesh.rotation.y = type === 'ak' ? 0.6 : 1.2;
+  mesh.rotation.y = g.rot;
   const it = addPickable(type, mesh, ...g.spot);
+  it.inFridge = true; it.mesh.visible = false;
   gunItems[type] = it;
   return it;
 }
+function gunInFridge(type) { const it = gunItems[type]; return !!it && it.inFridge && it.enabled; }
+function nearestFridgeGun() {
+  let best = null, bd = 1.9;
+  for (const t of ['pistol', 'ak']) {
+    const it = gunItems[t];
+    if (!it || !it.inFridge || !it.enabled) continue;
+    const d = Math.hypot(player.pos.x - it.mesh.position.x, player.pos.z - it.mesh.position.z);
+    if (d < bd) { bd = d; best = { item: it, d }; }
+  }
+  return best;
+}
 function buyGun(type) {
   const g = GUNS[type]; if (!g) return;
-  if (coinData.owned[type]) { toast('已经买过啦，去' + (type === 'pistol' ? '电视柜' : '餐桌') + '取'); return; }
+  if (coinData.owned[type]) { toast('已经买过啦，去冰箱里取（门要开着）'); return; }
   if (coinData.coins < g.cost) { toast('猫猫币不够：还差 ' + (g.cost - coinData.coins) + ' 🪙'); return; }
   coinData.coins -= g.cost; coinData.owned[type] = true; saveCoins();
   spawnGunItem(type);
-  toast('购买成功！' + g.name + '放在' + (type === 'pistol' ? '电视柜上' : '餐桌上') + '，按 E 拿走', true);
+  toast('购买成功！' + g.name + '塞进冰箱了——扒开冰箱门（按 E）才拿得到', true);
   tone(880, 1320, 0.15, 'sine', 0.2);
   renderTopPanel(); renderShop();
 }
@@ -1853,7 +1891,7 @@ function renderShop() {
     const can = coinData.coins >= g.cost;
     return '<div class="gd' + (own ? ' own' : '') + '"><span><b>' + g.name + '</b> 🪙' + g.cost +
       '<br><span style="font-size:12px;opacity:.8">' + g.desc + '</span></span>' +
-      (own ? '<span class="price">已拥有 · 按 E 去拿</span>'
+      (own ? '<span class="price">已拥有 · 在冰箱里，扒开门按 E 拿</span>'
            : '<button data-buy="' + type + '"' + (can ? '' : ' disabled') + '>' + (can ? '购买（' + (type === 'pistol' ? 7 : 8) + '）' : '差 ' + (g.cost - coinData.coins)) + '</button>') +
       '</div>';
   }).join('') + '<div class="gd' + (coinData.owned.kitten ? ' own' : '') + '"><span><b>小猫伙伴</b> 🪙' + CFG.kittenCost +
@@ -1937,7 +1975,7 @@ const baby = new THREE.Group();
 const babyParts = {};
 const babyCol = { x0:0, x1:0, z0:0, z1:0, top:0.45, stand:false, isBaby:true };
 colliders.push(babyCol);
-const B = { state:'crawl', cryT:0, cryTick:0, crawlT:0, target:{ x:20, z:24 }, cried:0 };
+const B = { state:'crawl', cryT:0, cryTick:0, crawlT:0, roll:0, target:{ x:20, z:24 }, cried:0 };
 {
   const t = (mesh, parent = baby) => { mesh.castShadow = true; parent.add(mesh); return mesh; };
   const shirt = M(0x5b8fd0, 0.9), diaper = M(0xf5f0e6, 0.9), eyeM = M(0x2b1d12, 0.4, 0);
@@ -1994,6 +2032,23 @@ const B = { state:'crawl', cryT:0, cryTick:0, crawlT:0, target:{ x:20, z:24 }, c
 
   baby.position.set(20, 0, 24);
   scene.add(baby);
+}
+/* 躺地大哭的离地高度：把模型翻过去量一次包围盒，让最低点刚好贴地（不靠手写常量猜） */
+let babyCryLift = CFG.babyCryY;
+{
+  const rz = baby.rotation.z;
+  baby.rotation.z = CFG.babyCryRoll; baby.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(baby);
+  baby.rotation.z = rz; baby.updateMatrixWorld(true);
+  babyCryLift = Math.max(0, -b.min.y) + CFG.babyCryY;
+}
+function resetBabyPose() {
+  baby.rotation.z = 0; baby.position.y = 0; B.roll = 0;
+  babyParts.head.rotation.x = 0; babyParts.mouth.scale.set(1, 1, 1);
+  babyParts.armL.rotation.x = babyParts.armR.rotation.x = 0;
+  babyParts.legL.rotation.x = babyParts.legR.rotation.x = 0;
+}
+{
   babyCol.x0 = baby.position.x - 0.22; babyCol.x1 = baby.position.x + 0.22;
   babyCol.z0 = baby.position.z - 0.22; babyCol.z1 = baby.position.z + 0.22;
 }
@@ -2031,8 +2086,9 @@ function grandmaHearCry() {   // 奶奶听到小宝宝哭 → 提平底锅来打
     toast('奶奶听到小宝宝哭了，抄起平底锅冲过来了！', true);
   } else { B.cryT = Math.max(B.cryT, G.t); G.t = Math.max(G.t, B.cryT); }   // v2.7：至少追到哭声结束；v2.8：怒气中途涨了也同步延长
 }
-function babyHit() {   // 猫打了小宝宝 → 大哭
+function babyHit() {   // 猫打了小宝宝 → 翻身躺地大哭
   B.state = 'cry'; B.cryT = chaseTime(); B.cryTick = 2; B.cried++;   // v2.7：大哭时长 = 奶奶追击时长（含怒气加成）
+  B.roll = 0;
   babyParts.mouth.scale.set(1.7, 3.2, 1);
   toast('小宝宝被你弄哭了：「哇——」！', true);
   babyCryStart();
@@ -2043,10 +2099,18 @@ function updateBaby(dt) {
   babyCol.z0 = baby.position.z - 0.22; babyCol.z1 = baby.position.z + 0.22;
   if (B.state === 'cry') {
     B.cryT -= dt; B.cryTick -= dt;
-    baby.position.y = 0.02; babyParts.head.rotation.x = -0.5;
+    /* v2.9：躺在地上哭——翻身仰面、四肢乱蹬、头往后仰，不再趴着 */
+    B.roll = Math.min(CFG.babyCryRoll, B.roll + dt * 4.5);
+    baby.rotation.z = B.roll;
+    baby.position.y = babyCryLift * (B.roll / CFG.babyCryRoll) + Math.abs(Math.sin(performance.now() * 0.006)) * 0.012;   // 哭得浑身一颤一颤
+    const kp = performance.now() * 0.014;
+    babyParts.head.rotation.x = 0.42;                                                          // 仰头（局部 +x 在翻转后 = 脸朝天）
+    babyParts.armL.rotation.x = -2.1 + Math.sin(kp) * 0.55; babyParts.armR.rotation.x = -2.1 - Math.sin(kp) * 0.55;
+    babyParts.legL.rotation.x = 0.55 + Math.sin(kp * 1.25) * 0.5; babyParts.legR.rotation.x = 0.55 - Math.sin(kp * 1.25) * 0.5;
+    babyParts.mouth.scale.set(1.7, 2.6 + Math.abs(Math.sin(kp * 0.8)) * 1.4, 1);                // 嘴巴一张一张
     if (B.cryTick <= 0) { B.cryTick = 2; grandmaHearCry(); }   // v2.7：只续仇恨，哭声录音自己在循环
     if (B.cryT <= 0) {
-      B.state = 'crawl'; babyParts.mouth.scale.set(1, 1, 1); babyParts.head.rotation.x = 0;
+      B.state = 'crawl'; resetBabyPose();
       babyCryStop();
       toast('小宝宝哭累了，自己又爬走了');
       babyPickTarget();
@@ -2138,17 +2202,40 @@ function updateSearch(dt) {
   }
   gmFace(dt);
 }
+/* 扫把姿态：手握点为顶点，倾角按手离地高度算 → cosθ = 手高 / 柄长，刷毛正好贴地；α 让它左右横扫 */
+const _bq = new THREE.Quaternion(), _bv = new THREE.Vector3(), _by = new THREE.Vector3(0, 1, 0), _bn = new THREE.Vector3(0, -1, 0), _bd = new THREE.Vector3();
+function poseBroom(alpha) {
+  gmParts.grip.updateWorldMatrix(true, false);
+  gmParts.grip.getWorldPosition(_bv);
+  gmParts.broom.position.copy(_bv);
+  const c = THREE.MathUtils.clamp((_bv.y - 0.03) / CFG.broomLen, 0.35, 1);
+  const th = Math.acos(c), s = Math.sin(th);
+  _bd.set(s * Math.sin(alpha), -c, s * Math.cos(alpha)).normalize();
+  gmParts.broom.quaternion.setFromUnitVectors(_bn, _bd).multiply(_bq.setFromAxisAngle(_by, alpha));   // 柄的 -y 轴指向地面
+}
 function updateSweep(dt) {
   const dx = G.sweepAt.x - grandma.position.x, dz = G.sweepAt.z - grandma.position.z, dist = Math.hypot(dx, dz);
-  if (G.sweepT <= 0 && dist > 1.0) { gmWalk(dx, dz, dist, CFG.grandmaPatrol * 1.4, dt); }
+  gmParts.handPan.visible = false;                                                              // v2.9：来扫地是拿扫把，不是拿锅
+  if (G.sweepT <= 0 && dist > 1.0) {
+    poseBroom(G.faceYaw + Math.sin(performance.now() * 0.004) * 0.12);                           // 拎着扫把走过来
+    gmWalk(dx, dz, dist, CFG.grandmaPatrol * 1.4, dt);
+  }
   else {
     G.sweepT += dt;
     G.faceYaw = Math.atan2(dx, dz);
-    gmParts.torso.rotation.x = 0.4;                                                            // 弯腰
-    gmParts.armR.rotation.x = -1.0 + Math.sin(performance.now() * 0.01) * 0.35;                 // 扫帚来回扫
+    gmParts.torso.rotation.x = 0.4;                                                              // 弯腰
+    const sw = Math.sin(performance.now() * 0.009);
+    gmParts.armR.rotation.x = -1.02 + sw * 0.10;                                                 // 扫地主要靠横摆，手不高高抬起
+    gmParts.armR.rotation.z = 0.15 - sw * 0.28;                                                  // 手臂轻微左右摆 → 扫把横扫
+    poseBroom(G.faceYaw + sw * CFG.broomSway);                                                    // 刷毛贴地横扫
     gmParts.armL.rotation.x = -0.7; gmParts.armRel.rotation.x = -0.6;
+    if (G.sweepT > 0.15 && Math.abs(sw) > 0.92 && Math.random() < dt * 6) tone(2400, 1700, 0.05, 'triangle', 0.05);
+    const step = CFG.trashSweep * CFG.broomSweepFrac / 7;                                        // 每扫一把收走一件垃圾
+    const want = Math.min(trash.total, Math.floor(G.sweepT / step));
+    while (trash.swept < want) { const m = trash.litter.shift(); if (!m) break; scene.remove(m); trash.swept++; }
     if (G.sweepT >= CFG.trashSweep) {
       resetTrash(); gmBackToPatrol(); G.sweepT = 0;
+      gmParts.armR.rotation.z = 0;
       toast('奶奶把垃圾扫干净，垃圾桶也扶正了：「下回再让我看见…」');
     }
   }
@@ -2204,6 +2291,8 @@ function updateFridge(dt) {
     }
   }
   for (const f of fridgeFood) if (!f.mesh.visible) { f.respawnT -= dt; if (f.respawnT <= 0) f.mesh.visible = true; }
+  const show = fridge.open;                                            // v2.9：枪在冰箱里，关门就看不见
+  for (const t of ['pistol', 'ak']) { const it = gunItems[t]; if (it && it.inFridge && it.enabled) it.mesh.visible = show; }
 }
 
 /* ---- 抓痕：G 键抓沙发 / 床 / 地毯，奶奶路过看见会生气 ---- */
@@ -2254,7 +2343,7 @@ function updateScratches() {
 }
 
 /* ---- 垃圾桶：撞翻后奶奶过来扫 5 秒 ---- */
-const trash = { tipped: false, litter: [], mesh: null };
+const trash = { tipped: false, litter: [], swept: 0, total: 0, mesh: null };
 {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.42, 14), M(0x4a4f57, 0.6, 0.4));
   m.position.set(kitX - 2.75, 0.21, kitZ); m.castShadow = true; scene.add(m);
@@ -2275,13 +2364,14 @@ function tipTrash() {
   return true;
 }
 function trashTipped(pos) {
-  trash.tipped = true;
+  trash.tipped = true; trash.swept = 0; trash.total = 0;
   const litterM = [0xd8c8a0, 0x9fb6c4, 0xe8e0d0, 0xb98a55];
   for (let i = 0; i < 7; i++) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.11), M(litterM[i % 4], 0.9));
     m.position.set(pos.x + (Math.random() - 0.5) * 1.1, 0.03, pos.z + (Math.random() - 0.5) * 1.0);
     m.rotation.y = Math.random() * 3; m.castShadow = true; scene.add(m); trash.litter.push(m);
   }
+  trash.total = trash.litter.length;
   tone(300, 120, 0.3, 'sawtooth', 0.2);
   toast('垃圾桶被你掀翻了，垃圾撒了一地！', true);
   unlock('trash_party');
@@ -2299,7 +2389,7 @@ function trashTipped(pos) {
   }
 }
 function resetTrash() {
-  trash.tipped = false;
+  trash.tipped = false; trash.swept = 0; trash.total = 0;
   const pr = trashProp();
   if (pr) { pr.fallen = false; pr.landed = false; pr.vy = 0; pr.mesh.position.copy(pr.home); pr.mesh.rotation.set(0, 0, 0); }
   for (const m of trash.litter) scene.remove(m);
@@ -2485,7 +2575,11 @@ function interactTarget() {   // 提示与执行共用，避免「提示一个�
   if (nearWasher()) cand.push({ kind: 'washer', d: dWasher() });
   if (nearRobot()) cand.push({ kind: 'robot', d: Math.hypot(player.pos.x - robot.x, player.pos.z - robot.z) });
   if (tp) cand.push({ kind: 'trash', d: Math.hypot(player.pos.x - tp.mesh.position.x, player.pos.z - tp.mesh.position.z), prop: tp });
-  if (nearFridge()) cand.push({ kind: 'fridge', d: dFridge() });
+  if (nearFridge()) {
+    const fg = fridge.open ? nearestFridgeGun() : null;
+    if (fg) cand.push({ kind: 'fridgeGun', item: fg.item, d: Math.min(fg.d, dFridge()) });
+    else cand.push({ kind: 'fridge', d: dFridge() });
+  }
   if (!cand.length) return null;
   cand.sort((a, b) => a.d - b.d);
   return cand[0];
@@ -2502,6 +2596,7 @@ function interact() {
     case 'washer': enterWasher(); return true;
     case 'robot': rideRobot(); return true;
     case 'trash': return tipTrash();
+    case 'fridgeGun': takePickable(t.item); return true;
     default: {
       const f = fridge.open ? nearestFood() : null;
       if (f) { eatFood(f); return true; }
@@ -2559,8 +2654,9 @@ function v28Hint() {
     case 'washer': return '按 <b>E</b> 钻进<b>洗衣机</b>（转 ' + CFG.washerSpin + ' 秒，出来晕 ' + CFG.dizzyTime + ' 秒）';
     case 'robot': return '按 <b>E</b> 骑上<b>扫地机器人</b>（' + CFG.rideTime + ' 秒）';
     case 'trash': return '按 <b>E</b> 推倒<b>垃圾桶</b>（奶奶会来扫 ' + CFG.trashSweep + ' 秒）';
+    case 'fridgeGun': return '按 <b>E</b> 从<b>冰箱</b>里端起 <b>' + GUNS[t.item.type].name + '</b>';
     default: {
-      if (!fridge.open) return '按 <b>E</b> 扒开<b>冰箱门</b>偷吃';
+      if (!fridge.open) return '按 <b>E</b> 扒开<b>冰箱门</b>偷吃' + (gunInFridge('pistol') || gunInFridge('ak') ? ' / 取枪' : '');
       const f = nearestFood();
       if (f) return '按 <b>E</b> 吃掉<b>' + (f.type === 'fish' ? '鱼（冲刺体力回满）' : '牛奶（+' + CFG.milkCoins + ' 🪙）') + '</b>';
       return '冰箱被你掏空了，按 <b>E</b> 关上门（' + Math.ceil(Math.max(0, fridgeFood[0].respawnT)) + 's 后补货）';
@@ -2940,6 +3036,7 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   get deathCine() { return deathCine; },   // v2.2 慢镜头验证用
   BBQ, bbqFlip, nearStove, stovePan, bbqMeat,
   fridge, fridgeDoor, fridgeFood, fridgeX, kitX, kitZ, toggleFridge, eatFood, nearestFood, nearFridge,
+  gunInFridge, nearestFridgeGun, takePickable, updateSweep, updateFridge, v28Hint, scene, babyCryLift, resetBabyPose,
   scratches, scratchTargets, scratch, nearScratchTarget, trash, tipTrash, trashTipped, resetTrash,
   washer, robot, kitten, hideBoxes, interact, interactTarget, nearTrashUpright, nearBox, nearRobot, nearWasher, nearKitten, grandmaSees, grandmaLook, chaseTime, addAnger, grandmaSpeed,
   updateV28, meow, rideRobot, endRide, enterBox, exitBox, enterWasher, exitWasher, catUnreachable, exitAllV28,
