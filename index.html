@@ -227,7 +227,7 @@
      奶奶每隔 40 秒会坐到沙发上看<b style="color:#ffd76a">猫吃猫条</b>的照片轮播——跳上双人沙发按 <b style="color:#ffd76a">F</b> 戳遥控器红色关机键，她就起身走开了。<br>
      沙发后面的灶台上有一口<b style="color:#ffd76a">焊死的平底锅</b>：按 <b style="color:#ffd76a">3</b> 开烤、再按 3 翻面，烤出金黄完美<b style="color:#ffd76a">烤肉</b>当上烤肉达人——香味能让追你的奶奶罢手，烤糊了浓烟会把她引来发火。<br>
      待客：<b style="color:#ffd76a">奶奶会去门口接邻居、把人领到餐桌边聊天</b>（气泡里全是乱码，你听不懂）——她聊天时顾不上你，但<b>拍邻居一爪子</b>她会尖叫逃回家、奶奶当场翻脸（怒气 +35、−20 分）；<br>
-     门外：<b style="color:#ffd76a">客人串门、前门开着时，按 E 能从门缝溜到 100m 长廊</b>——101~104 四户都敞着门，里面有和大姨 / 大妈 / 大叔一模一样的布置；拍她一爪子，她抄起灶台上的平底锅就追（−25 分），跑出楼道口她就收手，按 E 能溜回屋；<br>
+     门外：<b style="color:#ffd76a">客人串门、前门开着时，按 E 能从门缝溜到 100m 长廊</b>——101~104 四户都敞着门，里面有和大姨 / 大妈 / 大叔一模一样的布置；<b>奶奶家那五样，四户里各有一份</b>——扒她家冰箱偷吃鱼喝牛奶、钻洗衣机、骑自家那台扫地机器人、躲两只纸箱、跳上双人沙发戳遥控器关电视；拍她一爪子，她抄起灶台上的平底锅就追（−25 分），躲进纸箱她就找不着，跑出楼道口她就收手，按 E 能溜回屋；<br>
      二号灶：<b style="color:#ffd76a">奶奶做饭时会炖一锅番茄汤</b>，炖好按 E 喝一口，<b>5 秒内走路和冲刺都更快</b>——她站在灶台边喝会被逮（怒气 +15）；<br>
      商城：<b style="color:#ffd76a">手枪 30 币</b>、<b style="color:#ffd76a">AK47 120 币</b>——<b>两把枪都塞在冰箱里</b>，先按 E 扒开冰箱门才端得走；端枪瞄着奶奶按 F 就能远程放倒她（R 换弹）；完成任务还解锁猫花色，爪子和电视里的猫片都会换色！</p>
   </div>
@@ -331,6 +331,8 @@ const CFG = {
   hallX: 900, hallLen: 120, hallW: 7,                 // 长廊放到 900 开外：奶奶家直接被视锥裁掉；用户放大后 120m 长、7m 宽
   homeW: 20, homeD: 14,                               // 每户 20×14——比奶奶家小得多，但也不算太小，布置照抄
   nSpeed: 2.6, nChase: 3.9, nChaseT: 12, nHomeR: 8,   // 邻居溜达 / 抄锅追的速度 / 追多久 / 离家门口多远就不追了
+  /* ---- v3.2 C2（四户人家把奶奶家那五样交互补齐） ---- */
+  homeRobotSpd: 0.8, homeTvBack: 9,                    // 屋里扫地机自己溜达的速度 / 邻居多久把电视重新打开
 };   // v2.4：客厅/厨房/餐厅坐标放大倍数（卧室 0..3 见方与家具尺寸不放大）
 const S = CFG.houseScale;
 
@@ -916,6 +918,7 @@ const player = {
   sprintLeft: CFG.sprintMax, sprintLock: false,   // v2.4 冲刺体力
   soupT: 0, zone: 'house',                       // v3.2 A：番茄汤秒数；v3.2 C：猫在奶奶家还是在门外长廊
   hideBox: null, inWasher: 0, riding: false, dizzyT: 0,   // v2.8 躲纸箱 / 钻洗衣机 / 骑扫地机 / 晕头转向
+  mount: null, washerRef: null,                      // v3.2 C2：骑的是哪台扫地机 / 钻的是哪台洗衣机（门外四户各有一台）
   curtain: null, curtainT: 0, puffT: 0, airJump: false, noiseT: 0,   // v3.0 C9 钻窗帘 / C8 炸毛 / C9 二段跳 / 冲刺噪音
 };
 
@@ -1506,6 +1509,15 @@ function catAttack() {
     tone(800, 400, 0.08, 'square', 0.15);
     pressRemotePower();
     return;
+  }
+  if (player.zone === 'hall') {                                          // v3.2 C2：四户的双人沙发扶手上也摆着遥控器
+    const hm = currentHome();
+    if (hm && hm.tv.on && player.feet > 0.45 &&
+        Math.hypot(player.pos.x - hm.remote.x, player.pos.z - hm.remote.z) < 1.1) {
+      tone(800, 400, 0.08, 'square', 0.15);
+      pressHomeRemote(hm);
+      return;
+    }
   }
   const gd = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
   const facing = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
@@ -2757,27 +2769,28 @@ function updateSweep(dt) {
 }
 
 /* ---- 冰箱：扒门偷吃（鱼回体力 / 牛奶得币），门开着被她撞见就发火 ---- */
-const fridge = { open: false, openT: 0, autoCloseT: 0 };
-function dFridge() { return Math.hypot(player.pos.x - fridgeX, player.pos.z - (kitZ - 0.35)); }
-function dWasher() { return Math.hypot(player.pos.x - washer.x, player.pos.z - (washer.z - 0.36)); }
-function nearFridge() {
+const fridge = { open: false, openT: 0, autoCloseT: 0, hall: false, name: '奶奶家',
+                 door: fridgeDoor, food: fridgeFood, px: fridgeX, pz: kitZ - 0.35 };
+function dFridge(f) { return Math.hypot(player.pos.x - f.px, player.pos.z - f.pz); }
+function dWasher(w) { return Math.hypot(player.pos.x - w.px, player.pos.z - w.pz); }
+function nearFridge(f) {
   if (player.dead || catUnreachable() || player.riding) return false;
-  return dFridge() < 1.6 && player.feet < 0.5;
+  return dFridge(f) < 1.6 && player.feet < 0.5;
 }
-function nearestFood() {
+function nearestFood(fr) {
   let best = null, bd = 1.7;
-  for (const f of fridgeFood) {
+  for (const f of fr.food) {
     if (!f.mesh.visible) continue;
     const d = Math.hypot(player.pos.x - f.x, player.pos.z - f.z);
     if (d < bd) { bd = d; best = f; }
   }
   return best;
 }
-function toggleFridge() {
-  fridge.open = !fridge.open;
-  fridge.autoCloseT = fridge.open ? CFG.fridgeAutoClose : 0;
+function toggleFridge(fr) {
+  fr.open = !fr.open;
+  fr.autoCloseT = fr.open ? CFG.fridgeAutoClose : 0;
   tone(300, 200, 0.14, 'triangle', 0.15);
-  toast(fridge.open ? '你两爪扒开了冰箱门！里面有鱼和牛奶' : '你把冰箱门关上了');
+  toast(fr.open ? '你两爪扒开了' + (fr.hall ? fr.name + ' 的' : '') + '冰箱门！里面有鱼和牛奶' : '你把冰箱门关上了');
 }
 function eatFood(f) {
   f.mesh.visible = false; f.respawnT = CFG.fridgeRestock;
@@ -2792,22 +2805,31 @@ function eatFood(f) {
   }
   unlock('fridge_raid');
 }
-function updateFridge(dt) {
-  fridge.openT += ((fridge.open ? 1 : 0) - fridge.openT) * Math.min(1, dt * 8);
-  fridgeDoor.rotation.y = -fridge.openT * 1.9;
-  if (fridge.open) {
-    fridge.autoCloseT -= dt;
-    if (fridge.autoCloseT <= 0) { fridge.open = false; toast('冰箱门自己关上了'); }
-    else if (G.state !== 'chase' && G.state !== 'ko' && G.state !== 'sleep' && grandmaSees(fridgeX, kitZ - 0.35)) {
-      fridge.open = false;
+function updateFridge(fr, dt) {
+  fr.openT += ((fr.open ? 1 : 0) - fr.openT) * Math.min(1, dt * 8);
+  fr.door.rotation.y = -fr.openT * 1.9;
+  if (fr.open) {
+    fr.autoCloseT -= dt;
+    if (fr.autoCloseT <= 0) { fr.open = false; toast('冰箱门自己关上了'); }
+    else if (fr.hall) {                                                // v3.2 C2：门外没有奶奶，屋里那位撞见照样伸手合上
+      const nc = fr.hm.npc;
+      if (nc && nc.state === 'idle' && Math.hypot(nc.x - fr.px, nc.z - fr.pz) < 3.4) {
+        fr.open = false; fr.autoCloseT = 0;
+        nc.face = Math.atan2(player.pos.x - nc.x, player.pos.z - nc.z);
+        toast(nc.name + '瞥见冰箱大敞着，伸手合上：「这猫！」', true);
+      }
+    } else if (G.state !== 'chase' && G.state !== 'ko' && G.state !== 'sleep' && grandmaSees(fridgeX, kitZ - 0.35)) {
+      fr.open = false;
       addAnger(CFG.angerGain);
       toast('奶奶发现冰箱门大敞着：「谁把冰箱打开了？！」', true);
       aggro();
     }
   }
-  for (const f of fridgeFood) if (!f.mesh.visible) { f.respawnT -= dt; if (f.respawnT <= 0) f.mesh.visible = true; }
-  const show = fridge.open;                                            // v2.9：枪在冰箱里，关门就看不见
-  for (const t of ['pistol', 'ak']) { const it = gunItems[t]; if (it && it.inFridge && it.enabled) it.mesh.visible = show; }
+  for (const f of fr.food) if (!f.mesh.visible) { f.respawnT -= dt; if (f.respawnT <= 0) f.mesh.visible = true; }
+  if (!fr.hall) {                                                      // v2.9：枪只刷在奶奶家那台冰箱里
+    const show = fr.open;
+    for (const t of ['pistol', 'ak']) { const it = gunItems[t]; if (it && it.inFridge && it.enabled) it.mesh.visible = show; }
+  }
 }
 
 /* ---- 抓痕：G 键抓沙发 / 床 / 地毯，奶奶路过看见会生气 ---- */
@@ -2914,7 +2936,8 @@ function resetTrash() {
 }
 
 /* ---- 洗衣机：钻进去转圈（奶奶找不到），出来晕 3 秒 ---- */
-const washer = { x: fridgeX + 0.85, z: kitZ, spinAngle: 0 };
+const washer = { x: fridgeX + 0.85, z: kitZ, spinAngle: 0, hall: false, name: '奶奶家' };
+washer.px = washer.x; washer.pz = washer.z - 0.36; washer.inX = washer.x; washer.inZ = washer.z - 0.55;
 {
   box(0.7, 0.9, 0.7, mat.white, washer.x, 0.45, washer.z);
   const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.05, 20), M(0x2a2d33, 0.4, 0.5));
@@ -2922,27 +2945,30 @@ const washer = { x: fridgeX + 0.85, z: kitZ, spinAngle: 0 };
   const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), mat.metal);
   dial.rotation.x = Math.PI / 2; dial.position.set(washer.x + 0.22, 0.78, washer.z - 0.36); scene.add(dial);
 }
-function nearWasher() {
+function nearWasher(w) {
   if (player.dead || catUnreachable() || player.riding) return false;
-  return dWasher() < 1.5 && player.feet < 0.95;
+  return dWasher(w) < 1.5 && player.feet < 0.95;
 }
-function enterWasher() {
+function enterWasher(w) {
   if (player.held) dropHeld(true);
-  player.inWasher = CFG.washerSpin; washer.spinAngle = 0;
-  player.pos.set(washer.x, 0, washer.z - 0.55); player.feet = 0.1; player.vel.set(0, 0, 0);
+  player.inWasher = CFG.washerSpin; player.washerRef = w; w.spinAngle = 0;
+  player.pos.set(w.inX, 0, w.inZ); player.feet = 0.1; player.vel.set(0, 0, 0);
   tone(120, 90, 0.6, 'sine', 0.18);
   addScore(SCORE.washer, '钻洗衣机');   // v3.0 B4
-  toast('钻进洗衣机，滚筒开始哗哗转…', true);
-  if (G.state === 'chase') startSearch(washer.x, washer.z - 0.55);
+  toast('钻进' + (w.hall ? w.name + ' 的' : '') + '洗衣机，滚筒开始哗哗转…', true);
+  if (w.hall) npcHideFrom(w.inX, w.inZ);                               // v3.2 C2：门外那位照样找不着
+  else if (G.state === 'chase') startSearch(w.inX, w.inZ);
   unlock('washer_spin');
 }
 function exitWasher() {
+  const w = player.washerRef || washer;
   player.inWasher = 0; player.dizzyT = CFG.dizzyTime;
+  w.spinAngle = 0; player.washerRef = null;                                     // v3.2 C2：钻完把这户滚筒清干净
   toast('滚筒停了：你头晕眼花地爬出来，' + CFG.dizzyTime + ' 秒内操作反向', true);
 }
 
 /* ---- 扫地机器人：平时追猫，按 E 骑 10 秒 ---- */
-const robot = { x: 6.6*S + 2.4, z: 6.0*S + 1.8, rideT: 0, mesh: null };
+const robot = { x: 6.6*S + 2.4, z: 6.0*S + 1.8, rideT: 0, mesh: null, hall: false, name: '奶奶家' };
 {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.33, 0.1, 20), M(0x30353d, 0.5, 0.4)); body.position.y = 0.05;
@@ -2951,13 +2977,13 @@ const robot = { x: 6.6*S + 2.4, z: 6.0*S + 1.8, rideT: 0, mesh: null };
   g.add(body, lip, eye); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(g); robot.mesh = g;
 }
-function nearRobot() {
+function nearRobot(r) {
   if (player.dead || catUnreachable() || player.riding) return false;
-  return Math.hypot(player.pos.x - robot.x, player.pos.z - robot.z) < 1.3;
+  return Math.hypot(player.pos.x - r.x, player.pos.z - r.z) < 1.3;
 }
-function rideRobot() {
+function rideRobot(r) {
   if (player.held) dropHeld(true);
-  player.riding = true; robot.rideT = CFG.rideTime;
+  player.riding = true; player.mount = r; r.rideT = CFG.rideTime;
   tone(300, 620, 0.16, 'square', 0.15);
   toast('骑上扫地机器人！它照你面向的方向狂奔 ' + CFG.rideTime + ' 秒', true);
   addScore(SCORE.robot, '骑扫地机');   // v3.0 B4
@@ -2965,20 +2991,22 @@ function rideRobot() {
 }
 function endRide(msg) {
   if (!player.riding) return;
-  player.riding = false; robot.rideT = 0; player.feet = 0;
+  const r = player.mount; player.mount = null;
+  player.riding = false; if (r) r.rideT = 0; player.feet = 0;
   if (msg !== false) toast(msg || '你先从扫地机器人上跳了下来');
 }
-function rideFollow(dt) {   // 骑乘中：猫的位置跟着机器人
-  robot.rideT -= dt;
+function rideFollow(dt) {   // 骑乘中：猫跟着身上这台跑（奶奶家那台 / 门外四户各自那台）
+  const r = player.mount || robot;
+  r.rideT -= dt;
   const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
-  const next = new THREE.Vector3(robot.x + f.x * CFG.robotRideV * dt, 0, robot.z + f.z * CFG.robotRideV * dt);
-  resolve(next, 0.35, 0, 0.05);
-  robot.x = next.x; robot.z = next.z;
-  player.pos.x = robot.x; player.pos.z = robot.z; player.feet = 0.12; player.vel.set(0, 0, 0);
-  if (robot.rideT <= 0) endRide('扫地机器人报满了：你被甩了下来');
+  const next = new THREE.Vector3(r.x + f.x * CFG.robotRideV * dt, 0, r.z + f.z * CFG.robotRideV * dt);
+  resolve(next, 0.35, 0, 0.05, false, r.hall === true);
+  r.x = next.x; r.z = next.z;
+  player.pos.x = r.x; player.pos.z = r.z; player.feet = 0.12; player.vel.set(0, 0, 0);
+  if (r.rideT <= 0) endRide('扫地机器人报满了：你被甩了下来');
 }
 function updateRobot(dt) {
-  if (!player.riding) {
+  if (player.mount !== robot) {
     const dx = player.pos.x - robot.x, dz = player.pos.z - robot.z, d = Math.hypot(dx, dz);
     if (!player.dead && d > 2.2 && d < 20) {
       const next = new THREE.Vector3(robot.x + dx / d * CFG.robotSpeed * dt, 0, robot.z + dz / d * CFG.robotSpeed * dt);
@@ -2994,7 +3022,8 @@ function updateRobot(dt) {
 const hideBoxes = [ { name: '卧室纸箱', x: 2.55, z: 2.5 }, { name: '客厅纸箱', x: 15.2*S, z: 9.6*S } ];
 function nearBox() {
   if (player.dead || catUnreachable() || player.riding) return null;
-  for (const b of hideBoxes) if (Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < 1.3) return b;
+  const hm = player.zone === 'hall' ? currentHome() : null;            // v3.2 C2：门外只认自己这一户的两只纸箱
+  for (const b of (hm ? hm.boxes : hideBoxes)) if (Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < 1.3) return b;
   return null;
 }
 function enterBox(b) {
@@ -3004,15 +3033,21 @@ function enterBox(b) {
   tone(220, 140, 0.2, 'triangle', 0.15);
   toast('你钻进' + b.name + '，只露出一双眼睛');
   unlock('box_hide');
-  if (G.state === 'chase') startSearch(b.x, b.z);
+  if (b.hall) npcHideFrom(b.x, b.z);
+  else if (G.state === 'chase') startSearch(b.x, b.z);
 }
 function exitBox() {
   if (!player.hideBox) return;
   const b = player.hideBox;
   player.hideBox = null;
   player.pos.set(b.x, 0, b.z + 0.75); player.feet = 0; player.vel.set(0, 0, 0);
-  resolve(player.pos, CFG.catRadius, 0, 0.35);
-  if (G.state === 'search') { G.state = 'chase'; G.t = Math.max(G.t, 4); toast('奶奶：「在这儿呢！」又举起了平底锅'); }
+  resolve(player.pos, CFG.catRadius, 0, 0.35, false, b.hall === true);
+  if (b.hall) {                                                        // v3.2 C2：钻出来，抄锅的那位接着追
+    for (const nc of hall.npcs) if (nc.state === 'chase') {
+      nc.t = Math.max(nc.t, 4); nc.findT = 0;
+      toast(nc.name + '：「在这儿呢！」又举起了平底锅', true); break;
+    }
+  } else if (G.state === 'search') { G.state = 'chase'; G.t = Math.max(G.t, 4); toast('奶奶：「在这儿呢！」又举起了平底锅'); }
 }
 
 /* ---- 小猫伙伴（商城按 9 买）：逗一下就把奶奶引开 ---- */
@@ -3531,7 +3566,69 @@ function makeNeighbor(k) {
    书桌+电脑+椅子·猫窝毯·绿植 / 中岛灶台双眼灶 + 两口锅 + 冰箱 + 洗衣机 / 餐桌 + 两只凳 /
    卧室隔墙带门洞 + 床·床垫·被·枕·床头板·衣柜·床头柜·台灯·纸箱 / 挂钟 / 窗 / 顶灯。
    局部坐标：u = 0~WW（西→东，进门在 u=10），v = 0~D（走廊这侧→里墙）。全部走 hbox/colliders 的 zone:'hall'。 */
+/* ================= v3.2 C2：四户人家的「奶奶家同款」交互 =================
+   奶奶家能扒的冰箱、能钻的洗衣机、能骑的扫地机、能躲的纸箱、能戳的遥控器——门外每户各一份，
+   函数不另写一套：把 fridge / washer / robot 当参数传进原有那套。 */
+const homes = [];                                                       // twinHome 每户登记一条，buildHall 里再挂上该户邻居
+function currentHome() {
+  for (const h of homes)
+    if (player.pos.x >= h.x0 && player.pos.x <= h.x1 && player.pos.z >= h.z0 + 0.4 && player.pos.z <= h.z1) return h;
+  return null;
+}
+function npcHideFrom(x, z) {                                            // 追到一半猫钻进了纸箱 / 洗衣机：她到跟前转圈找
+  for (const nc of hall.npcs) if (nc.state === 'chase') { nc.findT = CFG.boxHideSearch; nc.fx = x; nc.fz = z; }
+}
+function pressHomeRemote(h) {
+  if (!h.tv.on) { toast('电视已经关了'); return; }
+  h.tv.on = false; h.tv.glow.visible = false; h.tv.backT = CFG.homeTvBack;
+  tone(800, 400, 0.08, 'square', 0.15);
+  toast('你戳下红色关机键——' + (h.npc ? h.npc.name : '邻居') + '抬起头：「咦？电视呢？」', true);
+}
+function driveRobot(r, dt) {                                            // 没人骑就在自己屋里溜达，猫进屋了慢慢凑过来
+  if (player.mount === r) { r.mesh.position.set(r.x, 0.008, r.z); return; }
+  const hm = r.hm;
+  const here = !player.dead && !catUnreachable() && currentHome() === hm;
+  let tx = here ? player.pos.x : r.tx, tz = here ? player.pos.z : r.tz;
+  if (!here && (!tx || Math.hypot(tx - r.x, tz - r.z) < 0.4)) {
+    r.waitT -= dt;
+    if (r.waitT <= 0) {
+      r.waitT = 3 + Math.random() * 4;
+      r.tx = hm.x0 + 1.4 + Math.random() * (hm.x1 - hm.x0 - 2.8);
+      r.tz = hm.z0 + 1.4 + Math.random() * (hm.z1 - hm.z0 - 2.8);
+    }
+    tx = r.tx; tz = r.tz;
+  }
+  const dx = tx - r.x, dz = tz - r.z, d = Math.hypot(dx, dz);
+  if (d > 0.3) {
+    const nd = Math.min((here ? CFG.robotSpeed : CFG.homeRobotSpd) * dt, d);
+    const step = new THREE.Vector3(r.x + dx / d * nd, 0, r.z + dz / d * nd);
+    resolve(step, 0.32, 0, 0.05, false, true);
+    r.x = Math.max(hm.x0 + 0.5, Math.min(hm.x1 - 0.5, step.x));
+    r.z = Math.max(hm.z0 + 0.5, Math.min(hm.z1 - 0.5, step.z));
+    r.mesh.rotation.y += (Math.atan2(dx, dz) - r.mesh.rotation.y) * Math.min(1, dt * 6);
+  }
+  r.mesh.position.set(r.x, Math.abs(Math.sin(performance.now() * 0.02)) * 0.008, r.z);
+}
+function updateHomes(dt) {
+  for (const h of homes) {
+    updateFridge(h.fridge, dt);
+    driveRobot(h.robot, dt);
+    const tv = h.tv;
+    if (!tv.on && tv.backT > 0) {
+      tv.backT -= dt;
+      if (tv.backT <= 0) {
+        tv.on = true; tv.glow.visible = true;
+        toast((h.npc ? h.npc.name : '邻居') + '摸过遥控器一按，电视又放起猫吃猫条');
+      }
+    }
+  }
+}
+
 function twinHome(x0, z0, WW, D, i, wallB) {
+  const tag = '10' + (i + 1);
+  const hm = { i, name: tag, npc: null, x0, z0, x1: x0 + WW, z1: z0 + D,
+               fridge: null, washer: null, robot: null, tv: null, remote: null, boxes: [] };
+  homes.push(hm);
   const hx = u => x0 + u, hz = v => z0 + v;
   const hb = (w, h, d, m, u, y, v, o) => hbox(w, h, d, m, hx(u), y, hz(v), o);
   const hc = (u0, v0, u1, v1, top, ex) =>
@@ -3578,7 +3675,8 @@ function twinHome(x0, z0, WW, D, i, wallB) {
   hb(0.4, 0.45, 0.4, woodM, 0.62, 0.22, 11.5);                                        // 床头柜
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.4, 8), steelM), 0.62, 0.67, 11.5);   // 台灯座
   add(new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.18, 12), M(0xffdca0, 0.7)), 0.62, 0.9, 11.5);  // 台灯罩
-  hb(0.7, 0.5, 0.7, boxM, 5.0, 0.25, 9.5);                                            // 纸箱
+  hb(0.7, 0.5, 0.7, boxM, 5.0, 0.25, 9.5);                                            // 纸箱（卧室，v3.2 C2 能钻进去）
+  hm.boxes.push({ hall: true, name: tag + ' 卧室纸箱', x: hx(5.0), z: hz(9.5) });
 
   /* ---- 厨房（西侧）：中岛灶台 + 双眼灶 + 两口锅 + 冰箱 + 洗衣机 ---- */
   hb(3.2, 0.9, 0.7, M(0xdfe4e8, 0.6, 0.1), 2.6, 0.45, 5.4);                           // 灶台柜（中岛）
@@ -3596,12 +3694,37 @@ function twinHome(x0, z0, WW, D, i, wallB) {
     g.position.set(hx(3.4), 0.93, hz(5.4)); hall.group.add(g);
   }
   hc(4.8, 5.05, 5.6, 5.75, 1.9);                                                      // 冰箱占位（整块挡人）
-  hb(0.8, 1.9, 0.7, steelM, 5.2, 0.95, 5.4, { collide: false });
-  hb(0.78, 0.03, 0.03, blkM, 5.2, 1.25, 5.76, { collide: false });                     // 门缝
-  for (const hy of [1.55, 0.85]) hb(0.05, 0.4, 0.05, M(0x9aa2aa, 0.5, 0.5), 4.86, hy, 5.79, { collide: false });   // 拉手
+  {                                                                                    // v3.2 C2：照奶奶家那台做——外壳 + 铰链门 + 隔板 + 三份食物
+    const fg = new THREE.Group(); fg.position.set(hx(5.2), 0, hz(5.4)); fg.rotation.y = Math.PI; hall.group.add(fg);
+    const put = (m, p, lx, y, lz) => { m.position.set(lx, y, lz); m.castShadow = true; p.add(m); return m; };
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.9, 0.04), steelM), fg, 0, 0.95, 0.33);      // 背板
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.9, 0.7), steelM), fg, -0.38, 0.95, 0);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.9, 0.7), steelM), fg, 0.38, 0.95, 0);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 0.7), steelM), fg, 0, 1.88, 0);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.06, 0.7), steelM), fg, 0, 0.03, 0);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.03, 0.62), M(0xe8eef2, 0.5, 0.1)), fg, 0, 1.25, 0);  // 隔板
+    const fd = new THREE.Group(); fd.position.set(0.4, 0, -0.35); fg.add(fd);                    // 门（铰链在侧）
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.9, 0.04), steelM), fd, -0.4, 0.95, -0.02);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.03, 0.02), M(0x2a2d33, 0.5, 0.5)), fd, -0.4, 1.25, -0.045);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.4, 0.05), M(0x9aa2aa, 0.5, 0.5)), fd, -0.7, 1.55, -0.065);
+    put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.55, 0.05), M(0x9aa2aa, 0.5, 0.5)), fd, -0.7, 0.8, -0.065);
+    const food = [];
+    const mk = (type, lx, y, lz) => {
+      const m = type === 'fish' ? new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), M(0x9fb6c4, 0.5, 0.3))
+                                : new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.2, 0.09), M(0xf5f0e6, 0.6));
+      if (type === 'fish') m.scale.set(1.8, 0.5, 0.8);
+      m.position.set(lx, y, lz); m.castShadow = true; fg.add(m);
+      food.push({ type, mesh: m, x: hx(5.2) - lx, z: hz(5.4) - lz, respawnT: 0 });                // fg 转了 180°，世界坐标取反
+    };
+    mk('fish', -0.16, 1.33, 0); mk('milk', 0.16, 1.36, 0); mk('fish', 0, 0.13, 0);
+    hm.fridge = { hall: true, hm, name: tag, open: false, openT: 0, autoCloseT: 0, door: fd, food,
+                  px: hx(5.2), pz: hz(5.76) };
+  }
   hb(0.68, 0.95, 0.62, M(0xe4e8ec, 0.5, 0.12), 0.75, 0.475, 2.5);                      // 洗衣机
   const wd = add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 16), M(0x2b3038, 0.35, 0.4)), 0.75, 0.55, 2.83);
   wd.rotation.x = Math.PI / 2;                                                          // 滚筒窗
+  hm.washer = { hall: true, name: tag, x: hx(0.75), z: hz(2.5), spinAngle: 0,
+                px: hx(0.75), pz: hz(2.86), inX: hx(0.75), inZ: hz(3.16) };
 
   /* ---- 餐厅（屋子正中）：餐桌 + 两只凳 + 桌上水壶杯子 ---- */
   hb(2.0, 0.08, 0.85, woodM, 9.4, 0.96, 11.0, { collide: false });                      // 桌面
@@ -3618,6 +3741,7 @@ function twinHome(x0, z0, WW, D, i, wallB) {
   hb(0.1, 1.1, 1.9, blkM, 19.4, 1.2, 5.4);                                              // 电视
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.0), new THREE.MeshBasicMaterial({ map: tvTex }));
   scr.rotation.y = -Math.PI / 2; scr.position.set(hx(19.32), 1.2, hz(5.4)); hall.group.add(scr);   // 放的正是奶奶家那档「猫吃猫条」
+  hm.tv = { on: true, glow: scr, backT: 0 };
   const seat = (su, sv, long) => {                                                      // 沙发：底部留 0.25 净空可钻、坐面 0.7 可跳
     const w = long ? 0.9 : 2.2, d = long ? 1.9 : 0.9, bw = long ? 0.25 : 2.2, bd = long ? 1.9 : 0.25;
     hb(w, 0.45, d, sofaM, su, 0.475, sv, { collide: false });
@@ -3634,6 +3758,7 @@ function twinHome(x0, z0, WW, D, i, wallB) {
   hb(0.16, 0.05, 0.34, M(0x2a2d33, 0.6, 0.1), 17.9, 1.14, 10.4, { collide: false });
   const rmt = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 10), M(0xd03030, 0.5, 0.1));
   rmt.position.set(hx(17.9), 1.175, hz(10.32)); hall.group.add(rmt);
+  hm.remote = { x: hx(17.9), z: hz(10.4) };
   hb(0.6, 0.06, 1.1, woodM, 17.5, 0.42, 5.4, { collide: false });                        // 茶几（板+四腿，底下可钻）
   for (const [lu, lv] of [[-0.25, -0.47], [0.25, -0.47], [0.25, 0.47], [-0.25, 0.47]])
     hb(0.06, 0.39, 0.06, darkM, 17.5 + lu, 0.195, 5.4 + lv, { collide: false });
@@ -3643,6 +3768,18 @@ function twinHome(x0, z0, WW, D, i, wallB) {
   rg.rotation.x = -Math.PI / 2; rg.position.set(hx(16.6), 0.012, hz(7.6)); hall.group.add(rg);   // 地毯
   const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.14, 16), M(0xd8a05a, 1, 0));   // 猫窝（小毯子，不挡猫）
   cb.position.set(hx(19.2), 0.07, hz(11.8)); cb.receiveShadow = true; hall.group.add(cb);
+  {                                                                                    // v3.2 C2：客厅那只纸箱 + 每户一台能骑的扫地机器人
+    hb(0.62, 0.46, 0.62, boxM, 16.4, 0.23, 12.7);
+    hm.boxes.push({ hall: true, name: tag + ' 客厅纸箱', x: hx(16.4), z: hz(12.7) });
+    const rg2 = new THREE.Group();
+    const rb = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.31, 0.1, 18), M(0x30353d, 0.5, 0.4)); rb.position.y = 0.05;
+    const rl = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.03, 8, 18), M([0xffd76a, 0x8fd7a0, 0xd78f8f, 0x8fb8d7][i % 4], 0.6));
+    rl.rotation.x = Math.PI / 2; rl.position.y = 0.1;
+    const re = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), M(0x40ff80, 0.3)); re.position.set(0, 0.11, 0.19);
+    rg2.add(rb, rl, re); rg2.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    rg2.position.set(hx(11.6), 0, hz(8.6)); hall.group.add(rg2);
+    hm.robot = { hall: true, hm, name: tag, x: hx(11.6), z: hz(8.6), rideT: 0, mesh: rg2, tx: 0, tz: 0, waitT: 1 + i };
+  }
 
   /* ---- 书桌 + 电脑 + 椅子（贴北墙）---- */
   hb(1.6, 0.06, 0.8, woodM, 13.5, 0.75, 13.2, { collide: false });
@@ -3757,6 +3894,7 @@ function buildHall() {
       face: Math.PI, walkT: 0, state: 'idle', t: 0, waitT: 2 + i * 1.3, tx: 0, tz: 0,
       mesh: per.group, legs: per.legs, armR: per.armR, armL: per.armL, pan: per.pan,
       col: { x0: 0, x1: 0, z0: 0, z1: 0, top: 1.8, stand: false, dynamic: true, zone: 'hall' } });
+    homes[i].npc = hall.npcs[i];                                        // v3.2 C2：该户的冰箱 / 电视知道主人是谁
   });
 }
 function hallUnlocked() { return guest.active && guest.doorT > 0.5; }   // 客人串门、前门开着，才出得去
@@ -3819,14 +3957,23 @@ function updateHall(dt) {
     if (n.state === 'chase') {
       n.t -= dt;
       const d = Math.hypot(player.pos.x - n.x, player.pos.z - n.z);
-      const away = Math.hypot(n.x - n.dx, n.z - (CFG.hallW / 2));
-      if (out || n.t <= 0 || away > CFG.nHomeR + 4) {
-        n.state = 'home'; n.pan.visible = false;
+      const along = Math.abs(n.x - n.dx);                        // 沿楼道追出多远
+      const crossed = n.z > CFG.hallW / 2 + 0.15 && (n.x < n.x0 - 0.5 || n.x > n.x1 + 0.5);   // 不跨进别家门洞
+      if (out || n.t <= 0 || crossed || (n.z < CFG.hallW / 2 && along > CFG.nHomeR)) {
+        n.state = 'home'; n.pan.visible = false; n.findT = 0;
         toast(n.name + '追到楼道口就停住：「你个挨千刀的猫！」', true);
+      } else if (catUnreachable()) {                                     // v3.2 C2：门外躲纸箱 / 钻洗衣机，照样够不着
+        n.findT = (n.findT || CFG.boxHideSearch) - dt;
+        const fx = n.fx || player.pos.x, fz = n.fz || player.pos.z;
+        if (n.findT <= 0) {
+          n.state = 'home'; n.pan.visible = false; n.findT = 0;
+          toast(n.name + '在' + (player.hideBox ? '纸箱' : '洗衣机') + '边转了两圈没找着你：「怪，猫呢？」', true);
+        } else if (Math.hypot(fx - n.x, fz - n.z) > 1.2) walkN(n, fx, fz, CFG.nChase * 0.7, dt);
+        else walkN(n, n.x + (n.i % 2 ? 0.9 : -0.9), n.z + 0.8, CFG.nSpeed * 0.75, dt);   // 到跟前绕着箱子转
       } else if (!player.dead && d < 1.05) {
         toast(n.name + '一锅拍下来：「敢打我！」', true);
-        n.state = 'home'; n.pan.visible = false; killCat();
-      } else walkN(n, player.pos.x, player.pos.z, CFG.nChase, dt);
+        n.state = 'home'; n.pan.visible = false; n.findT = 0; killCat();
+      } else { n.findT = 0; walkN(n, player.pos.x, player.pos.z, CFG.nChase, dt); }
     } else if (n.state === 'home') {
       const left = walkN(n, n.hx, n.hz, CFG.nSpeed * 1.2, dt);
       if (left < 0.4) { n.state = 'idle'; n.waitT = 1.5; }
@@ -3851,7 +3998,7 @@ function neighborHitByCat(n) {
   n.state = 'chase'; n.t = CFG.nChaseT; n.pan.visible = true;
   addScore(SCORE.npcHit, '拍' + n.name);
   tone(1000, 260, 0.26, 'sawtooth', 0.2); cameraShake(0.05, 0.45);
-  if (Math.hypot(n.x - n.dx, n.z - CFG.hallW / 2) < CFG.nHomeR) {
+  if (n.z > CFG.hallW / 2 + 0.15) {                              // v3.2 C2：她在自己屋里（过了门洞）就一定抄锅
     toast(n.name + '捂着胳膊尖叫，转身从灶台上抄起平底锅：「哪来的野猫！」——快跑', true);
   } else {
     n.state = 'idle'; n.pan.visible = false;
@@ -3977,26 +4124,45 @@ function meow() {
 }
 
 /* ---- E 通用互动（优先于拾取；多个目标取最近的一个） ---- */
+function hallTarget() {                                                   // v3.2 C2：回屋那扇门 + 脚下这户的冰箱 / 洗衣机 / 扫地机 / 纸箱
+  const hm = currentHome();
+  const cand = [];
+  if (nearHallDoor()) cand.push({ kind: 'goHome', d: Math.hypot(player.pos.x - (CFG.hallX - 1.0), player.pos.z) });
+  if (hm) {
+    const bx = nearBox();
+    if (bx) cand.push({ kind: 'box', d: Math.hypot(player.pos.x - bx.x, player.pos.z - bx.z), box: bx });
+    const fr = hm.fridge;
+    if (nearFridge(fr)) {
+      const it = fr.open ? nearestFood(fr) : null;
+      cand.push(it ? { kind: 'hFood', fr, food: it, d: dFridge(fr) } : { kind: 'hFridge', fr, d: dFridge(fr) });
+    }
+    if (nearWasher(hm.washer)) cand.push({ kind: 'hWasher', w: hm.washer, d: dWasher(hm.washer) });
+    if (nearRobot(hm.robot)) cand.push({ kind: 'hRobot', r: hm.robot, d: Math.hypot(player.pos.x - hm.robot.x, player.pos.z - hm.robot.z) });
+  }
+  if (!cand.length) return null;
+  cand.sort((a, b) => a.d - b.d);
+  return cand[0];
+}
 function interactTarget() {   // 提示与执行共用，避免「提示一个、按下去是另一个」
   if (player.dead) return null;
   if (player.riding) return { kind: 'dismount', d: 0 };
   if (player.curtain) return { kind: 'uncurtain', d: 0 };   // v3.0 C9
   if (player.hideBox) return { kind: 'unbox', d: 0, box: player.hideBox };
   if (player.inWasher > 0) return { kind: 'inwasher', d: 0 };
-  if (player.zone === 'hall') return nearHallDoor() ? { kind: 'goHome', d: 0 } : null;   // v3.2 C：门外只认回屋那扇门
+  if (player.zone === 'hall') return hallTarget();                        // v3.2 C2：门外五件套一样玩得转
   const tp = nearTrashUpright(), bx = nearBox();
   const cand = [];
   if (nearKitten()) cand.push({ kind: 'kitten', d: Math.hypot(player.pos.x - kitten.x, player.pos.z - kitten.z) });
   if (bx) cand.push({ kind: 'box', d: Math.hypot(player.pos.x - bx.x, player.pos.z - bx.z), box: bx });
   const ct = nearCurtain();   // v3.0 C9
   if (ct) cand.push({ kind: 'curtain', d: Math.hypot(player.pos.x - ct.x, player.pos.z - ct.z), curtain: ct });
-  if (nearWasher()) cand.push({ kind: 'washer', d: dWasher() });
-  if (nearRobot()) cand.push({ kind: 'robot', d: Math.hypot(player.pos.x - robot.x, player.pos.z - robot.z) });
+  if (nearWasher(washer)) cand.push({ kind: 'washer', d: dWasher(washer) });
+  if (nearRobot(robot)) cand.push({ kind: 'robot', d: Math.hypot(player.pos.x - robot.x, player.pos.z - robot.z) });
   if (tp) cand.push({ kind: 'trash', d: Math.hypot(player.pos.x - tp.mesh.position.x, player.pos.z - tp.mesh.position.z), prop: tp });
-  if (nearFridge()) {
+  if (nearFridge(fridge)) {
     const fg = fridge.open ? nearestFridgeGun() : null;
-    if (fg) cand.push({ kind: 'fridgeGun', item: fg.item, d: Math.min(fg.d, dFridge()) });
-    else cand.push({ kind: 'fridge', d: dFridge() });
+    if (fg) cand.push({ kind: 'fridgeGun', item: fg.item, d: Math.min(fg.d, dFridge(fridge)) });
+    else cand.push({ kind: 'fridge', d: dFridge(fridge) });
   }
   if (soup.state !== 'off' && nearSoup()) cand.push({ kind: 'soup', d: Math.hypot(player.pos.x - SOUP_X, player.pos.z - kitZ) });   // v3.2 A
   if (hallUnlocked() && nearFrontDoor()) cand.push({ kind: 'goHall', d: Math.hypot(player.pos.x - DOOR_X, player.pos.z - 1.4) });   // v3.2 C：门开着就能溜出去
@@ -4021,8 +4187,12 @@ function interact() {
     case 'box': enterBox(t.box); return true;
     case 'curtain': enterCurtain(t.curtain); return true;   // v3.0 C9
     case 'uncurtain': exitCurtain(false); return true;
-    case 'washer': enterWasher(); return true;
-    case 'robot': rideRobot(); return true;
+    case 'washer': enterWasher(washer); return true;
+    case 'robot': rideRobot(robot); return true;
+    case 'hFridge': toggleFridge(t.fr); return true;
+    case 'hFood': eatFood(t.food); return true;
+    case 'hWasher': enterWasher(t.w); return true;
+    case 'hRobot': rideRobot(t.r); return true;
     case 'trash': return tipTrash();
     case 'fridgeGun': takePickable(t.item); return true;
     case 'soup': return drinkSoup();   // v3.2 A
@@ -4031,9 +4201,9 @@ function interact() {
     case 'grabMop': return grabMop();
     case 'mouse': return collectMouse(t.ms);
     default: {
-      const f = fridge.open ? nearestFood() : null;
+      const f = fridge.open ? nearestFood(fridge) : null;
       if (f) { eatFood(f); return true; }
-      toggleFridge(); return true;
+      toggleFridge(fridge); return true;
     }
   }
 }
@@ -4054,20 +4224,22 @@ let touchHudT = 0;
 function updateV28(dt) {
   touchHudT -= dt;
   if (isTouch && touchHudT <= 0) { touchHudT = 0.25; updateTouchHud(); }
-  updateFridge(dt);
+  updateFridge(fridge, dt);
   updateWet(dt);
   updateShards(dt);
   updateMice(dt);
   updateStorm(dt);
   updateGuest(dt);
   updateHall(dt);                                                            // v3.2 C：长廊里的邻居
+  if (player.zone === 'hall') updateHomes(dt);                               // v3.2 C2：四户的冰箱 / 扫地机 / 电视
   updateCurtain(dt);
   if (scorePopT > 0) { scorePopT -= dt; if (scorePopT <= 0 && scorePopEl) scorePopEl.style.opacity = 0; }
   updateScratches();
   updateKitten(dt);
   updateRobot(dt);
   if (player.inWasher > 0) {
-    player.inWasher -= dt; washer.spinAngle += dt * 11;
+    const ws = player.washerRef || washer;
+    player.inWasher -= dt; ws.spinAngle += dt * 11;
     if (player.inWasher <= 0) exitWasher();
   }
   if (player.dizzyT > 0) { player.dizzyT -= dt; if (player.dizzyT <= 0) toast('头不晕了'); }
@@ -4075,9 +4247,9 @@ function updateV28(dt) {
 }
 function v28StateHint() {
   if (player.curtain) return '你躲在<b>窗帘</b>后面（奶奶只看见布料动了一下）—— 最多再待 <b>' + Math.max(0, player.curtainT).toFixed(1) + 's</b>';   // v3.0 C9
-  if (player.hideBox) return '你躲在<b>' + player.hideBox.name + '</b>里，奶奶看不见你 —— 按 <b>E</b> 或移动键出来';
-  if (player.riding) return '骑着<b>扫地机器人</b> 剩余 <b>' + Math.max(0, robot.rideT).toFixed(1) + 's</b>（按 <b>E</b> 下来）';
-  if (player.inWasher > 0) return '洗衣机滚筒转动中… <b>' + Math.max(0, player.inWasher).toFixed(1) + 's</b>（奶奶找不到你）';
+  if (player.hideBox) return '你躲在<b>' + player.hideBox.name + '</b>里，' + (player.hideBox.hall ? '邻居' : '奶奶') + '看不见你 —— 按 <b>E</b> 或移动键出来';
+  if (player.riding) return '骑着<b>扫地机器人</b> 剩余 <b>' + Math.max(0, (player.mount || robot).rideT).toFixed(1) + 's</b>（按 <b>E</b> 下来）';
+  if (player.inWasher > 0) return '洗衣机滚筒转动中… <b>' + Math.max(0, player.inWasher).toFixed(1) + 's</b>（' + (player.washerRef && player.washerRef.hall ? '邻居' : '奶奶') + '找不到你）';
   return '';
 }
 function v28Hint() {
@@ -4092,7 +4264,7 @@ function v28Hint() {
     case 'unbox': return '按 <b>E</b>（或方向键）从<b>' + t.box.name + '</b>里钻出来';
     case 'inwasher': return '滚筒哗哗转…' + Math.ceil(player.inWasher) + ' 秒';
     case 'kitten': return '按 <b>E</b> 逗<b>小猫伙伴</b>窜出去，引开奶奶 ' + CFG.kittenLure + ' 秒';
-    case 'box': return '按 <b>E</b> 躲进<b>' + t.box.name + '</b>（奶奶找不到你）';
+    case 'box': return '按 <b>E</b> 躲进<b>' + t.box.name + '</b>（' + (t.box.hall ? '邻居' : '奶奶') + '找不到你）';
     case 'curtain': return '按 <b>E</b> 钻进<b>窗帘缝</b>（夜里才藏得住，只能撑 ' + CFG.curtainTime + ' 秒）';
     case 'uncurtain': return '窗帘里 · 还剩 <b>' + Math.max(0, player.curtainT).toFixed(1) + 's</b>（按 <b>E</b> 或移动键出来）';
     case 'washer': return '按 <b>E</b> 钻进<b>洗衣机</b>（转 ' + CFG.washerSpin + ' 秒，出来晕 ' + CFG.dizzyTime + ' 秒）';
@@ -4103,23 +4275,29 @@ function v28Hint() {
       ? '按 <b>E</b> 喝一口<b>番茄汤</b>（' + CFG.soupBuff + ' 秒提速' + (G.state === 'patrol' && curAct().id === 'cook' ? '，<b style="color:#f88">她就站在边上</b>' : '') + '）'
       : '汤还烫（还要 ' + Math.ceil(Math.max(0.1, soup.t)) + ' 秒）';
     case 'grabMop': return '按 <b>E</b> 抢走奶奶手里的<b>拖把</b>（她立刻空手 + 发火）';
+    case 'hFridge': return t.fr.open ? '冰箱被你掏空了，按 <b>E</b> 关上 <b>' + t.fr.name + '</b> 家的门（' + Math.ceil(Math.max(0, t.fr.food[0].respawnT)) + 's 后补货）'
+      : '按 <b>E</b> 扒开 <b>' + t.fr.name + '</b> 家的<b>冰箱门</b>偷吃';
+    case 'hFood': return '按 <b>E</b> 吃掉<b>' + (t.food.type === 'fish' ? '鱼（冲刺体力回满）' : '牛奶（+' + CFG.milkCoins + ' 🪙）') + '</b>';
+    case 'hWasher': return '按 <b>E</b> 钻进 <b>' + t.w.name + '</b> 家的<b>洗衣机</b>（转 ' + CFG.washerSpin + ' 秒，出来晕 ' + CFG.dizzyTime + ' 秒）';
+    case 'hRobot': return '按 <b>E</b> 骑上 <b>' + t.r.name + '</b> 家的<b>扫地机器人</b>（' + CFG.rideTime + ' 秒）';
     case 'goHall': return '按 <b>E</b> 从开着的门<b>溜出去看看楼道</b>（101~104 的门都敞着）';   // v3.2 C
     case 'goHome': return '按 <b>E</b> 从<b>奶奶家</b>那扇门溜回屋';
     case 'mouse': return '按 <b>E</b> 叼走<b>' + t.ms.sp.name + '</b>的<b>老鼠玩具</b>（收藏 ' + mouseSave.list.length + '/8）';
     default: {
       if (!fridge.open) return '按 <b>E</b> 扒开<b>冰箱门</b>偷吃' + (gunInFridge('pistol') || gunInFridge('ak') ? ' / 取枪' : '');
-      const f = nearestFood();
+      const f = nearestFood(fridge);
       if (f) return '按 <b>E</b> 吃掉<b>' + (f.type === 'fish' ? '鱼（冲刺体力回满）' : '牛奶（+' + CFG.milkCoins + ' 🪙）') + '</b>';
       return '冰箱被你掏空了，按 <b>E</b> 关上门（' + Math.ceil(Math.max(0, fridgeFood[0].respawnT)) + 's 后补货）';
     }
   }
 }
 function v28Camera() {
-  if (player.inWasher > 0) { camera.position.y = 0.26; camera.rotation.z = washer.spinAngle % (Math.PI * 2); }
+  if (player.inWasher > 0) { camera.position.y = 0.26; camera.rotation.z = (player.washerRef || washer).spinAngle % (Math.PI * 2); }
   else if (player.hideBox) camera.position.y = Math.min(camera.position.y, 0.3);
 }
 function exitAllV28() {
-  player.hideBox = null; player.inWasher = 0; player.dizzyT = 0; washer.spinAngle = 0;
+  player.hideBox = null; player.inWasher = 0; player.dizzyT = 0;
+  if (player.washerRef) { player.washerRef.spinAngle = 0; player.washerRef = null; } else washer.spinAngle = 0;
   if (player.curtain) { player.curtain.closed = false; player.curtain = null; }
   player.curtainT = 0; player.puffT = 0; player.airJump = false; player.noiseT = 0;
   if (puffEl) puffEl.style.display = 'none';   // v3.0 C8/C9
@@ -4584,7 +4762,7 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   curtains, nearCurtain, enterCurtain, exitCurtain, updateCurtain, babyStartleCry, highGround, DOOR_X, rainEl, puffEl,
   get baseExp() { return baseExp; }, get night() { return night; }, get frontPivot() { return frontPivot; }, get mice() { return mice; },
   scratches, scratchTargets, scratch, nearScratchTarget, trash, tipTrash, trashTipped, resetTrash,
-  washer, robot, kitten, hideBoxes, interact, interactTarget, nearTrashUpright, nearBox, nearRobot, nearWasher, nearKitten, grandmaSees, grandmaLook, chaseTime, addAnger, grandmaSpeed, grandmaHearCry,
+  washer, robot, kitten, hideBoxes, homes, currentHome, hallTarget, driveRobot, pressHomeRemote, updateHomes, interact, interactTarget, nearTrashUpright, nearBox, nearRobot, nearWasher, nearKitten, grandmaSees, grandmaLook, chaseTime, addAnger, grandmaSpeed, grandmaHearCry,
   updateV28, meow, rideRobot, endRide, enterBox, exitBox, enterWasher, exitWasher, catUnreachable, exitAllV28,
   furKey, buyKitten, spawnKitten, onPropLanded, updateSprintBar,
   soup, SOUP_X, startSoup, endSoup, nearSoup, drinkSoup, updateSoup, gmActIdle,
