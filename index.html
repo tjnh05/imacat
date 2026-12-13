@@ -39,6 +39,9 @@
   #invBadge{left:50%;top:8%;transform:translateX(-50%);font-size:15px;color:#8ff;background:rgba(0,60,80,.6);padding:5px 14px;border-radius:14px;display:none;}
   #sprintBar{left:50%;bottom:9%;transform:translateX(-50%);width:180px;height:8px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.35);border-radius:6px;overflow:hidden;display:none;}
   #sprintFill{height:100%;width:100%;background:linear-gradient(90deg,#ffd76a,#ff8a4a);}
+  #angerBar{left:50%;top:44px;transform:translateX(-50%);width:240px;height:10px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);border-radius:6px;overflow:hidden;display:none;}
+  #angerFill{height:100%;width:0;background:linear-gradient(90deg,#f6c343,#e04a38);}
+  #angerTxt{left:50%;top:58px;transform:translateX(-50%);font-size:12px;color:#ffb4a2;background:rgba(0,0,0,.45);padding:2px 10px;border-radius:10px;display:none;}
   #compass{left:50%;top:0;transform:translateX(-50%);width:72%;height:36px;background:rgba(0,0,0,.45);border-radius:0 0 12px 12px;overflow:hidden;}
   #compass .tick{position:absolute;bottom:0;left:50%;width:2px;height:12px;background:#ffd76a;transform:translateX(-50%);}
   .cmp-item{position:absolute;top:14px;transform:translateX(-50%);font-size:13px;white-space:nowrap;}
@@ -53,6 +56,7 @@
   #start .more{display:none;}
   #start .more.open{display:block;}
   #startMoreBtn{cursor:pointer;color:#ffd76a;border:1px solid rgba(255,215,106,.55);padding:8px 22px;border-radius:20px;margin-top:6px;font-size:14px;pointer-events:auto;}
+  #touchModeBtn{cursor:pointer;color:#9fd;border:1px solid rgba(160,230,255,.45);padding:6px 18px;border-radius:20px;margin-top:8px;font-size:12px;opacity:.85;pointer-events:auto;white-space:nowrap;}
   #startMoreBtn:hover{background:rgba(255,215,106,.15);}
   #taskBtn{left:14px;bottom:14px;width:58px;height:58px;border-radius:16px;background:rgba(0,0,0,.55);border:1px solid #ffd76a;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;z-index:12;}
   #taskBtn:hover{background:rgba(60,45,10,.75);}
@@ -81,21 +85,29 @@
   #joyKnob{position:absolute;display:none;width:64px;height:64px;border-radius:50%;
     background:radial-gradient(circle at 40% 35%,rgba(255,255,255,.7),rgba(255,215,106,.55));border:2px solid #ffd76a;
     transform:translate(-50%,-50%);box-shadow:0 2px 10px rgba(0,0,0,.4);}
-  .tbtn{position:absolute;width:74px;height:74px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-    font-size:15px;color:#fff;background:rgba(30,24,16,.55);border:2px solid rgba(255,215,106,.7);text-align:center;line-height:1.15;
+  #touchLayer{--tb:70px;--g:14px;}
+  @media (max-width:820px),(max-height:520px){ #touchLayer{--tb:56px;--g:10px;} }
+  @media (max-width:520px),(max-height:400px){ #touchLayer{--tb:48px;--g:8px;} }
+  .tbtn{position:absolute;width:var(--tb);height:var(--tb);border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:calc(var(--tb)*.21);color:#fff;background:rgba(30,24,16,.5);border:2px solid rgba(255,215,106,.6);text-align:center;line-height:1.12;
     pointer-events:auto;user-select:none;-webkit-user-select:none;touch-action:none;}
   .tbtn:active,.tbtn.on{background:rgba(255,215,106,.35);transform:scale(.94);}
-  .tbtn small{font-size:10px;opacity:.8;display:block;}
-  #tbAttack{right:28px;bottom:120px;width:88px;height:88px;font-size:17px;background:rgba(150,40,30,.6);border-color:#ff8a75;}
-  #tbJump{right:132px;bottom:44px;}
-  #tbPick{right:36px;bottom:28px;}
-  #tbSprint{right:220px;bottom:118px;}
-  #tbReload{right:150px;bottom:210px;}
-  #tbThrow{right:250px;bottom:44px;}
-  #tbCrouch{right:250px;bottom:230px;}
-  #tbBbq{right:340px;bottom:120px;}
-  #btnNight{position:absolute;left:16px;bottom:90px;width:60px;height:60px;border-radius:16px;display:flex;align-items:center;justify-content:center;
-    font-size:13px;color:#8ff;background:rgba(0,40,60,.5);border:1px solid #8ff;pointer-events:auto;}
+  .tbtn small{font-size:calc(var(--tb)*.15);opacity:.75;display:block;}
+  /* 常驻拇指簇 2×2（右下角一小块，不再铺满屏宽） */
+  #tbAttack{right:var(--g);bottom:var(--g);width:calc(var(--tb)*1.24);height:calc(var(--tb)*1.24);font-size:calc(var(--tb)*.25);background:rgba(150,40,30,.58);border-color:#ff8a75;}
+  #tbPick{right:calc(var(--g) + var(--tb)*1.36);bottom:var(--g);}
+  #tbJump{right:var(--g);bottom:calc(var(--g) + var(--tb)*1.36);}
+  #tbSprint{right:calc(var(--g) + var(--tb)*1.36);bottom:calc(var(--g) + var(--tb)*1.36);}
+  /* 条件出现（用不到就整块消失，不占位） */
+  #tbCrouch{right:calc(var(--g) + var(--tb)*2.72);bottom:calc(var(--g) + var(--tb)*.18);width:calc(var(--tb)*.88);height:calc(var(--tb)*.88);}
+  #tbReload{right:calc(var(--g) + var(--tb)*2.72);bottom:calc(var(--g) + var(--tb)*1.5);width:calc(var(--tb)*.88);height:calc(var(--tb)*.88);}
+  #tbThrow{right:calc(var(--g) + var(--tb)*2.72);bottom:calc(var(--g) + var(--tb)*2.48);width:calc(var(--tb)*.88);height:calc(var(--tb)*.88);}
+  #tbBbq{right:calc(var(--g) + var(--tb)*1.55);bottom:calc(var(--g) + var(--tb)*2.72);width:calc(var(--tb)*.88);height:calc(var(--tb)*.88);}
+  #tbHide{right:var(--g);bottom:calc(var(--g) + var(--tb)*2.72);width:calc(var(--tb)*.84);height:calc(var(--tb)*.84);
+    font-size:calc(var(--tb)*.17);background:rgba(10,10,14,.45);border-color:rgba(255,255,255,.4);}
+  .tbtn.off,#touchLayer.fold .tbtn:not(#tbHide),#touchLayer.fold #btnNight{display:none;}
+  #btnNight{position:absolute;left:14px;bottom:80px;width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+    font-size:12px;color:#8ff;background:rgba(0,40,60,.45);border:1px solid #8ff;pointer-events:auto;}
   #rotateHint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:12;display:none;text-align:center;
     background:rgba(0,0,0,.82);color:#ffd76a;padding:22px 28px;border-radius:16px;font-size:18px;border:1px solid #ffd76a;}
   #rotateHint.show{display:block;}
@@ -121,13 +133,16 @@
   <div id="questPanel"></div>
   <div id="keysTip">
     <b>F</b> 攻击：空手猫爪拍 / 挥锅 / <b>持枪瞄奶奶=开枪</b><br>
-    <b>E</b> 拿起/戴上/推杯子 &nbsp; <b>Q</b> 甩飞武器 &nbsp; <b>R</b> 换弹<br>
+    <b>E</b> 拿起/戴上/推杯子 + <b>通用互动</b>（扒冰箱·吃鱼喝奶·推垃圾桶·钻洗衣机·骑扫地机·躲纸箱·逗小猫） &nbsp; <b>Q</b> 甩飞武器 &nbsp; <b>R</b> 换弹<br>
+    <b>G</b> 抓沙发/床/地毯留抓痕 &nbsp; <b>V</b> 喵一声把奶奶引过来<br>
     <b>WASD</b> 移动 &nbsp; <b>Shift</b> 冲刺（最多连冲 20 秒） &nbsp; <b>空格</b> 跳<br>
     <b>3</b> 灶台烤肉 &nbsp; <b>C</b> 钻家具底 &nbsp; <b>M</b> 午夜模式<br>
-    <b>T</b> 商城（买枪/换花色） &nbsp; <b>, / .</b> 鼠标灵敏度（<b id="sensVal"></b>）<br>
+    <b>T</b> 商城：<b>买全走按键</b> —— <b>7</b> 手枪 / <b>8</b> AK47 / <b>9</b> 小猫伙伴 / <b>1~6</b> 花色（没解锁时第一次按=花币买下，再按才换上，<b>不会自动穿</b>） &nbsp; <b>, / .</b> 灵敏度（<b id="sensVal"></b>）<br>
+    顶部<b style="color:#f88">红色怒气条</b>：连续惹她（打她、抓家具、翻垃圾桶、扒冰箱）追得<b>更快更久</b>，安静几秒自己消气<br>
     奶奶看电视时：跳上双人沙发按 <b>F</b> 戳遥控器红键<br>
     小心平底锅！被拍到立刻重开；<b>五级头</b>可挡一次（20% 刷出）<br>
-    <b>手机/平板</b>：左半屏拖动=摇杆走位 · 右半屏滑动=转视角 · 右侧圆钮=攻击/拾取/换弹/跳跃等<br>
+    <b>手机/平板</b>：左半屏拖动=摇杆走位 · 右半屏滑动=转视角 · 右下只留<b>攻击/拾取/跳跃/冲刺</b>四钮，换弹/甩出/烤肉<b>用到才出现</b>，点<b>「收起」</b>可整块藏起来<br>
+    触屏笔记本 / 想强制开关圆钮：开始页底部<b>「屏幕按键：自动 / 开 / 关」</b>（记住选择）<br>
     <b>找奶奶</b>：罗盘边上的 <b>◀▶</b> = 她在背后那个方向 · 听到<b>脚步声</b>或看到 <b>🐾</b> = 她就在附近
   </div>
   </div>
@@ -138,6 +153,8 @@
 <div class="hud" id="weaponBadge"></div>
 <div class="hud" id="invBadge">重生无敌中…</div>
 <div class="hud" id="sprintBar"><div id="sprintFill"></div></div>
+<div class="hud" id="angerBar"><div id="angerFill"></div></div>
+<div class="hud" id="angerTxt"></div>
 <div class="hud" id="achBadge" style="right:16px;bottom:14px;font-size:13px;background:rgba(80,60,10,.7);border:1px solid #fc6;padding:5px 12px;border-radius:10px;display:none;"></div>
 <div class="hud" id="compass"><div class="tick"></div></div>
 <div class="hud" id="taskBtn" title="商城（T）">
@@ -154,7 +171,7 @@
 </div>
 <div id="taskPanel"><div class="box">
   <h2>猫猫商城</h2>
-  <div class="tip">猫猫币余额：<b id="shopCoins">0</b> 🪙（完成任务每个 +30） · 手枪放电视柜、AK47 放餐桌，买完去取 &nbsp;·&nbsp; 数字键 1~6 换花色 · <b>T</b> 关闭</div>
+  <div class="tip">猫猫币余额：<b id="shopCoins">0</b> 🪙（完成任务每个 +30）· <b>购买全部走按键</b>：<b>7</b> 手枪 · <b>8</b> AK47 · <b>9</b> 小猫伙伴 · <b>1~6</b> 花色（没解锁时按一次 = 花 60🪙 买下，<b>再按一次才换上</b>）· 买完都不会自动换上 / 自动拿起，枪仍要按 <b>E</b> 去取 · <b>T</b> 关闭</div>
   <div id="shopList"></div>
   <div id="furRow"><b>外观</b><span id="furSwatches"></span></div>
 </div></div>
@@ -164,11 +181,12 @@
   <div class="tbtn" id="tbPick">拾取<small>E</small></div>
   <div class="tbtn" id="tbJump">跳跃<small>空格</small></div>
   <div class="tbtn" id="tbSprint">冲刺<small>Shift</small></div>
-  <div class="tbtn" id="tbReload">换弹<small>R</small></div>
-  <div class="tbtn" id="tbThrow">甩出<small>Q</small></div>
+  <div class="tbtn off" id="tbReload">换弹<small>R</small></div>
+  <div class="tbtn off" id="tbThrow">甩出<small>Q</small></div>
   <div class="tbtn" id="tbCrouch">矮身<small>C</small></div>
-  <div class="tbtn" id="tbBbq">烤肉<small>3</small></div>
-  <div class="tbtn" id="btnNight" style="width:60px;height:60px;font-size:13px;">午夜<small>M</small></div>
+  <div class="tbtn off" id="tbBbq">烤肉<small>3</small></div>
+  <div class="tbtn" id="tbHide">收起</div>
+  <div class="tbtn" id="btnNight">午夜<small>M</small></div>
 </div>
 <div id="rotateHint">📱 建议横屏游玩<br><span style="font-size:13px;opacity:.8">把手机横过来，视野更开阔</span></div>
 <div class="hud" id="deathTxt">喵呜——</div>
@@ -189,6 +207,7 @@
      商城：<b style="color:#ffd76a">手枪 30 币</b>（放电视柜）、<b style="color:#ffd76a">AK47 120 币</b>（放餐桌），端枪瞄着奶奶按 F 就能远程放倒她（R 换弹）；完成任务还解锁猫花色，爪子和电视里的猫片都会换色！</p>
   </div>
   <div id="startMoreBtn">▸ 展开完整玩法说明</div>
+  <div id="touchModeBtn">屏幕按键：自动</div>
   <div class="go">点击开始（锁定鼠标）</div>
 </div>
 
@@ -242,10 +261,27 @@ const CFG = {
   stepHear: 14, stepInterval: 0.85, nearHint: 5,      // 找奶奶(v1.9)：脚步可闻半径 / 迈步间隔s(追击×0.6) / 「🐾有动静」提示距离
   deathSlowF: 0.22, deathCineT: 0.3,                  // 死亡慢镜头(v2.2)：时间缩放系数 / 镜头时长(游戏秒，÷系数≈1.4s现实)
   plantTop: 0.5,                                      // 绿植(v2.3)：树冠顶高（猫视线 0.38m；原 1.0m 整段挡视线）
+  /* ---- v2.8：怒气 / 抓现行 / 捣乱互动 / 帮手 ---- */
+  angerGain: 25, angerCool: 3,               // 每次惹奶奶 +25 怒气（0~100）；不追击时每秒 −3
+  angerTimeMax: 0.5, angerSpeedMax: 0.5,     // 满怒气：追击时长 +50% / 追击速度 +50%
+  seeDist: 12, seeDot: 0.42, lookTime: 3,    // 抓现行：视野距离 / 视野锥余弦(≈65°) / 过来张望时长
+  fridgeRestock: 45, fridgeAutoClose: 60, milkCoins: 5,   // 冰箱：食物补货秒 / 自动关门秒 / 喝牛奶得币
+  scratchMax: 3, scratchSee: 3,              // 每件家具最多抓痕道数 / 奶奶多近会看到抓痕
+  trashSweep: 5, trashHear: 15,              // 奶奶扫垃圾秒数 / 多远听得到垃圾桶倒地
+  washerSpin: 4, dizzyTime: 3,               // 洗衣机滚筒秒数 / 出来眩晕秒数（操作反向）
+  robotSpeed: 1.6, robotRideV: 3.5, rideTime: 10,   // 扫地机器人：追猫速 / 骑乘速 / 骑乘秒数
+  boxHideSearch: 4, meowHear: 30,            // 奶奶在纸箱边找多久 / 喵声可闻距离
+  furCost: 60, kittenCost: 60,               // 花色直接用币买的价格 / 小猫伙伴价格
+  kittenLure: 10, kittenSpeed: 4,            // 小猫引开奶奶时长 / 小猫奔跑速度
 };   // v2.4：客厅/厨房/餐厅坐标放大倍数（卧室 0..3 见方与家具尺寸不放大）
 const S = CFG.houseScale;
 
-const isTouch = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+/* 触屏判定：只有「主指针是手指」（手机/平板，没有鼠标）才自动开屏幕按键；
+   触屏笔记本 / 内嵌浏览器（any-pointer:fine）不再被强行铺满圆钮。可在开始页手动改「开 / 关」。 */
+const coarseOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+let touchSave = { mode: 'auto', fold: false };
+try { Object.assign(touchSave, JSON.parse(localStorage.getItem('imacat-touch') || '{}')); } catch (e) {}
+let isTouch = touchSave.mode === 'on' || (touchSave.mode === 'auto' && coarseOnly);
 
 /* ================= 基础 ================= */
 const scene = new THREE.Scene();
@@ -481,10 +517,34 @@ const bbqMeat = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.13), M(0xc0392
 bbqMeat.position.set(kitX - 1.2, 0.99, kitZ); bbqMeat.castShadow = true; scene.add(bbqMeat);
 // 冰箱（v2.7）：紧贴灶台柜东端，南面与柜子南面齐平，不占 kitGap 冲刺道
 const fridgeX = kitX + 2.3 + 0.4;
-box(0.8, 1.9, 0.7, mat.steel, fridgeX, 0.95, kitZ);
-box(0.78, 0.03, 0.02, M(0x2a2d33, 0.5, 0.5), fridgeX, 1.25, kitZ - 0.355, {collide:false});   // 上下门缝
-box(0.05, 0.4, 0.05, mat.metal, fridgeX - 0.3, 1.55, kitZ - 0.375, {collide:false});             // 冷冻门把手
-box(0.05, 0.55, 0.05, mat.metal, fridgeX - 0.3, 0.8, kitZ - 0.375, {collide:false});             // 冷藏门把手
+// v2.8：外壳 + 可转动的门（东侧铰链）+ 隔板 + 3 份食物；碰撞体仍是一整块 AABB，南面与灶台柜齐平不占冲刺道
+colliders.push({ x0: fridgeX - 0.4, x1: fridgeX + 0.4, z0: kitZ - 0.35, z1: kitZ + 0.35, top: 1.9, stand: true });
+box(0.8, 1.9, 0.04, mat.steel, fridgeX, 0.95, kitZ + 0.33, {collide:false});                     // 背板
+box(0.04, 1.9, 0.7, mat.steel, fridgeX - 0.38, 0.95, kitZ, {collide:false});                     // 西侧板
+box(0.04, 1.9, 0.7, mat.steel, fridgeX + 0.38, 0.95, kitZ, {collide:false});                     // 东侧板
+box(0.8, 0.04, 0.7, mat.steel, fridgeX, 1.88, kitZ, {collide:false});                            // 顶板
+box(0.8, 0.06, 0.7, mat.steel, fridgeX, 0.03, kitZ, {collide:false});                            // 底板
+box(0.72, 0.03, 0.62, M(0xe8eef2, 0.5, 0.1), fridgeX, 1.25, kitZ, {collide:false});              // 隔板
+const fridgeDoor = new THREE.Group(); fridgeDoor.position.set(fridgeX + 0.4, 0, kitZ - 0.35); scene.add(fridgeDoor);
+{
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.9, 0.04), mat.steel); panel.position.set(-0.4, 0.95, -0.02);
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.03, 0.02), M(0x2a2d33, 0.5, 0.5)); seam.position.set(-0.4, 1.25, -0.045);
+  const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.4, 0.05), mat.metal); h1.position.set(-0.7, 1.55, -0.065);
+  const h2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.55, 0.05), mat.metal); h2.position.set(-0.7, 0.8, -0.065);
+  for (const m of [panel, seam, h1, h2]) { m.castShadow = true; fridgeDoor.add(m); }
+}
+const fridgeFood = [];
+{
+  const fishM = M(0x9fb6c4, 0.5, 0.3), milkM = M(0xf5f0e6, 0.6);
+  const mk = (type, x, y, z) => {
+    let m;
+    if (type === 'fish') { m = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), fishM); m.scale.set(1.8, 0.5, 0.8); }
+    else { m = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.2, 0.09), milkM); }
+    m.position.set(x, y, z); m.castShadow = true; scene.add(m);
+    fridgeFood.push({ type, mesh: m, x, z, respawnT: 0 });
+  };
+  mk('fish', fridgeX - 0.16, 1.33, kitZ); mk('milk', fridgeX + 0.16, 1.36, kitZ); mk('fish', fridgeX, 0.13, kitZ);
+}
 // 餐桌（东侧）
 box(2.4, 0.08, 0.8, mat.wood, 13.4*S, 0.96, 6.0*S, {collide:false});
 for (const [lx, lz] of [[-1.1,-0.35],[1.1,-0.35],[1.1,0.35],[-1.1,0.35]])
@@ -731,6 +791,7 @@ const player = {
   swingT: -1,
   attackCD: 0,
   sprintLeft: CFG.sprintMax, sprintLock: false,   // v2.4 冲刺体力
+  hideBox: null, inWasher: 0, riding: false, dizzyT: 0,   // v2.8 躲纸箱 / 钻洗衣机 / 骑扫地机 / 晕头转向
 };
 
 /* 手持模型（挂在相机上） */
@@ -813,12 +874,25 @@ const rotateHintEl = document.getElementById('rotateHint');
 const touchAxes = { x: 0, y: 0 };
 const joy = { id: null, cx: 0, cy: 0 };
 let lookId = null, lookLX = 0, lookLY = 0;
-if (isTouch) {
-  document.body.classList.add('touch');
-  addEventListener('contextmenu', e => e.preventDefault());
-  document.querySelector('#start .go').textContent = '触摸开始（建议横屏）';
-  document.querySelector('#coinLine span').textContent = '（点左下猫爪逛商城）';
+addEventListener('contextmenu', e => { if (isTouch) e.preventDefault(); });
+function applyTouchMode() {   // mode: auto / on / off（存 imacat-touch），fold: 收起屏幕按键
+  isTouch = touchSave.mode === 'on' || (touchSave.mode === 'auto' && coarseOnly);
+  try { localStorage.setItem('imacat-touch', JSON.stringify(touchSave)); } catch (e) {}
+  document.body.classList.toggle('touch', isTouch);
+  document.getElementById('touchLayer').classList.toggle('fold', isTouch && !!touchSave.fold);
+  document.querySelector('#start .go').textContent = isTouch ? '触摸开始（建议横屏）' : '点击开始（锁定鼠标）';
+  document.querySelector('#coinLine span').textContent = isTouch ? '（点左下猫爪逛商城）' : '（按 T 逛商城）';
+  document.getElementById('tbHide').textContent = touchSave.fold ? '展开' : '收起';
+  document.getElementById('touchModeBtn').textContent = '屏幕按键：' + ({ auto: '自动', on: '开', off: '关' })[touchSave.mode]
+    + (touchSave.mode === 'auto' ? '（本机' + (coarseOnly ? '是' : '不是') + '触屏）' : '');
+  renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
 }
+document.getElementById('touchModeBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  touchSave.mode = { auto: 'on', on: 'off', off: 'auto' }[touchSave.mode];
+  applyTouchMode();
+});
+applyTouchMode();
 function joyShow(x, y) {
   const r = CFG.joyRadius;
   joy.cx = x; joy.cy = y;
@@ -875,7 +949,7 @@ function tbtn(id, down, up, allowShop) {
   el.addEventListener('mouseup', stop);
 }
 tbtn('tbAttack', () => catAttack());
-tbtn('tbPick', () => tryPickup());
+tbtn('tbPick', () => { if (!interact()) tryPickup(); });   // v2.8：触屏拾取键同样先走通用互动
 tbtn('tbJump', () => { keys['Space'] = true; }, () => { keys['Space'] = false; });
 tbtn('tbSprint', () => { keys['ShiftLeft'] = true; }, () => { keys['ShiftLeft'] = false; });
 tbtn('tbReload', () => startReload());
@@ -883,6 +957,16 @@ tbtn('tbThrow', () => throwHeld());
 tbtn('tbCrouch', () => toggleCrouch());
 tbtn('tbBbq', () => { if (nearStove()) bbqFlip(); else toast('走近灶台才能烤肉哦'); });
 tbtn('btnNight', () => toggleNight());
+tbtn('tbHide', () => { touchSave.fold = !touchSave.fold; applyTouchMode(); });
+const tbVis = { tbReload: null, tbThrow: null, tbBbq: null };
+function updateTouchHud() {   // 用不到的键直接消失：换弹只在持枪时、甩出只在拿东西时、烤肉只在开烤后
+  const want = {
+    tbReload: (player.held === 'pistol' || player.held === 'ak'),
+    tbThrow: !!player.held || thrown.length > 0,
+    tbBbq: BBQ.active || nearStove(),
+  };
+  for (const k in want) if (tbVis[k] !== want[k]) { tbVis[k] = want[k]; document.getElementById(k).classList.toggle('off', !want[k]); }
+}
 function updRotateHint() { rotateHintEl.classList.toggle('show', isTouch && matchMedia('(orientation: portrait)').matches && started); }
 addEventListener('resize', updRotateHint);
 addEventListener('orientationchange', () => setTimeout(updRotateHint, 200));
@@ -979,15 +1063,27 @@ const G = {
   eatT: 0, eatSpot: { x: kitX - 2.0, z: kitZ - 0.9 },                          // 完美烤肉：过来灶台前偷吃
   steps: 0, stepT: 0,                                                // 脚步线索(v1.9)：已发声次数 / 迈步计时
   everKO: false,                                                     // v2.4：被击倒过 → 后续追击用 grandmaChaseKO
+  anger: 0, lookAt: null, lookT: 0, sweepAt: null, sweepT: 0, searchAt: null, searchT: 0,   // v2.8：怒气条 / 过来看看 / 扫垃圾 / 找猫
   patrolPts: [ [13*S, 4*S], [10.5*S, 5.8*S], [8*S, 4.2*S], [5*S, 5.5*S], [4.5*S, 2.5*S], [8*S, 8.6*S], [13*S, 8.6*S], [16.5*S, 5*S] ],
 };
+function chaseTime() { return CFG.chaseGiveUp * (1 + G.anger / 100 * CFG.angerTimeMax); }   // v2.8：怒气越高追得越久（小婴儿大哭时长 = 这个值）
+function addAnger(n) { G.anger = Math.max(0, Math.min(100, G.anger + n)); }
+function grandmaSees(x, z) {   // v2.8「被抓现行」：醒着 + seeDist 内 + 在她视野锥里
+  if (G.state === 'ko' || G.state === 'sleep') return false;
+  const dx = x - grandma.position.x, dz = z - grandma.position.z, d = Math.hypot(dx, dz);
+  if (d > CFG.seeDist) return false;
+  if (d < 1.2) return true;
+  return (dx * Math.sin(G.faceYaw) + dz * Math.cos(G.faceYaw)) / d > CFG.seeDot;
+}
 function grandmaSpeed() {
   if (G.state !== 'chase') return CFG.grandmaPatrol;
-  return G.everKO ? CFG.grandmaChaseKO : CFG.grandmaChase;   // v2.4：未击倒 5 / 被击倒后 7.2
+  const base = G.everKO ? CFG.grandmaChaseKO : CFG.grandmaChase;   // v2.4：未击倒 5 / 被击倒后 7.2
+  return base * (1 + G.anger / 100 * CFG.angerSpeedMax);           // v2.8：满怒气再快 50%
 }
 function updateGrandma(dt) {
   gmParts.handPan.visible = (G.state === 'chase');
   gmParts.mouth.material = G.state === 'chase' ? M(0x801810, 0.8) : M(0x8a4a44, 0.9); // 生气嘴
+  if (G.state !== 'chase') G.anger = Math.max(0, G.anger - CFG.angerCool * dt);   // v2.8：不追了就慢慢消气
   if (G.state === 'ko') {
     G.koT -= dt;
     grandma.rotation.x = Math.min(Math.PI * 0.45, grandma.rotation.x + dt * 4);
@@ -996,7 +1092,7 @@ function updateGrandma(dt) {
       grandma.rotation.x = 0; grandma.position.y = 0;
       gmParts.head.rotation.y = 0; gmParts.head.rotation.x = -0.12; G.sitting = false;
       // 定稿修改：爬起来不巡逻，抄锅报仇追击
-      G.state = 'chase'; G.t = CFG.chaseGiveUp;
+      G.state = 'chase'; G.t = chaseTime();   // v2.8：怒气越高，报仇追得越久
       snd.grandmaUp();
       toast('奶奶爬起来抄起平底锅追你了！', true);
     }
@@ -1019,9 +1115,13 @@ function updateGrandma(dt) {
   if (G.stunT > 0) { G.stunT -= dt; return; }
   if (G.state === 'watch') { updateWatch(dt); return; }
   if (G.state === 'eat') { updateEat(dt); return; }
+  if (G.state === 'look') { updateLook(dt); return; }       // v2.8：听到动静过来看看
+  if (G.state === 'sweep') { updateSweep(dt); return; }     // v2.8：扫打翻的垃圾桶
+  if (G.state === 'search') { updateSearch(dt); return; }   // v2.8：猫藏起来了，在跟前找
   let target = null;
+  const lured = kitten.owned && kitten.lureT > 0;   // v2.8：买了小猫伙伴并逗过它 → 奶奶改追小猫
   if (G.state === 'chase') {
-    target = { x: player.pos.x, z: player.pos.z };
+    target = lured ? { x: kitten.x, z: kitten.z } : { x: player.pos.x, z: player.pos.z };
     G.t -= dt;
     if (G.t <= 0) {
       G.state = 'patrol'; G.tvTimer = 0;
@@ -1036,8 +1136,8 @@ function updateGrandma(dt) {
       return;
     }
     const p = G.patrolPts[G.wp];
-    target = { x: p[0], z: p[1] };
-    if (Math.hypot(grandma.position.x - p[0], grandma.position.z - p[1]) < 0.4)
+    target = lured ? { x: kitten.x, z: kitten.z } : { x: p[0], z: p[1] };   // v2.8
+    if (!lured && Math.hypot(grandma.position.x - p[0], grandma.position.z - p[1]) < 0.4)
       G.wp = Math.floor(Math.random() * G.patrolPts.length);
   }
   // 移动 + 碰撞滑移
@@ -1080,7 +1180,7 @@ function updateGrandma(dt) {
   // 平底锅攻击
   G.cd -= dt;
   const pd = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
-  if (G.state === 'chase' && pd < CFG.grandmaAttackRange && G.cd <= 0 && !hiddenUnder()) {   // v2.5：猫钻家具底下够不着
+  if (G.state === 'chase' && pd < CFG.grandmaAttackRange && G.cd <= 0 && !hiddenUnder() && !catUnreachable()) {   // v2.5 钻家具底 / v2.8 纸箱·洗衣机里够不着
     G.cd = CFG.grandmaAttackCD;
     gmParts.armR.rotation.x = -1.8; // 举锅
     setTimeout(() => {
@@ -1160,15 +1260,17 @@ function updateEat(dt) {
 }
 function aggro() {
   if (G.state === 'ko') return;
-  G.state = 'chase'; G.t = CFG.chaseGiveUp;
+  if (G.sitting) standUp();                 // v2.8：看电视被惹毛先起身
+  G.state = 'chase'; G.t = chaseTime();     // v2.8：怒气越高追得越久（怒气 0 时仍是 chaseGiveUp）
   gmParts.head.rotation.x = -0.12;
   toast('奶奶生气了！平底锅警告！', true);
   tone(400, 200, 0.3, 'square', 0.2);
 }
 // 找奶奶线索(v1.9)：走动时按距离衰减播放脚步声，配合罗盘贴边箭头/🐾提示定位
 function updateGrandmaCue(dt) {
-  const walking = (G.state === 'patrol' || G.state === 'chase')
-    || (G.state === 'watch' && !G.sitting) || (G.state === 'eat' && G.eatT <= 0);
+  const walking = (G.state === 'patrol' || G.state === 'chase' || G.state === 'look' || G.state === 'search')
+    || (G.state === 'watch' && !G.sitting) || (G.state === 'eat' && G.eatT <= 0)
+    || (G.state === 'sweep' && G.sweepT <= 0);   // v2.8：走过来看看 / 找猫 / 走过去扫地都有脚步声
   if (!walking || player.dead) return;
   G.stepT -= dt;
   if (G.stepT > 0) return;
@@ -1188,6 +1290,7 @@ function hiddenUnder() {   // v2.5：蹲着钻进家具底下（bottom ≥ crawl
 function panHit() {
   if (player.dead || player.invulnT > 0) return;
   if (hiddenUnder()) { toast('奶奶够不着你！'); return; }   // v2.5：钻家具底下拍空
+  if (catUnreachable()) { toast(player.hideBox ? '奶奶不知道你在哪个纸箱里' : '奶奶对着洗衣机干着急：猫不见了'); return; }   // v2.8
   if (player.helmet) {
     player.helmet = false;
     document.getElementById('helmetBadge').style.display = 'none';
@@ -1204,6 +1307,8 @@ function panHit() {
 /* ================= 猫的攻击 ================= */
 function catAttack() {
   if (player.dead || player.attackCD > 0) return;
+  if (catUnreachable()) { toast('藏在' + (player.hideBox ? '纸箱' : '洗衣机') + '里伸不出爪子'); return; }   // v2.8
+  if (player.riding) { toast('骑着扫地机器人，两只爪子都得扒着'); return; }
   player.attackCD = CFG.attackCD;
   player.swingT = 0;
   // 跳上双人沙发后按 F = 戳遥控器红色关机键
@@ -1236,6 +1341,7 @@ function catAttack() {
 }
 function knockDownGrandma(prevState, weapon) {
   G.state = 'ko'; G.koT = 2.5; G.everKO = true;
+  addAnger(CFG.angerGain);   // v2.8：打她也是惹她，爬起来追得更久更快
   questDone(0); if (weapon === 'pan') questDone(1);
   taskAdd('atkCount', 1);
   if (prevState === 'patrol' || prevState === 'watch' || prevState === 'sleep' || prevState === 'eat') taskAdd('oopsCount', 1);
@@ -1337,7 +1443,8 @@ function grandmaSmelledSmoke() {
   if (d > CFG.bbqSmokeAnger) return;                      // 太远，没闻到
   if (G.state === 'watch') standUp();
   if (G.state === 'eat') { gmParts.head.rotation.x = -0.12; G.eatT = 0; }
-  G.state = 'chase'; G.t = CFG.chaseGiveUp;
+  addAnger(CFG.angerGain);                  // v2.8：烤糊惹毛她，怒气叠加后再算追击时长
+  G.state = 'chase'; G.t = chaseTime();
   toast('糊烟飘到奶奶鼻子底下：「把厨房烤成这样？！」', true);
   tone(400, 200, 0.3, 'square', 0.2);
 }
@@ -1352,7 +1459,7 @@ function tryPickup() {
             + Math.abs(player.pos.y - p.mesh.position.y) * 0.5;
     if (d < bd) { bd = d; best = p; }
   }
-  if (!best) { pushProp(); return; }
+  if (!best) { pushProp(); return; }   // v2.8：垃圾桶也可在这里被推倒（kind==='trash'）
   if (best.type === 'helmet') {
     player.helmet = true; best.enabled = false; scene.remove(best.mesh); helmetItem = null;
     document.getElementById('helmetBadge').style.display = 'block';
@@ -1378,7 +1485,7 @@ function pushProp() {
     if (d < CFG.pushRange && Math.abs(pr.mesh.position.y - eye) < 1.0) {
       pr.fallen = true; pr.vy = 0.5;
       tone(500, 300, 0.08, 'triangle', 0.15);
-      toast('一爪把' + (pr.kind === 'glass' ? '酒杯' : '杯子') + '推下桌！');
+      toast(pr.kind === 'trash' ? '一爪把垃圾桶推倒，垃圾撒了一地！' : '一爪把' + (pr.kind === 'glass' ? '酒杯' : '杯子') + '推下桌！');
       return;
     }
   }
@@ -1431,7 +1538,9 @@ function updateThrown(dt) {
 }
 addEventListener('keydown', e => {
   if (!locked) return;
-  if (e.code === 'KeyE') tryPickup();
+  if (e.code === 'KeyE') { if (!interact()) tryPickup(); }   // v2.8：先试通用互动，没有可互动的再走拾取
+  if (e.code === 'KeyG') scratch();   // v2.8：抓家具留抓痕
+  if (e.code === 'KeyV') meow();      // v2.8：喵一声引奶奶
   if (e.code === 'KeyQ') { throwHeld(); }
   if (e.code === 'KeyF') catAttack();
   if (e.code === 'KeyR') startReload();
@@ -1494,6 +1603,7 @@ function respawn() {
   }
   if (G.state === 'ko') { G.koT = 0; }
   if (G.state === 'watch') { standUp(); G.state = 'patrol'; G.tvTimer = 0; }
+  exitAllV28();   // v2.8：重生后从纸箱 / 洗衣机 / 扫地机器人上下来
   // 20% 重刷五级头
   rollHelmet();
   toast('你在奶奶的床上醒来了…（3秒无敌）');
@@ -1514,6 +1624,14 @@ const ACH = {
   cup_chaos:      '混乱制造者：累计弄落 3 个杯子',
   sofa_crawl:     '猫的下盘：钻进家具底下',
   midnight_sneak: '午夜猫步：夜里悄悄靠近睡着的奶奶',
+  fridge_raid:    '冰箱大盗：扒开冰箱吃掉一份食物',
+  scratch_art:    '抓痕艺术家：在家具上留下抓痕',
+  trash_party:    '垃圾派对：撞翻一次垃圾桶',
+  washer_spin:    '洗衣机一日游：钻进洗衣机转一圈',
+  robot_ride:     '扫地骑士：骑扫地机器人跑一趟',
+  box_hide:       '纸箱是家：躲进纸箱让奶奶找不到',
+  meow_lure:      '调虎离山：喵一声把奶奶引过来',
+  kitten_friend:  '有个伙伴：买下小猫伙伴并逗它引开奶奶',
 };
 let unlocked = {};
 try { unlocked = JSON.parse(localStorage.getItem('imacat-ach') || '{}'); } catch (e) {}
@@ -1538,7 +1656,7 @@ const TASKS = [
   { id: 'attack_master', name: '攻击达人', desc: '累计把奶奶拍倒 10 次', target: CFG.attackMasterNeed, key: 'atkCount', fur: 'black' },
   { id: 'oops', name: '我不是故意的', desc: '奶奶没追你时（巡逻/看电视/打盹/偷吃），偷袭拍倒她一次', target: 1, key: 'oopsCount', fur: 'white' },
   { id: 'bbq_master', name: '烤肉达人', desc: '灶台固定锅里烤出一份完美烤肉：靠近灶台按 3 开烤，再按 3 翻面，金黄时最香（香味还能让追你的奶奶罢手）', target: 1, key: 'bbqCount', fur: 'orange' },
-  { id: 'dodge_master', name: '忍者猫', desc: '被奶奶持锅追击时，活到她放弃 3 次（15 秒别被拍到）', target: CFG.dodgeNeed, key: 'dodgeCount', fur: 'smoke' },
+  { id: 'dodge_master', name: '忍者猫', desc: '被奶奶持锅追击时，活到她放弃 3 次（10 秒别被拍到，怒气越久越长）', target: CFG.dodgeNeed, key: 'dodgeCount', fur: 'smoke' },
   { id: 'burn_master', name: '祭品大师', desc: '烤糊 5 次——糊味飘过去奶奶会亲自赶来发火', target: CFG.burnNeed, key: 'burnCount', fur: 'burnt' },
 ];
 const FURS = [
@@ -1571,8 +1689,25 @@ function furUnlock(taskId) {
   if (!f || furSave.unlocked.includes(f.id)) return;
   furSave.unlocked.push(f.id);
   try { localStorage.setItem('imacat-furs', JSON.stringify(furSave)); } catch (e) {}
-  applyFur(f.id);
-  toastLater('解锁新花色「' + f.name + '」！已自动换上，商城页可随时切换', true, 1500);
+  toastLater('解锁新花色「' + f.name + '」！按 T 打开商城按 ' + (FURS.indexOf(f) + 1) + ' 换上（不会自动穿上）', true, 1500);
+}
+function furKey(id) {   // v2.8：数字键买花色 / 换花色 —— 买完不自动穿上，再按一次才换
+  const i = FURS.findIndex(f => f.id === id); if (i < 0) return;
+  const f = FURS[i];
+  if (furSave.unlocked.includes(f.id)) { applyFur(f.id); toast('换上衣衫：' + f.name); return; }
+  const t = TASKS.find(x => x.fur === f.id);
+  if (coinData.coins < CFG.furCost) {
+    toast('「' + f.name + '」还没到手：按 ' + (i + 1) + ' 花 ' + CFG.furCost + '🪙 买下（还差 ' + (CFG.furCost - coinData.coins) +
+      '），或完成任务『' + (t ? t.name : '') + '』免费解锁');
+    return;
+  }
+  coinData.coins -= CFG.furCost;
+  furSave.unlocked.push(f.id);
+  try { localStorage.setItem('imacat-furs', JSON.stringify(furSave)); } catch (e) {}
+  saveCoins();
+  toast('买下「' + f.name + '」！再按 ' + (i + 1) + ' 换上（不会自动穿上）', true);
+  tone(880, 1320, 0.15, 'sine', 0.2);
+  renderTopPanel(); renderShop();
 }
 function taskProgress(t) { return Math.min(taskData[t.key] || 0, t.target); }
 function taskAdd(key, n) {
@@ -1718,30 +1853,28 @@ function renderShop() {
     const can = coinData.coins >= g.cost;
     return '<div class="gd' + (own ? ' own' : '') + '"><span><b>' + g.name + '</b> 🪙' + g.cost +
       '<br><span style="font-size:12px;opacity:.8">' + g.desc + '</span></span>' +
-      (own ? '<span class="price">已拥有</span>'
-           : '<button data-buy="' + type + '"' + (can ? '' : ' disabled') + '>' + (can ? '购买' : '差 ' + (g.cost - coinData.coins)) + '</button>') +
+      (own ? '<span class="price">已拥有 · 按 E 去拿</span>'
+           : '<button data-buy="' + type + '"' + (can ? '' : ' disabled') + '>' + (can ? '购买（' + (type === 'pistol' ? 7 : 8) + '）' : '差 ' + (g.cost - coinData.coins)) + '</button>') +
       '</div>';
-  }).join('');
+  }).join('') + '<div class="gd' + (coinData.owned.kitten ? ' own' : '') + '"><span><b>小猫伙伴</b> 🪙' + CFG.kittenCost +
+    '<br><span style="font-size:12px;opacity:.8">买完趴在猫窝旁（不会自动干活）：靠近按 E 逗它，奶奶改追小猫 ' + CFG.kittenLure + ' 秒</span></span>' +
+    (coinData.owned.kitten ? '<span class="price">已拥有</span>'
+      : '<button data-buy="kitten"' + (coinData.coins >= CFG.kittenCost ? '' : ' disabled') + '>' +
+        (coinData.coins >= CFG.kittenCost ? '购买（9）' : '差 ' + (CFG.kittenCost - coinData.coins)) + '</button>') + '</div>';
   furSwatchesEl.innerHTML = FURS.map((f, i) => {
     const locked = !furSave.unlocked.includes(f.id);
     return '<span class="fur' + (f.id === furSave.sel ? ' sel' : '') + (locked ? ' lock' : '') +
-      '" data-f="' + f.id + '" style="background:' + f.css + '" title="' + (i + 1) + ' ' + f.name + (locked ? '（完成任务解锁）' : '') + '"></span>';
+      '" data-f="' + f.id + '" style="background:' + f.css + '" title="' + (i + 1) + ' ' + f.name +
+      (locked ? '（完成任务免费解锁，或按 ' + (i + 1) + ' 花 ' + CFG.furCost + '🪙 买下）' : '（按 ' + (i + 1) + ' 换上）') + '"></span>';
   }).join('');
 }
 shopListEl.addEventListener('click', e => {
   const b = e.target.closest('button[data-buy]'); if (!b) return;
-  buyGun(b.dataset.buy);
+  if (b.dataset.buy === 'kitten') buyKitten(); else buyGun(b.dataset.buy);   // v2.8
 });
 furSwatchesEl.addEventListener('click', e => {
   const el = e.target.closest('.fur'); if (!el) return;
-  const f = furOf(el.dataset.f);
-  if (!furSave.unlocked.includes(f.id)) {
-    const t = TASKS.find(x => x.fur === f.id);
-    toast('「' + f.name + '」还没解锁：完成任务' + (t ? '『' + t.name + '』' : ''));
-    return;
-  }
-  applyFur(f.id);
-  toast('换上衣衫：' + f.name);
+  furKey(el.dataset.f);   // v2.8：点色块 = 按数字键（没买时先买，买过才换）
 });
 function openShop() {
   shopOpen = true; paused = true; renderShop();
@@ -1761,11 +1894,13 @@ taskPanel.addEventListener('click', e => { if (e.target === taskPanel) closeShop
 addEventListener('keydown', e => {
   if (e.code === 'KeyT') { shopOpen ? closeShop() : openShop(); return; }
   if (!shopOpen) return;
-  const d = /^Digit([1-6])$/.exec(e.code);
+  const d = /^Digit([1-9])$/.exec(e.code);   // v2.8：1~6 花色（买/换）、7 手枪、8 AK47、9 小猫伙伴
   if (d) {
-    const f = FURS[+d[1] - 1];
-    if (furSave.unlocked.includes(f.id)) { applyFur(f.id); toast('换上衣衫：' + f.name); }
-    else toast('「' + f.name + '」还没解锁：完成任务『' + (TASKS.find(t => t.fur === f.id) || {}).name + '』');
+    const n = +d[1];
+    if (n <= 6) furKey(FURS[n - 1].id);
+    else if (n === 7) buyGun('pistol');
+    else if (n === 8) buyGun('ak');
+    else buyKitten();
   }
   if (e.code === 'Escape') closeShop();
 });
@@ -1773,7 +1908,9 @@ applyFur(furSave.sel);
 renderTopPanel();
 for (const t of ['pistol', 'ak']) if (coinData.owned[t]) spawnGunItem(t);
 let cupsFallen = 0, blockTime = 0, underT = 0;
-function onCupLanded(pos) {
+function onPropLanded(pr) {
+  if (pr.kind === 'trash') { trashTipped(pr.mesh.position); return; }   // v2.8：垃圾桶
+  const pos = pr.mesh.position;
   cupsFallen++;
   if (cupsFallen >= 3) unlock('cup_chaos');
   if (G.state === 'patrol' || G.state === 'chase') {
@@ -1782,6 +1919,16 @@ function onCupLanded(pos) {
       G.stunT = CFG.grandmaStun;
       toast('奶奶停下来去捡杯子：「哪个杯杯…」');
     }
+  }
+  // v2.8 被抓现行：亲眼看见立刻发火，没看见只是走过来看看
+  if (player.dead || G.state === 'ko' || G.state === 'sleep' || G.state === 'chase') return;
+  if (Math.hypot(grandma.position.x - pos.x, grandma.position.z - pos.z) > 18) return;
+  if (grandmaSees(pos.x, pos.z)) {
+    addAnger(CFG.angerGain * 0.4);
+    toast('奶奶亲眼看到你把她杯子扫下去了！', true);
+    aggro();
+  } else if (G.state === 'patrol') {
+    grandmaLook(pos.x, pos.z, '奶奶听到杯子碎了，走过来看看');
   }
 }
 
@@ -1882,10 +2029,10 @@ function grandmaHearCry() {   // 奶奶听到小宝宝哭 → 提平底锅来打
   if (G.state !== 'chase') {
     aggro();
     toast('奶奶听到小宝宝哭了，抄起平底锅冲过来了！', true);
-  } else G.t = Math.max(G.t, B.cryT);   // v2.7：至少追到哭声结束 → 小宝宝哭多久，奶奶就打多久
+  } else { B.cryT = Math.max(B.cryT, G.t); G.t = Math.max(G.t, B.cryT); }   // v2.7：至少追到哭声结束；v2.8：怒气中途涨了也同步延长
 }
 function babyHit() {   // 猫打了小宝宝 → 大哭
-  B.state = 'cry'; B.cryT = CFG.chaseGiveUp; B.cryTick = 2; B.cried++;   // v2.7：大哭时长 = 奶奶追击时长
+  B.state = 'cry'; B.cryT = chaseTime(); B.cryTick = 2; B.cried++;   // v2.7：大哭时长 = 奶奶追击时长（含怒气加成）
   babyParts.mouth.scale.set(1.7, 3.2, 1);
   toast('小宝宝被你弄哭了：「哇——」！', true);
   babyCryStart();
@@ -1922,6 +2069,515 @@ function updateBaby(dt) {
   babyParts.armL.rotation.x = Math.sin(ph) * 0.5; babyParts.armR.rotation.x = -Math.sin(ph) * 0.5;
   babyParts.legL.rotation.x = -Math.sin(ph) * 0.45; babyParts.legR.rotation.x = Math.sin(ph) * 0.45;
 }
+
+/* ================= v2.8：怒气条 / 被抓现行 / 捣乱互动 / 帮手成长 ================= */
+/* ---- 奶奶：通用走动 / 转身 / 新状态 ---- */
+function gmWalk(dx, dz, dist, sp, dt) {
+  const step = new THREE.Vector3(grandma.position.x + dx / dist * sp * dt, 0, grandma.position.z + dz / dist * sp * dt);
+  resolve(step, 0.4, 0, 0.05);
+  grandma.position.x = step.x; grandma.position.z = step.z;
+  grandma.position.y = 0; G.sitting = false;
+  G.faceYaw = Math.atan2(dx, dz);
+  const swing = Math.sin(performance.now() * 0.012) * 0.45;
+  gmParts.legL.rotation.x = swing; gmParts.legR.rotation.x = -swing;
+  gmParts.kneeL.rotation.x = -Math.max(0, swing) * 0.7; gmParts.kneeR.rotation.x = -Math.max(0, -swing) * 0.7;
+  gmParts.armL.rotation.x = 0.12 - swing * 0.8; gmParts.armR.rotation.x = 0.12 + swing * 0.8;
+  gmParts.armRel.rotation.x = -0.25;
+}
+function gmFace(dt) {
+  grandma.rotation.y += (() => { let d = G.faceYaw - grandma.rotation.y; while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI; return d * Math.min(1, dt*8); })();
+}
+function gmBackToPatrol() {
+  G.state = 'patrol'; G.tvTimer = 0;
+  G.wp = Math.floor(Math.random() * G.patrolPts.length);
+  gmParts.head.rotation.y = 0; gmParts.head.rotation.x = -0.12;
+  gmParts.armR.rotation.x = 0.12; gmParts.armL.rotation.x = 0.12;
+  gmParts.armRel.rotation.x = -0.25; gmParts.torso.rotation.x = 0.14;
+}
+function catUnreachable() { return !!player.hideBox || player.inWasher > 0; }   // v2.8：锅拍不到的两种藏身
+function grandmaLook(x, z, why) {   // 没亲眼看见 → 只是走过来看看
+  if (G.state === 'ko' || G.state === 'sleep' || G.state === 'chase') return false;
+  if (G.state === 'watch') standUp();
+  G.state = 'look'; G.lookAt = { x, z }; G.lookT = 0;
+  if (why) toast(why);
+  return true;
+}
+function updateLook(dt) {
+  const dx = G.lookAt.x - grandma.position.x, dz = G.lookAt.z - grandma.position.z, dist = Math.hypot(dx, dz);
+  if (dist > 1.2) { gmWalk(dx, dz, dist, CFG.grandmaPatrol * 1.3, dt); }
+  else {
+    G.lookT += dt;
+    G.faceYaw = Math.atan2(dx, dz);
+    gmParts.head.rotation.y = Math.sin(performance.now() * 0.005) * 0.75;   // 左右张望
+    if (!player.dead && !catUnreachable() && grandmaSees(player.pos.x, player.pos.z)) {
+      toast('奶奶一眼看到了你！', true); aggro(); return;
+    }
+    if (G.lookT >= CFG.lookTime) { gmBackToPatrol(); toast('奶奶没发现什么，嘀咕着走开了'); }
+  }
+  gmFace(dt);
+}
+function startSearch(x, z) {   // 猫当着她的面消失 → 到跟前找
+  if (G.state === 'ko' || G.state === 'sleep') return;
+  if (G.state === 'watch') standUp();
+  G.state = 'search'; G.searchAt = { x, z }; G.searchT = 0;
+  toast('奶奶：「猫呢？明明跑这儿来了…」');
+}
+function updateSearch(dt) {
+  const dx = G.searchAt.x - grandma.position.x, dz = G.searchAt.z - grandma.position.z, dist = Math.hypot(dx, dz);
+  if (dist > 1.5) { gmWalk(dx, dz, dist, CFG.grandmaChase * 0.65, dt); }
+  else {
+    G.searchT += dt;
+    G.faceYaw = Math.atan2(dx, dz);
+    gmParts.head.rotation.y = Math.sin(performance.now() * 0.004) * 0.9;                       // 原地转来转去
+    gmParts.armR.rotation.x = -0.9 + Math.sin(performance.now() * 0.006) * 0.3;                // 掀开看看
+    if (G.searchT >= CFG.boxHideSearch) {
+      gmBackToPatrol();
+      taskAdd('dodgeCount', 1);
+      toast('奶奶找了半天没找到你，放弃了：「去吃饭！」');
+    }
+  }
+  gmFace(dt);
+}
+function updateSweep(dt) {
+  const dx = G.sweepAt.x - grandma.position.x, dz = G.sweepAt.z - grandma.position.z, dist = Math.hypot(dx, dz);
+  if (G.sweepT <= 0 && dist > 1.0) { gmWalk(dx, dz, dist, CFG.grandmaPatrol * 1.4, dt); }
+  else {
+    G.sweepT += dt;
+    G.faceYaw = Math.atan2(dx, dz);
+    gmParts.torso.rotation.x = 0.4;                                                            // 弯腰
+    gmParts.armR.rotation.x = -1.0 + Math.sin(performance.now() * 0.01) * 0.35;                 // 扫帚来回扫
+    gmParts.armL.rotation.x = -0.7; gmParts.armRel.rotation.x = -0.6;
+    if (G.sweepT >= CFG.trashSweep) {
+      resetTrash(); gmBackToPatrol(); G.sweepT = 0;
+      toast('奶奶把垃圾扫干净，垃圾桶也扶正了：「下回再让我看见…」');
+    }
+  }
+  gmFace(dt);
+}
+
+/* ---- 冰箱：扒门偷吃（鱼回体力 / 牛奶得币），门开着被她撞见就发火 ---- */
+const fridge = { open: false, openT: 0, autoCloseT: 0 };
+function dFridge() { return Math.hypot(player.pos.x - fridgeX, player.pos.z - (kitZ - 0.35)); }
+function dWasher() { return Math.hypot(player.pos.x - washer.x, player.pos.z - (washer.z - 0.36)); }
+function nearFridge() {
+  if (player.dead || catUnreachable() || player.riding) return false;
+  return dFridge() < 1.6 && player.feet < 0.5;
+}
+function nearestFood() {
+  let best = null, bd = 1.7;
+  for (const f of fridgeFood) {
+    if (!f.mesh.visible) continue;
+    const d = Math.hypot(player.pos.x - f.x, player.pos.z - f.z);
+    if (d < bd) { bd = d; best = f; }
+  }
+  return best;
+}
+function toggleFridge() {
+  fridge.open = !fridge.open;
+  fridge.autoCloseT = fridge.open ? CFG.fridgeAutoClose : 0;
+  tone(300, 200, 0.14, 'triangle', 0.15);
+  toast(fridge.open ? '你两爪扒开了冰箱门！里面有鱼和牛奶' : '你把冰箱门关上了');
+}
+function eatFood(f) {
+  f.mesh.visible = false; f.respawnT = CFG.fridgeRestock;
+  tone(700, 400, 0.14, 'sine', 0.18);
+  if (f.type === 'fish') {
+    player.sprintLeft = CFG.sprintMax; player.sprintLock = false; updateSprintBar();
+    toast('偷到一条鱼，几口吃掉！冲刺体力回满', true);
+  } else {
+    coinData.coins += CFG.milkCoins; saveCoins(); renderTopPanel();
+    toast('踩着抽屉喝掉一盒牛奶！猫猫币 +' + CFG.milkCoins + ' 🪙', true);
+  }
+  unlock('fridge_raid');
+}
+function updateFridge(dt) {
+  fridge.openT += ((fridge.open ? 1 : 0) - fridge.openT) * Math.min(1, dt * 8);
+  fridgeDoor.rotation.y = -fridge.openT * 1.9;
+  if (fridge.open) {
+    fridge.autoCloseT -= dt;
+    if (fridge.autoCloseT <= 0) { fridge.open = false; toast('冰箱门自己关上了'); }
+    else if (G.state !== 'chase' && G.state !== 'ko' && G.state !== 'sleep' && grandmaSees(fridgeX, kitZ - 0.35)) {
+      fridge.open = false;
+      addAnger(CFG.angerGain);
+      toast('奶奶发现冰箱门大敞着：「谁把冰箱打开了？！」', true);
+      aggro();
+    }
+  }
+  for (const f of fridgeFood) if (!f.mesh.visible) { f.respawnT -= dt; if (f.respawnT <= 0) f.mesh.visible = true; }
+}
+
+/* ---- 抓痕：G 键抓沙发 / 床 / 地毯，奶奶路过看见会生气 ---- */
+const scratchTargets = [
+  { name: '大沙发', x: 8*S, z: 6.4*S, y: 0.72 },
+  { name: '双人沙发', x: 5.2*S, z: 6.8*S, y: 0.72 },
+  { name: '奶奶的床', x: 1.5, z: 1.15, y: 0.59 },
+  { name: '地毯', x: 6.6*S, z: 6.0*S, y: 0.025 },
+];
+const scratches = [];
+function nearScratchTarget() {
+  let best = null, bd = 2.0;
+  for (const t of scratchTargets) {
+    const d = Math.hypot(player.pos.x - t.x, player.pos.z - t.z);
+    if (d < bd) { bd = d; best = t; }
+  }
+  return best;
+}
+function scratch() {
+  if (player.dead || catUnreachable() || player.riding) return;
+  const t = nearScratchTarget();
+  if (!t) { toast('附近没有可以抓的家具（沙发 / 床 / 地毯）'); return; }
+  if (scratches.filter(s => s.t === t).length >= CFG.scratchMax) { toast(t.name + '已经被你抓得不成样子了'); return; }
+  const g = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.014, 0.34), M(0x2a1c14, 1));
+    m.position.set((i - 1) * 0.075, 0, 0); m.rotation.y = 0.28; m.castShadow = true; g.add(m);
+  }
+  g.position.set(t.x + (Math.random() - 0.5) * 0.7, t.y, t.z + (Math.random() - 0.5) * 0.35);
+  g.rotation.y = Math.random() * Math.PI;
+  scene.add(g);
+  scratches.push({ t, g, seen: false });
+  tone(950, 300, 0.16, 'sawtooth', 0.18);
+  toast('你在' + t.name + '上留下了一道抓痕！');
+  unlock('scratch_art');
+}
+function updateScratches() {
+  for (const s of scratches) {
+    if (s.seen || G.state === 'chase' || G.state === 'ko' || G.state === 'sleep') continue;
+    const d = Math.hypot(grandma.position.x - s.g.position.x, grandma.position.z - s.g.position.z);
+    if (d > CFG.scratchSee || !grandmaSees(s.g.position.x, s.g.position.z)) continue;
+    s.seen = true;
+    const before = G.anger;
+    addAnger(CFG.angerGain * 0.6);
+    if (before < 100 && G.anger >= 100) { toast('奶奶看着满屋抓痕彻底气炸了！', true); aggro(); }
+    else toast('奶奶看到' + s.t.name + '上的抓痕，气得直哆嗦：怒气涨了', true);
+  }
+}
+
+/* ---- 垃圾桶：撞翻后奶奶过来扫 5 秒 ---- */
+const trash = { tipped: false, litter: [], mesh: null };
+{
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.42, 14), M(0x4a4f57, 0.6, 0.4));
+  m.position.set(kitX - 2.75, 0.21, kitZ); m.castShadow = true; scene.add(m);
+  trash.mesh = m;
+  props.push({ mesh: m, home: new THREE.Vector3(kitX - 2.75, 0.21, kitZ), fallen: false, landed: false, vy: 0, restY: 0.19, kind: 'trash' });
+}
+function trashProp() { return props.find(p => p.kind === 'trash'); }
+function nearTrashUpright() {
+  const pr = trashProp();
+  if (!pr || pr.fallen || player.dead || catUnreachable() || player.riding) return null;
+  return Math.hypot(player.pos.x - pr.mesh.position.x, player.pos.z - pr.mesh.position.z) < 1.4 ? pr : null;
+}
+function tipTrash() {
+  const pr = nearTrashUpright();
+  if (!pr) return false;
+  pr.fallen = true; pr.vy = 0.5;
+  tone(500, 300, 0.08, 'triangle', 0.15);
+  return true;
+}
+function trashTipped(pos) {
+  trash.tipped = true;
+  const litterM = [0xd8c8a0, 0x9fb6c4, 0xe8e0d0, 0xb98a55];
+  for (let i = 0; i < 7; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.11), M(litterM[i % 4], 0.9));
+    m.position.set(pos.x + (Math.random() - 0.5) * 1.1, 0.03, pos.z + (Math.random() - 0.5) * 1.0);
+    m.rotation.y = Math.random() * 3; m.castShadow = true; scene.add(m); trash.litter.push(m);
+  }
+  tone(300, 120, 0.3, 'sawtooth', 0.2);
+  toast('垃圾桶被你掀翻了，垃圾撒了一地！', true);
+  unlock('trash_party');
+  if (player.dead || G.state === 'chase') return;
+  const d = Math.hypot(grandma.position.x - pos.x, grandma.position.z - pos.z);
+  if (grandmaSees(pos.x, pos.z)) {
+    addAnger(CFG.angerGain * 0.6);
+    toast('奶奶正看着你把垃圾桶掀了！', true);
+    aggro();
+  } else if (d < CFG.trashHear) {
+    addAnger(CFG.angerGain * 0.3);
+    if (G.state === 'watch') standUp();
+    G.state = 'sweep'; G.sweepAt = { x: pos.x, z: pos.z - 0.9 }; G.sweepT = 0;
+    toast('奶奶拿扫帚过来了：「我就知道是你这只猫！」');
+  }
+}
+function resetTrash() {
+  trash.tipped = false;
+  const pr = trashProp();
+  if (pr) { pr.fallen = false; pr.landed = false; pr.vy = 0; pr.mesh.position.copy(pr.home); pr.mesh.rotation.set(0, 0, 0); }
+  for (const m of trash.litter) scene.remove(m);
+  trash.litter.length = 0;
+}
+
+/* ---- 洗衣机：钻进去转圈（奶奶找不到），出来晕 3 秒 ---- */
+const washer = { x: fridgeX + 0.85, z: kitZ, spinAngle: 0 };
+{
+  box(0.7, 0.9, 0.7, mat.white, washer.x, 0.45, washer.z);
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.05, 20), M(0x2a2d33, 0.4, 0.5));
+  drum.rotation.x = Math.PI / 2; drum.position.set(washer.x, 0.5, washer.z - 0.36); scene.add(drum);
+  const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), mat.metal);
+  dial.rotation.x = Math.PI / 2; dial.position.set(washer.x + 0.22, 0.78, washer.z - 0.36); scene.add(dial);
+}
+function nearWasher() {
+  if (player.dead || catUnreachable() || player.riding) return false;
+  return dWasher() < 1.5 && player.feet < 0.95;
+}
+function enterWasher() {
+  if (player.held) dropHeld(true);
+  player.inWasher = CFG.washerSpin; washer.spinAngle = 0;
+  player.pos.set(washer.x, 0, washer.z - 0.55); player.feet = 0.1; player.vel.set(0, 0, 0);
+  tone(120, 90, 0.6, 'sine', 0.18);
+  toast('钻进洗衣机，滚筒开始哗哗转…', true);
+  if (G.state === 'chase') startSearch(washer.x, washer.z - 0.55);
+  unlock('washer_spin');
+}
+function exitWasher() {
+  player.inWasher = 0; player.dizzyT = CFG.dizzyTime;
+  toast('滚筒停了：你头晕眼花地爬出来，' + CFG.dizzyTime + ' 秒内操作反向', true);
+}
+
+/* ---- 扫地机器人：平时追猫，按 E 骑 10 秒 ---- */
+const robot = { x: 6.6*S + 2.4, z: 6.0*S + 1.8, rideT: 0, mesh: null };
+{
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.33, 0.1, 20), M(0x30353d, 0.5, 0.4)); body.position.y = 0.05;
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.03, 8, 20), M(0xffd76a, 0.6)); lip.rotation.x = Math.PI / 2; lip.position.y = 0.1;
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), M(0x40ff80, 0.3)); eye.position.set(0, 0.11, 0.2);
+  g.add(body, lip, eye); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  scene.add(g); robot.mesh = g;
+}
+function nearRobot() {
+  if (player.dead || catUnreachable() || player.riding) return false;
+  return Math.hypot(player.pos.x - robot.x, player.pos.z - robot.z) < 1.3;
+}
+function rideRobot() {
+  if (player.held) dropHeld(true);
+  player.riding = true; robot.rideT = CFG.rideTime;
+  tone(300, 620, 0.16, 'square', 0.15);
+  toast('骑上扫地机器人！它照你面向的方向狂奔 ' + CFG.rideTime + ' 秒', true);
+  unlock('robot_ride');
+}
+function endRide(msg) {
+  if (!player.riding) return;
+  player.riding = false; robot.rideT = 0; player.feet = 0;
+  if (msg !== false) toast(msg || '你先从扫地机器人上跳了下来');
+}
+function rideFollow(dt) {   // 骑乘中：猫的位置跟着机器人
+  robot.rideT -= dt;
+  const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  const next = new THREE.Vector3(robot.x + f.x * CFG.robotRideV * dt, 0, robot.z + f.z * CFG.robotRideV * dt);
+  resolve(next, 0.35, 0, 0.05);
+  robot.x = next.x; robot.z = next.z;
+  player.pos.x = robot.x; player.pos.z = robot.z; player.feet = 0.12; player.vel.set(0, 0, 0);
+  if (robot.rideT <= 0) endRide('扫地机器人报满了：你被甩了下来');
+}
+function updateRobot(dt) {
+  if (!player.riding) {
+    const dx = player.pos.x - robot.x, dz = player.pos.z - robot.z, d = Math.hypot(dx, dz);
+    if (!player.dead && d > 2.2 && d < 20) {
+      const next = new THREE.Vector3(robot.x + dx / d * CFG.robotSpeed * dt, 0, robot.z + dz / d * CFG.robotSpeed * dt);
+      resolve(next, 0.35, 0, 0.05);
+      robot.x = next.x; robot.z = next.z;
+      robot.mesh.rotation.y = Math.atan2(dx, dz);
+    }
+  }
+  robot.mesh.position.set(robot.x, Math.abs(Math.sin(performance.now() * 0.02)) * 0.008, robot.z);
+}
+
+/* ---- 纸箱：钻进去奶奶找不到 ---- */
+const hideBoxes = [ { name: '卧室纸箱', x: 2.55, z: 2.5 }, { name: '客厅纸箱', x: 15.2*S, z: 9.6*S } ];
+function nearBox() {
+  if (player.dead || catUnreachable() || player.riding) return null;
+  for (const b of hideBoxes) if (Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < 1.3) return b;
+  return null;
+}
+function enterBox(b) {
+  if (player.held) dropHeld(true);
+  player.hideBox = b;
+  player.pos.set(b.x, 0, b.z); player.feet = 0.1; player.vel.set(0, 0, 0);
+  tone(220, 140, 0.2, 'triangle', 0.15);
+  toast('你钻进' + b.name + '，只露出一双眼睛');
+  unlock('box_hide');
+  if (G.state === 'chase') startSearch(b.x, b.z);
+}
+function exitBox() {
+  if (!player.hideBox) return;
+  const b = player.hideBox;
+  player.hideBox = null;
+  player.pos.set(b.x, 0, b.z + 0.75); player.feet = 0; player.vel.set(0, 0, 0);
+  resolve(player.pos, CFG.catRadius, 0, 0.35);
+  if (G.state === 'search') { G.state = 'chase'; G.t = Math.max(G.t, 4); toast('奶奶：「在这儿呢！」又举起了平底锅'); }
+}
+
+/* ---- 小猫伙伴（商城按 9 买）：逗一下就把奶奶引开 ---- */
+const kitten = { owned: false, mesh: null, x: 4.4*S + 0.9, z: 7.6*S + 0.7, tx: 0, tz: 0, lureT: 0 };
+kitten.tx = kitten.x; kitten.tz = kitten.z;
+function spawnKitten() {
+  if (kitten.mesh) { kitten.owned = true; return; }
+  const fur = M(0xf2a65a, 0.9), g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.16, 4, 10), fur); body.rotation.x = Math.PI / 2; body.position.y = 0.11;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), fur); head.position.set(0, 0.18, 0.14);
+  const earG = new THREE.ConeGeometry(0.03, 0.06, 6);
+  const e1 = new THREE.Mesh(earG, fur); e1.position.set(-0.042, 0.25, 0.14);
+  const e2 = new THREE.Mesh(earG, fur); e2.position.set(0.042, 0.25, 0.14);
+  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.14, 4, 6), fur); tail.position.set(0, 0.16, -0.14); tail.rotation.x = -0.8;
+  g.add(body, head, e1, e2, tail);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.position.set(kitten.x, 0, kitten.z); scene.add(g);
+  kitten.mesh = g; kitten.owned = true;
+}
+function buyKitten() {
+  if (coinData.owned.kitten) { toast('小猫伙伴已经在家了，靠近按 E 逗它'); return; }
+  if (coinData.coins < CFG.kittenCost) { toast('猫猫币不够：买小猫伙伴还差 ' + (CFG.kittenCost - coinData.coins) + ' 🪙'); return; }
+  coinData.coins -= CFG.kittenCost; coinData.owned.kitten = true; saveCoins();
+  spawnKitten();
+  toast('买下小猫伙伴！它趴在猫窝旁边（不会自动干活），靠近按 E 逗它', true);
+  tone(880, 1320, 0.15, 'sine', 0.2);
+  renderTopPanel(); renderShop();
+}
+function nearKitten() {
+  if (!kitten.owned || player.dead || catUnreachable() || player.riding || kitten.lureT > 0) return false;
+  return Math.hypot(player.pos.x - kitten.x, player.pos.z - kitten.z) < 1.4;
+}
+function petKitten() {
+  kitten.lureT = CFG.kittenLure;
+  kitten.tx = kitten.x > HW / 2 ? HW - 4 : 4;
+  kitten.tz = kitten.z > HD / 2 ? 4 : HD - 4;
+  tone(1200, 800, 0.12, 'sine', 0.2);
+  toast('小猫「喵呜」一声窜了出去，奶奶的注意力被引开了！', true);
+  unlock('kitten_friend');
+}
+function updateKitten(dt) {
+  if (!kitten.owned) return;
+  const dx = kitten.tx - kitten.x, dz = kitten.tz - kitten.z, d = Math.hypot(dx, dz);
+  if (d > 0.25) {
+    const sp = kitten.lureT > 0 ? CFG.kittenSpeed : CFG.kittenSpeed * 0.35;
+    const next = new THREE.Vector3(kitten.x + dx / d * sp * dt, 0, kitten.z + dz / d * sp * dt);
+    resolve(next, 0.15, 0, 0.05);
+    kitten.x = next.x; kitten.z = next.z;
+    kitten.mesh.rotation.y = Math.atan2(dx, dz);
+  }
+  if (kitten.lureT > 0) {
+    kitten.lureT -= dt;
+    if (kitten.lureT <= 0) { kitten.tx = 4.4*S + 0.9; kitten.tz = 7.6*S + 0.7; toast('小猫玩累了，自己回猫窝了'); }
+  }
+  kitten.mesh.position.set(kitten.x, Math.abs(Math.sin(performance.now() * 0.012)) * 0.025, kitten.z);
+}
+
+/* ---- 喵一声（V）---- */
+function meow() {
+  if (player.dead) return;
+  tone(1100, 750, 0.16, 'sine', 0.22); tone(780, 520, 0.22, 'triangle', 0.12);
+  if (G.state === 'chase') { toast('喵——（奶奶正追着你，叫也没用）'); return; }
+  if (G.state === 'ko' || G.state === 'sleep') { toast('喵——（奶奶没反应）'); return; }
+  const d = Math.hypot(grandma.position.x - player.pos.x, grandma.position.z - player.pos.z);
+  if (d > CFG.meowHear) { toast('喵——（奶奶离得远，没听见）'); return; }
+  if (grandmaLook(player.pos.x, player.pos.z, '奶奶听到猫叫：「小猫咪？」她走过来看看')) unlock('meow_lure');
+}
+
+/* ---- E 通用互动（优先于拾取；多个目标取最近的一个） ---- */
+function interactTarget() {   // 提示与执行共用，避免「提示一个、按下去是另一个」
+  if (player.dead) return null;
+  if (player.riding) return { kind: 'dismount', d: 0 };
+  if (player.hideBox) return { kind: 'unbox', d: 0, box: player.hideBox };
+  if (player.inWasher > 0) return { kind: 'inwasher', d: 0 };
+  const tp = nearTrashUpright(), bx = nearBox();
+  const cand = [];
+  if (nearKitten()) cand.push({ kind: 'kitten', d: Math.hypot(player.pos.x - kitten.x, player.pos.z - kitten.z) });
+  if (bx) cand.push({ kind: 'box', d: Math.hypot(player.pos.x - bx.x, player.pos.z - bx.z), box: bx });
+  if (nearWasher()) cand.push({ kind: 'washer', d: dWasher() });
+  if (nearRobot()) cand.push({ kind: 'robot', d: Math.hypot(player.pos.x - robot.x, player.pos.z - robot.z) });
+  if (tp) cand.push({ kind: 'trash', d: Math.hypot(player.pos.x - tp.mesh.position.x, player.pos.z - tp.mesh.position.z), prop: tp });
+  if (nearFridge()) cand.push({ kind: 'fridge', d: dFridge() });
+  if (!cand.length) return null;
+  cand.sort((a, b) => a.d - b.d);
+  return cand[0];
+}
+function interact() {
+  const t = interactTarget();
+  if (!t) return false;
+  switch (t.kind) {
+    case 'dismount': endRide(); return true;
+    case 'unbox': exitBox(); return true;
+    case 'inwasher': return true;
+    case 'kitten': petKitten(); return true;
+    case 'box': enterBox(t.box); return true;
+    case 'washer': enterWasher(); return true;
+    case 'robot': rideRobot(); return true;
+    case 'trash': return tipTrash();
+    default: {
+      const f = fridge.open ? nearestFood() : null;
+      if (f) { eatFood(f); return true; }
+      toggleFridge(); return true;
+    }
+  }
+}
+
+/* ---- 怒气条 HUD + 每帧推进 ---- */
+const angerBarEl = document.getElementById('angerBar');
+const angerFillEl = document.getElementById('angerFill');
+const angerTxtEl = document.getElementById('angerTxt');
+function updateAngerBar() {
+  const show = G.anger > 0.5 && !player.dead;
+  angerBarEl.style.display = show ? 'block' : 'none';
+  angerTxtEl.style.display = show ? 'block' : 'none';
+  if (!show) return;
+  angerFillEl.style.width = Math.min(100, G.anger).toFixed(0) + '%';
+  angerTxtEl.textContent = '奶奶怒气 ' + Math.round(G.anger) + '% · 追击 ×' + (1 + G.anger / 100 * CFG.angerTimeMax).toFixed(2) + ' 时长';
+}
+let touchHudT = 0;
+function updateV28(dt) {
+  touchHudT -= dt;
+  if (isTouch && touchHudT <= 0) { touchHudT = 0.25; updateTouchHud(); }
+  updateFridge(dt);
+  updateScratches();
+  updateKitten(dt);
+  updateRobot(dt);
+  if (player.inWasher > 0) {
+    player.inWasher -= dt; washer.spinAngle += dt * 11;
+    if (player.inWasher <= 0) exitWasher();
+  }
+  if (player.dizzyT > 0) { player.dizzyT -= dt; if (player.dizzyT <= 0) toast('头不晕了'); }
+  updateAngerBar();
+}
+function v28StateHint() {
+  if (player.hideBox) return '你躲在<b>' + player.hideBox.name + '</b>里，奶奶看不见你 —— 按 <b>E</b> 或移动键出来';
+  if (player.riding) return '骑着<b>扫地机器人</b> 剩余 <b>' + Math.max(0, robot.rideT).toFixed(1) + 's</b>（按 <b>E</b> 下来）';
+  if (player.inWasher > 0) return '洗衣机滚筒转动中… <b>' + Math.max(0, player.inWasher).toFixed(1) + 's</b>（奶奶找不到你）';
+  return '';
+}
+function v28Hint() {
+  if (player.dead) return '';
+  const t = interactTarget();
+  if (!t) {
+    const s = nearScratchTarget();
+    return s ? '按 <b>G</b> 抓<b>' + s.name + '</b>留抓痕 · 按 <b>V</b> 喵一声' : '';
+  }
+  switch (t.kind) {
+    case 'dismount': return '按 <b>E</b> 从<b>扫地机器人</b>上跳下来';
+    case 'unbox': return '按 <b>E</b>（或方向键）从<b>' + t.box.name + '</b>里钻出来';
+    case 'inwasher': return '滚筒哗哗转…' + Math.ceil(player.inWasher) + ' 秒';
+    case 'kitten': return '按 <b>E</b> 逗<b>小猫伙伴</b>窜出去，引开奶奶 ' + CFG.kittenLure + ' 秒';
+    case 'box': return '按 <b>E</b> 躲进<b>' + t.box.name + '</b>（奶奶找不到你）';
+    case 'washer': return '按 <b>E</b> 钻进<b>洗衣机</b>（转 ' + CFG.washerSpin + ' 秒，出来晕 ' + CFG.dizzyTime + ' 秒）';
+    case 'robot': return '按 <b>E</b> 骑上<b>扫地机器人</b>（' + CFG.rideTime + ' 秒）';
+    case 'trash': return '按 <b>E</b> 推倒<b>垃圾桶</b>（奶奶会来扫 ' + CFG.trashSweep + ' 秒）';
+    default: {
+      if (!fridge.open) return '按 <b>E</b> 扒开<b>冰箱门</b>偷吃';
+      const f = nearestFood();
+      if (f) return '按 <b>E</b> 吃掉<b>' + (f.type === 'fish' ? '鱼（冲刺体力回满）' : '牛奶（+' + CFG.milkCoins + ' 🪙）') + '</b>';
+      return '冰箱被你掏空了，按 <b>E</b> 关上门（' + Math.ceil(Math.max(0, fridgeFood[0].respawnT)) + 's 后补货）';
+    }
+  }
+}
+function v28Camera() {
+  if (player.inWasher > 0) { camera.position.y = 0.26; camera.rotation.z = washer.spinAngle % (Math.PI * 2); }
+  else if (player.hideBox) camera.position.y = Math.min(camera.position.y, 0.3);
+}
+function exitAllV28() {
+  player.hideBox = null; player.inWasher = 0; player.dizzyT = 0; washer.spinAngle = 0;
+  endRide(false);
+  if (G.state === 'search') gmBackToPatrol();
+  updateAngerBar();
+}
+if (coinData.owned.kitten) spawnKitten();
 
 /* ================= 目标清单（新手引导三段） ================= */
 const QUESTS = [
@@ -2062,6 +2718,7 @@ function frame(dt) {
   updateProps(dt);
   updateThrown(dt);
   updateBaby(dt);
+  updateV28(dt);
   updateBBQ(dt);
   updateGun(dt);
   // 电视照片轮播（猫吃猫条）
@@ -2081,7 +2738,7 @@ function frame(dt) {
   } else document.getElementById('vignette').style.opacity = 0;
 
   // 交互提示
-  let hint = '';
+  let hint = v28StateHint();   // v2.8：躲 / 骑 / 转 三种状态优先说明
   for (const p of pickables) {
     if (!p.enabled || !p.mesh.visible) continue;
     const d = Math.hypot(player.pos.x - p.mesh.position.x, player.pos.z - p.mesh.position.z);
@@ -2110,6 +2767,7 @@ function frame(dt) {
   if (!hint && !player.dead && Math.hypot(player.pos.x - baby.position.x, player.pos.z - baby.position.z) < CFG.attackRange) {
     hint = '按 <b>F</b> 拍小宝宝（会大哭，奶奶会来打你）';
   }
+  if (!hint) hint = v28Hint();   // v2.8：冰箱 / 垃圾桶 / 纸箱 / 洗衣机 / 扫地机 / 小猫 / 抓家具
   setPrompt(hint);
 
   camera.position.copy(player.pos);
@@ -2120,6 +2778,7 @@ function frame(dt) {
     camera.position.x += (Math.random()-0.5)*shakeAmp;
     camera.position.y += (Math.random()-0.5)*shakeAmp;
   }
+  v28Camera();                 // v2.8：纸箱里压低视线、洗衣机里天旋地转
   if (deathCine > 0) {         // 慢镜头演出：猫瘫倒侧翻、锅跟进画面、爪无力垂下
     const k = 1 - deathCine / CFG.deathCineT;
     camera.rotation.z = k * 0.55;
@@ -2136,6 +2795,13 @@ function loop() {
   frame(dt);
 }
 function updatePlayer(dt) {
+  // v2.8：骑扫地机 / 钻洗衣机 / 躲纸箱时不走自己的路
+  if (player.riding) { rideFollow(dt); return; }
+  if (player.inWasher > 0) { player.vel.set(0, 0, 0); updateSprintBar(); return; }
+  if (player.hideBox) {
+    if (keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD'] || (isTouch && (touchAxes.x || touchAxes.y))) exitBox();
+    else { player.vel.set(0, 0, 0); updateSprintBar(); return; }
+  }
   const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   const r = new THREE.Vector3(f.z, 0, -f.x);
   let ix = 0, iz = 0;
@@ -2162,6 +2828,7 @@ function updatePlayer(dt) {
   const spd = (sprint ? CFG.catSprint : CFG.catWalk) * (player.held ? 0.9 : 1) * (player.crouch ? CFG.crawlSpeed : 1)
     * (isTouch ? Math.min(1, rawLen) : 1);   // 摇杆推一半=走一半速
   if (rawLen > 0) { ix /= rawLen; iz /= rawLen; }
+  if (player.dizzyT > 0) { ix = -ix; iz = -iz; }   // v2.8：洗衣机出来晕头转向，操作反向
   player.vel.x += (ix * spd - player.vel.x) * Math.min(1, dt * (rawLen > 0 ? CFG.catAccel/2 : CFG.catFriction));
   player.vel.z += (iz * spd - player.vel.z) * Math.min(1, dt * (rawLen > 0 ? CFG.catAccel/2 : CFG.catFriction));
   // 防穿模(v2.4)：每步位移 ≤0.2m，100m/s 冲刺也不会穿过 0.15m 的墙和家具
@@ -2195,7 +2862,9 @@ function updatePlayer(dt) {
     const d = Math.hypot(player.pos.x - pr.mesh.position.x, player.pos.z - pr.mesh.position.z);
     if (d < 0.55 && moving && Math.abs(player.feet + (player.crouch ? CFG.crawlEye : CFG.catEye) - pr.mesh.position.y) < 0.5) { pr.fallen = true; pr.vy = 0.5; }
   }
-  // 冲刺体力条(v2.4)：不满时显示，锁定时变红
+  updateSprintBar();   // v2.4：冲刺体力条（不满时显示，锁定时变红）
+}
+function updateSprintBar() {
   const sk = player.sprintLeft / CFG.sprintMax;
   sprintBarEl.style.display = sk < 1 ? 'block' : 'none';
   sprintFillEl.style.width = (sk * 100).toFixed(1) + '%';
@@ -2218,7 +2887,7 @@ function updateProps(dt) {
       if (pr.mesh.position.y <= pr.restY) {
         pr.mesh.position.y = pr.restY; pr.landed = true;
         tone(900, 500, 0.06, 'triangle', 0.1);
-        onCupLanded(pr.mesh.position);
+        onPropLanded(pr);   // v2.8：垃圾桶走扫地流程，杯子/酒杯走抓现行
       }
     }
   }
@@ -2264,9 +2933,17 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   coinData, GUNS, gunItems, buyGun, gunShot, startReload, renderTopPanel,
   toggleHelp, get helpOpen() { return helpBox.classList.contains('open'); },
   isTouch, touchAxes, joy, get paused() { return paused; },
+  get isTouchNow() { return isTouch; }, setTouchMode: m => { touchSave.mode = m; applyTouchMode(); },
+  get touchFold() { return !!touchSave.fold; }, setTouchFold: v => { touchSave.fold = !!v; applyTouchMode(); },
+  updateTouchHud, coarseOnly,
   toast, liveToasts, toastBoxEl,   // v2.0 防刷屏验证用
   get deathCine() { return deathCine; },   // v2.2 慢镜头验证用
   BBQ, bbqFlip, nearStove, stovePan, bbqMeat,
+  fridge, fridgeDoor, fridgeFood, fridgeX, kitX, kitZ, toggleFridge, eatFood, nearestFood, nearFridge,
+  scratches, scratchTargets, scratch, nearScratchTarget, trash, tipTrash, trashTipped, resetTrash,
+  washer, robot, kitten, hideBoxes, interact, interactTarget, nearTrashUpright, nearBox, nearRobot, nearWasher, nearKitten, grandmaSees, grandmaLook, chaseTime, addAnger, grandmaSpeed,
+  updateV28, meow, rideRobot, endRide, enterBox, exitBox, enterWasher, exitWasher, catUnreachable, exitAllV28,
+  furKey, buyKitten, spawnKitten, onPropLanded, updateSprintBar,
   get tvOn() { return tvOn; },
   get shopOpen() { return shopOpen; },
   setLook: (y, p) => { player.yaw = player.tYaw = y; player.pitch = player.tPitch = (p === undefined ? player.pitch : p); },
