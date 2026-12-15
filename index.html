@@ -1523,8 +1523,9 @@ function updateGrandmaCue(dt) {
   G.stepT = G.state === 'chase' ? CFG.stepInterval * 0.6 : CFG.stepInterval;
   const d = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
   const hearR = CFG.stepHear * (night ? CFG.nightHear : 1);   // v3.0 C9：夜里她靠耳朵
-  const vol = 0.22 * Math.pow(1 - d / hearR, 2);   // 越近越响，超出可闻半径静默
-  if (vol > 0.015) { tone(95, 55, 0.07, 'triangle', vol); G.steps++; }
+  const k = Math.max(0, 1 - d / hearR);   // v3.3.1：先钳到 0——原来 (1-d/R)^2 在 d>R 时越远越响，站在长廊里被隔着一整层的脚步「咚咚咚」
+  const vol = 0.22 * k * k;                   // 越近越响，超出可闻半径彻底静默
+  if (vol > 0.015) { tone(95, 55, 0.07, 'triangle', vol); G.steps++; }   // 到长廊后 d≈860 ≫ hearR → 静音、且不再计步
 }
 function hiddenUnder() {   // v2.5：蹲着钻进家具底下（bottom ≥ crawlClear）→ 奶奶够不着；餐桌 noHide 例外
   if (!player.crouch || player.dead || player.feet > 0.2) return null;
@@ -4086,9 +4087,7 @@ function buildHall() {
     homes[i].npc = hall.npcs[i];                                        // v3.2 C2：该户的冰箱 / 电视知道主人是谁
   });
 }
-function hallUnlocked() { return guest.active && guest.doorT > 0.5; }   // 客人串门、前门开着，才出得去
 function goHall() {
-  if (!hallUnlocked()) { toast('前门关着呢——奶奶不许猫乱跑，等客人来了门开着再溜'); return true; }
   if (!hall.built) buildHall();
   player.zone = 'hall';
   player.pos.set(CFG.hallX + 1.7, 0, 0); player.feet = 0; player.vel.set(0, 0, 0);
@@ -4096,7 +4095,7 @@ function goHall() {
   if (player.hideBox || player.inWasher > 0 || player.curtain || player.riding) exitAllV28();
   if (G.state === 'chase' || G.state === 'look' || G.state === 'search' || G.state === 'hunt') gmBackToPatrol();
   showBubbles(false); applyAmbient(); snd.door();
-  toast('你从开着的门缝挤了出去——楼道里空荡荡，101 到 104 的门都敞着', true);
+  toast(guest.active && guest.doorT > 0.5 ? '你从开着的门缝挤了出去——楼道里空荡荡，101 到 104 的门都敞着' : '门缝就够你钻了——楼道里空荡荡，101 到 104 的门都敞着', true);
   return true;
 }
 function goHouse() {
@@ -4354,7 +4353,7 @@ function interactTarget() {   // 提示与执行共用，避免「提示一个�
     else cand.push({ kind: 'fridge', d: dFridge(fridge) });
   }
   if (soup.state !== 'off' && nearSoup()) cand.push({ kind: 'soup', d: Math.hypot(player.pos.x - SOUP_X, player.pos.z - kitZ) });   // v3.2 A
-  if (hallUnlocked() && nearFrontDoor()) cand.push({ kind: 'goHall', d: Math.hypot(player.pos.x - DOOR_X, player.pos.z - 1.4) });   // v3.2 C：门开着就能溜出去
+  if (nearFrontDoor()) cand.push({ kind: 'goHall', d: Math.hypot(player.pos.x - DOOR_X, player.pos.z - 1.4) });   // v3.2 C / v3.3.1：不用等客人串门
   const ms = nearMouse();
   if (ms) cand.push({ kind: 'mouse', d: Math.hypot(player.pos.x - ms.sp.x, player.pos.z - ms.sp.z), ms });
   if (player.held === 'fish' && bribeFish && G.grudge > 0 && G.state !== 'ko' && G.state !== 'sleep') {
@@ -4491,7 +4490,7 @@ function v28Hint() {
     case 'hFood': return '按 <b>E</b> 吃掉<b>' + (t.food.type === 'fish' ? '鱼（冲刺体力回满）' : '牛奶（+' + CFG.milkCoins + ' 🪙）') + '</b>';
     case 'hWasher': return '按 <b>E</b> 钻进 <b>' + t.w.name + '</b> 家的<b>洗衣机</b>（转 ' + CFG.washerSpin + ' 秒，出来晕 ' + CFG.dizzyTime + ' 秒）';
     case 'hRobot': return '按 <b>E</b> 骑上 <b>' + t.r.name + '</b> 家的<b>扫地机器人</b>（' + CFG.rideTime + ' 秒）';
-    case 'goHall': return '按 <b>E</b> 从开着的门<b>溜出去看看楼道</b>（101~104 的门都敞着）';   // v3.2 C
+    case 'goHall': return '按 <b>E</b> 从前门<b>溜出去看看楼道</b>（101~104 的门都敞着）';   // v3.2 C
     case 'goHome': return '按 <b>E</b> 从<b>奶奶家</b>那扇门溜回屋';
     case 'mouse': return '按 <b>E</b> 叼走<b>' + t.ms.sp.name + '</b>的<b>老鼠玩具</b>（收藏 ' + mouseSave.list.length + '/8）';
     default: {
@@ -4982,7 +4981,7 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   furKey, buyKitten, spawnKitten, onPropLanded, updateSprintBar,
   soup, SOUP_X, startSoup, endSoup, nearSoup, drinkSoup, updateSoup, gmActIdle,
   GUEST_TABLE, GM_TABLE, CHAT_MARKS, chatB, showBubbles, updateHost, guestHitByCat, walkGuest,
-  hall, HOME_SP, HOME_KIND, buildHall, goHall, goHouse, updateHall, neighborHitByCat, nearestNpc, hallUnlocked, get inHall() { return player.zone === 'hall'; }, get hosted() { return G.state === 'guest'; },
+  hall, HOME_SP, HOME_KIND, buildHall, goHall, goHouse, updateHall, neighborHitByCat, nearestNpc, get inHall() { return player.zone === 'hall'; }, get hosted() { return G.state === 'guest'; },
   get tvOn() { return tvOn; },
   get shopOpen() { return shopOpen; },
   get keys() { return keys; },
