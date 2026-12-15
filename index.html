@@ -297,7 +297,7 @@ const CFG = {
   angerTimeMax: 0.5, angerSpeedMax: 0.5,     // 满怒气：追击时长 +50% / 追击速度 +50%
   /* ---- v3.3 记仇：怒气管「这一轮追多快多久」，记仇管「追完之后她干什么」，且绝不凭空发火 ---- */
   grudgeKill: 40, grudgeHit: 15, grudgeRaid: 10, grudgeCombo: 25, grudgeComboGap: 6,
-  grudgeCool: 0.5, grudgeHunt: 20, grudgeRummage: 50, grudgeGrab: 50, grudgeCamp: 80,
+  grudgeCool: 0.5, grudgeHunt: 20, grudgeRummage: 50, grudgeGrab: 50, grudgeCamp: 80, grudgeFlee: 30,                      // 30 = 正好一尾上供鱼抵掉，且要压过 grudgeHunt 20 那档的逐秒衰减
   huntT: 18, huntGap: 1.2, huntSpeed: 2.2, windupAngry: 0.85, campT: 20, rummageHold: 25,
   grudgeFish: 30, grudgeSit: 12, grudgeSitStep: 10, grudgeGuestCalm: 10,
   grabT: 1.4, grabHold: 0.72, grabInvuln: 2, fishRestock: 45,
@@ -4093,7 +4093,13 @@ function goHall() {
   player.pos.set(CFG.hallX + 1.7, 0, 0); player.feet = 0; player.vel.set(0, 0, 0);
   player.yaw = player.tYaw = -Math.PI / 2; player.pitch = player.tPitch = 0;
   if (player.hideBox || player.inWasher > 0 || player.curtain || player.riding) exitAllV28();
+  /* v3.3.1：门随时出得去，但从她手里跑掉是有账的——正被追 / 被她翻寻时溜走记一笔，她闲着就是纯串门（不凭空发火） */
+  const fleeing = !player.dead && (G.state === 'chase' || G.state === 'hunt');
   if (G.state === 'chase' || G.state === 'look' || G.state === 'search' || G.state === 'hunt') gmBackToPatrol();
+  if (fleeing) {
+    addGrudge(CFG.grudgeFlee, '奶奶对着关上的门把锅往灶上一墩：「跑？你给我回来！」');
+    G.huntAt = { x: DOOR_X, z: 1.4 };   // 得排在 gmBackToPatrol 之后：它会把 huntAt 清空，她记住的「最后露面」就是这扇门
+  }
   showBubbles(false); applyAmbient(); snd.door();
   toast(guest.active && guest.doorT > 0.5 ? '你从开着的门缝挤了出去——楼道里空荡荡，101 到 104 的门都敞着' : '门缝就够你钻了——楼道里空荡荡，101 到 104 的门都敞着', true);
   return true;
@@ -4102,7 +4108,11 @@ function goHouse() {
   player.zone = 'house';
   player.pos.set(DOOR_X, 0, 1.5); player.feet = 0; player.vel.set(0, 0, 0);
   player.yaw = player.tYaw = 0; applyAmbient(); snd.door();
-  toast('你溜回屋，奶奶还在餐桌边絮叨，没留意你进出', true);
+  /* v3.3.1：账没清就回屋——她接着从门口那处翻起，别指望楼道当免费传送门 */
+  if (G.state === 'patrol' && G.grudge >= CFG.grudgeHunt) {
+    startHunt(true);
+    toast('你刚钻回屋，奶奶已经堵在门边：「回来，咱们把账算清。」', true);
+  } else toast('你溜回屋，奶奶还在餐桌边絮叨，没留意你进出', true);
   return true;
 }
 function nearFrontDoor() { return Math.hypot(player.pos.x - DOOR_X, player.pos.z - 1.4) < 2.4; }   // 屋里的前门
