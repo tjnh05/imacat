@@ -340,11 +340,19 @@ const CFG = {
   guestHitAnger: 35, guestWalk: 4.2,                  // 拍一爪邻居的怒气 / 邻居跟着奶奶走的脚步速度
   chatSwap: 1.6,                                     // 气泡里乱码多久换一条
   /* ---- v3.2 C（门外长廊 / 四户人家 / 抄锅追人） ---- */
-  hallX: 900, hallLen: 120, hallW: 7,                 // 长廊放到 900 开外：奶奶家直接被视锥裁掉；用户放大后 120m 长、7m 宽
-  homeW: 20, homeD: 14,                               // 每户 20×14——比奶奶家小得多，但也不算太小，布置照抄
-  nSpeed: 2.6, nChase: 3.9, nChaseT: 12, nHomeR: 8,   // 邻居溜达 / 抄锅追的速度 / 追多久 / 离家门口多远就不追了
+  hallX: 900, hallLen: 256, hallW: 7,                 // v3.4 C：四户放大到奶奶家那样 60×33，门洞间距拉到 63m，长廊跟着加长
+  homeW: 60, homeD: 33,                               // v3.4 C：每户 = 奶奶家同款面积（houseW×S=60、houseD×S=33），布置照抄但按倍数铺开
+  nSpeed: 1.2, nChase: 4.2, nChaseT: 12, nHomeR: 8,   // v3.4 D：溜达 1.2 / 抄锅追 4.2——和奶奶的 grandmaPatrol / grandmaChase 一模一样；追多久、离家多远不变
   /* ---- v3.2 C2（四户人家把奶奶家那五样交互补齐） ---- */
   homeRobotSpd: 0.8, homeTvBack: 9,                    // 屋里扫地机自己溜达的速度 / 邻居多久把电视重新打开
+  /* ---- v3.4 ---- */
+  openCalm: 30,                        // A：开局 30 秒奶奶不生气（这段时间加怒 / 发火 / 寻仇全按住建，让她先安安稳稳做饭）
+  nGetUp: 2.5,                         // D：邻居被拍倒后「爬起来」的秒数——和奶奶拍倒后爬起来的 2.5s 对齐
+  shotgunMag: 2, shotgunReload: 3, shotgunRange: 12, shotgunAimDot: 0.78,   // F：那把百分百刷的霰弹枪——两发、换弹 3s、射程 12m、扇形好瞄（远宽于手枪的 0.95）
+  koShotgun: 20, shotgunFly: 5.2,      // F：霰弹枪命中 → 打飞 + 晕 20 秒（这 20 秒想干嘛干嘛）；打飞初速 m/s
+  shopEvery: 120, shopStay: 46,        // G：每隔 2 分钟出门买菜 / 门外待 46 秒（回家只走到门口）
+  shopScratch: 2, shopLitter: 2, shopProp: 2, shopAnger: 55,   // G：回家查家务——抓痕 / 散落垃圾 / 打翻物件各到几样算「一团乱」，以及那一团乱值多少怒气
+  moverDelay: 14, moverWork: 6, moverCarry: 9, moverChaseT: 5, moverGap: 75,   // H：抓到一件家具报废后隔多久来人 / 拆装几秒 / 搬出去几秒 / 被拍只追 5 秒 / 两批人最少间隔
 };   // v2.4：客厅/厨房/餐厅坐标放大倍数（卧室 0..3 见方与家具尺寸不放大）
 const S = CFG.houseScale;
 
@@ -414,8 +422,9 @@ function box(w, h, d, m, x, y, z, opts = {}) {
   mesh.castShadow = opts.noShadow ? false : true;
   mesh.receiveShadow = true;
   scene.add(mesh);
+  if (opts.tag) mesh.userData.tag = opts.tag;                                     // v3.4 H：贴个标签，搬家公司按标签收走整件
   if (opts.collide !== false)
-    colliders.push({ x0:x-w/2, z0:z-d/2, x1:x+w/2, z1:z+d/2, top:h, stand:opts.stand !== false });
+    colliders.push({ x0:x-w/2, z0:z-d/2, x1:x+w/2, z1:z+d/2, top:h, stand:opts.stand !== false, tag: opts.tag });
   return mesh;
 }
 
@@ -474,16 +483,18 @@ let doorOpen = 0; // 0..1
 
 /* ---- 家具 ---- */
 // 沙发（可跳上去）
-function sofa(x, z, ry) {
+function sofa(x, z, ry, tint, tag) {                                              // v3.4 H：换新沙发要能换个颜色、也要能被搬走
   const g = new THREE.Group(); scene.add(g); g.position.set(x, 0, z); g.rotation.y = ry;
+  if (tag) g.userData.tag = tag;
+  const sofaMat = tint ? M(tint, 0.92, 0.02) : mat.sofa;
   const t = (mesh) => { mesh.castShadow=true; mesh.receiveShadow=true; g.add(mesh); return mesh; };
-  const base = t(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 0.9), mat.sofa)); base.position.y = 0.475; // 底部留 0.25 净空可钻
+  const base = t(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 0.9), sofaMat)); base.position.y = 0.475; // 底部留 0.25 净空可钻
   const legM = new THREE.BoxGeometry(0.08, 0.25, 0.08);
   for (const [lx, lz] of [[-1.0,-0.35],[1.0,-0.35],[1.0,0.35],[-1.0,0.35]]) {
     const leg = t(new THREE.Mesh(legM, mat.darkWood)); leg.position.set(lx, 0.125, lz);
   }
-  const back = t(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.65, 0.25), mat.sofa)); back.position.set(0, 1.02, -0.45);
-  const a1 = t(new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.6, 0.9), mat.sofa)); a1.position.set(-1.1, 0.82, 0);
+  const back = t(new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.65, 0.25), sofaMat)); back.position.set(0, 1.02, -0.45);
+  const a1 = t(new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.6, 0.9), sofaMat)); a1.position.set(-1.1, 0.82, 0);
   const a2 = a1.clone(); a2.position.x = 1.1;
   const c1 = t(new THREE.Mesh(new THREE.BoxGeometry(1, 0.16, 0.75), mat.cushion)); c1.position.set(-0.52, 0.78, 0.02);
   const c2 = c1.clone(); c2.position.x = 0.52;
@@ -491,10 +502,11 @@ function sofa(x, z, ry) {
   const s = Math.sin(ry), c = Math.cos(ry);
   const pts = [[-1.2,-0.6],[1.2,-0.6],[1.2,0.6],[-1.2,0.6]].map(([px,pz])=>[px*c-pz*s+x, px*s+pz*c+z]);
   colliders.push({ x0:Math.min(...pts.map(p=>p[0])), x1:Math.max(...pts.map(p=>p[0])),
-                   z0:Math.min(...pts.map(p=>p[1])), z1:Math.max(...pts.map(p=>p[1])), top:0.7, bottom:0.25, stand:true });
+                   z0:Math.min(...pts.map(p=>p[1])), z1:Math.max(...pts.map(p=>p[1])), top:0.7, bottom:0.25, stand:true, tag });
+  return g;
 }
-sofa(8*S, 6.4*S, Math.PI);      // 面向电视（电视在北墙）；奶奶看电视坐这里
-sofa(5.2*S, 6.8*S, 0);         // 双人沙发（遥控器摆在旁边）
+sofa(8*S, 6.4*S, Math.PI, 0, 'sofa1');      // 面向电视（电视在北墙）；奶奶看电视坐这里
+sofa(5.2*S, 6.8*S, 0, 0, 'sofa2');          // 双人沙发（遥控器摆在旁边）
 
 // 电视柜 + 电视（北墙）
 box(2.4, 0.5, 0.5, mat.darkWood, 8*S, 0.25, 0.5);      // 贴北墙，z 不放大
@@ -559,7 +571,7 @@ for (const [lx, lz] of [[-0.5,-0.27],[0.5,-0.27],[0.5,0.27],[-0.5,0.27]])
 colliders.push({ x0:6.6*S-0.55, x1:6.6*S+0.55, z0:6.0*S-0.325, z1:6.0*S+0.325, top:0.45, bottom:0.36, stand:true });
 // 地毯
 const rug = new THREE.Mesh(new THREE.CircleGeometry(1.8, 24), mat.rug);
-rug.rotation.x = -Math.PI/2; rug.position.set(6.6*S, 0.01, 6.0*S); rug.receiveShadow = true; scene.add(rug);
+rug.rotation.x = -Math.PI/2; rug.position.set(6.6*S, 0.01, 6.0*S); rug.receiveShadow = true; rug.userData.tag = 'rug1'; scene.add(rug);   // v3.4 H：地毯同样能被换掉
 
 // 书桌 + 电脑（西墙，客厅区；贴墙 x 不放大）
 const deskZ = 5.6 * S;
@@ -655,17 +667,85 @@ box(0.5, 0.45, 0.5, mat.wood, 14.7*S, 0.225, 6.0*S, {top:0.45}); // 餐凳（矮
 
 // ---- 卧室（西南小间） ----
 // 床：1.9(长z)x1.4(宽x)，床头靠北墙
-box(1.4, 0.42, 1.9, mat.wood, 1.5, 0.21, 1.15);             // 床体
-const bedTop = { x0:0.8, z0:0.2, x1:2.2, z1:2.1, top:0.5, stand:true }; colliders.push(bedTop);
+box(1.4, 0.42, 1.9, mat.wood, 1.5, 0.21, 1.15, { tag: 'bed1' });   // 床体（v3.4 H：抓烂了会被搬家公司整张收走）
+const bedTop = { x0:0.8, z0:0.2, x1:2.2, z1:2.1, top:0.5, stand:true, tag: 'bed1' }; colliders.push(bedTop);
 const mattress = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.16, 1.84), mat.white);
 mattress.position.set(1.5, 0.5, 1.15); mattress.castShadow = true; scene.add(mattress);
 const blanketM = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.1, 1.2), mat.blanket);
 blanketM.position.set(1.5, 0.56, 1.45); scene.add(blanketM);
 const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.14, 0.36), M(0xf5e6c8, 1));
 pillow.position.set(1.5, 0.62, 0.45); scene.add(pillow);
+[mattress, blanketM, pillow].forEach(m => { m.userData.tag = 'bed1'; });   // v3.4 H：床垫被子和枕头跟床一起走
 box(1.4, 1.0, 0.1, mat.darkWood, 1.5, 0.5, 0.15);           // 床头板
 box(0.8, 1.9, 0.5, mat.darkWood, 2.6, 0.95, 0.4);           // 衣柜
 const nightstand = box(0.4, 0.45, 0.4, mat.wood, 0.45, 0.22, 1.9);
+/* ---- v3.4 E：东北角再隔出三间房（第二卧室 / 厕所 / 洗澡间）。
+   占地板块 x 47~59.85、z 0.2~14.6，门洞全开在朝客厅那面（西墙 x=47 与南墙 z=14.6），
+   巡逻点、寻仇点、作息站点、抓痕家具都在板块以西或以南，不会被新墙隔断。 ---- */
+const RM = { x0: 47, x1: HW - 0.15, zA: 0.2, zM: 7.75, z1: 14.6 };   // 三间房的边界（卧室二 / 卫浴夹层 / 南墙）
+{
+  const wt = 0.15, gh = 1.5;                                          // 墙厚 / 门洞宽
+  // 西墙（三间房共用，留两个门洞：卧室二 z 4.0~5.5、厕所 z 9.6~11.0）
+  box(wt, WH, 4.0 - RM.zA, mat.wall, RM.x0, WH / 2, (RM.zA + 4.0) / 2, { noShadow: true });
+  box(wt, WH, 9.6 - 5.5, mat.wall, RM.x0, WH / 2, (5.5 + 9.6) / 2, { noShadow: true });
+  box(wt, WH, RM.z1 - 11.0, mat.wall, RM.x0, WH / 2, (11.0 + RM.z1) / 2, { noShadow: true });
+  // 卧室二南墙（整条）
+  box(RM.x1 - RM.x0, WH, wt, mat.wall, (RM.x0 + RM.x1) / 2, WH / 2, RM.zM, { noShadow: true });
+  // 卫浴南墙：厕所那段整条，洗澡间留门洞 x 55.0~56.5
+  box(52.9 - RM.x0, WH, wt, mat.wall, (RM.x0 + 52.9) / 2, WH / 2, RM.z1, { noShadow: true });
+  box(55.0 - 52.9, WH, wt, mat.wall, (52.9 + 55.0) / 2, WH / 2, RM.z1, { noShadow: true });
+  box(RM.x1 - 56.5, WH, wt, mat.wall, (56.5 + RM.x1) / 2, WH / 2, RM.z1, { noShadow: true });
+  // 厕所 / 洗澡间 隔墙
+  box(wt, WH, RM.z1 - RM.zM, mat.wall, 52.9, WH / 2, (RM.zM + RM.z1) / 2, { noShadow: true });
+  const lp = new THREE.PointLight(0xffe3b8, 5, 16, 1.9); lp.position.set(53, 2.6, 3.8); scene.add(lp);
+  const lp2 = new THREE.PointLight(0xdfeaf0, 4, 12, 1.9); lp2.position.set(53, 2.6, 11.2); scene.add(lp2);
+
+  /* 卧室二：床 · 床垫被枕 · 床头板 · 衣柜 · 床头柜台灯 · 地毯（床面可站，跟主卧同一套数） */
+  box(1.7, 0.42, 2.2, mat.wood, 57.7, 0.21, 1.5);
+  colliders.push({ x0: 56.85, x1: 58.55, z0: 0.4, z1: 2.6, top: 0.5, stand: true });
+  const mattress2 = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.16, 2.14), M(0xf2efe6, 0.9));
+  mattress2.position.set(57.7, 0.5, 1.5); mattress2.castShadow = true; scene.add(mattress2);
+  const blanket2 = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.1, 1.35), M(0x3f6b8c, 0.95, 0));
+  blanket2.position.set(57.7, 0.56, 1.95); blanket2.castShadow = true; scene.add(blanket2);
+  const pillow2 = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, 0.38), M(0xf5e6c8, 1));
+  pillow2.position.set(57.7, 0.62, 0.62); scene.add(pillow2);
+  box(1.7, 1.0, 0.1, mat.darkWood, 57.7, 0.5, 0.42);                 // 床头板（贴北墙）
+  box(0.9, 1.9, 0.55, mat.darkWood, 48.4, 0.95, 1.5);                // 衣柜（西北角）
+  box(0.45, 0.5, 0.45, mat.wood, 55.7, 0.25, 0.9);                   // 床头柜
+  { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.4, 8), mat.metal); st.position.set(55.7, 0.7, 0.9); scene.add(st);
+    const sh = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.19, 12), M(0xffdca0, 0.7)); sh.position.set(55.7, 0.98, 0.9); scene.add(sh); }
+  const rug2 = new THREE.Mesh(new THREE.CircleGeometry(1.5, 22), M(0x5d7a8c, 0.96, 0));
+  rug2.rotation.x = -Math.PI / 2; rug2.position.set(53.4, 0.011, 4.6); rug2.receiveShadow = true; scene.add(rug2);
+
+  /* 厕所：马桶（水箱 + 便池 + 圈盖）· 洗手盆 + 镜子 · 小地垫 */
+  box(0.62, 0.78, 0.24, M(0xe8eef2, 0.55, 0.12), 48.4, 0.39, 14.0);   // 水箱（贴南墙）
+  box(0.66, 0.42, 0.62, M(0xe8eef2, 0.55, 0.12), 48.4, 0.21, 13.2);   // 便池
+  { const seat = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 6, 14), M(0xf6f8fa, 0.5, 0.15));
+    seat.rotation.x = Math.PI / 2; seat.position.set(48.4, 0.44, 13.2); scene.add(seat); }
+  box(0.9, 0.14, 0.5, M(0xdfe6ea, 0.5, 0.15), 51.6, 0.78, 8.2);       // 洗手台
+  { const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.11, 14), M(0xf6f8fa, 0.45, 0.2));
+    basin.position.set(51.6, 0.9, 8.2); scene.add(basin);
+    const tap = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 6), mat.metal); tap.position.set(51.6, 1.02, 8.02); scene.add(tap); }
+  const mir = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.9), M(0xbcd4e2, 0.2, 0.7));
+  mir.position.set(51.6, 1.72, RM.zM + 0.09); scene.add(mir);         // 镜子（挂隔墙北面上）
+  const mat1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.02, 0.55), M(0x8a5f52, 0.98, 0));
+  mat1.position.set(48.6, 0.011, 10.6); scene.add(mat1);              // 门口地垫
+
+  /* 洗澡间：浴缸（缸体 + 缸沿 + 水面）· 花洒立杆与喷头 · 毛巾 · 防滑垫。东墙那扇窗正好在浴缸上方 */
+  box(2.4, 0.52, 1.3, M(0xeef3f6, 0.5, 0.12), 56.6, 0.26, 8.55);      // 浴缸（贴北墙，正好在东墙那扇窗底下）
+  { const rim = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.06, 1.06), M(0xdfe8ee, 0.4, 0.2));
+    rim.position.set(56.6, 0.55, 8.55); scene.add(rim);
+    const water = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.02, 0.94), M(0x6fa8c8, 0.15, 0.5));
+    water.position.set(56.6, 0.5, 8.55); scene.add(water); }
+  { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 8), mat.metal);
+    pole.position.set(56.6, 1.0, 7.95); scene.add(pole);
+    const head = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.11, 0.07, 12), M(0xcfd6dc, 0.4, 0.4));
+    head.position.set(56.6, 1.94, 8.2); head.rotation.x = 0.35; scene.add(head); }
+  const tw2 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.5, 0.05), M(0x9fc4b8, 0.95, 0));
+  tw2.position.set(59.5, 1.35, 8.4); tw2.rotation.z = 0.06; scene.add(tw2);   // 挂毛巾（东墙）
+  const mat2 = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.02, 0.6), M(0x4d6f96, 0.98, 0));
+  mat2.position.set(55.7, 0.011, 11.4); scene.add(mat2);              // 防滑垫
+}
 // 纸箱（头盔候选点）
 const box1 = box(0.7, 0.5, 0.7, mat.box, 2.55, 0.25, 2.5);
 const box2 = box(0.6, 0.45, 0.6, mat.box, 15.2*S, 0.225, 9.6*S);   // v3.3：两只纸箱要能被奶奶掀开
@@ -847,12 +927,21 @@ function makeGun(type) {
     const grip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.15, 0.07), M(0x4a3524, 0.8));
     grip.position.set(0, -0.08, 0.06); grip.rotation.x = 0.32;
     g.add(slide, grip);
-  } else {
+  } else if (type === 'ak') {
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.08, 0.44), M(0x8a5a2b, 0.7));
     const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.3), dark); barrel.position.set(0, 0.005, -0.36);
     const mag = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.15, 0.08), dark); mag.position.set(0, -0.1, -0.04); mag.rotation.x = 0.55;
     const stock = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.2), M(0x8a5a2b, 0.7)); stock.position.set(0, -0.005, 0.32);
     g.add(body, barrel, mag, stock);
+  } else {
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.3), M(0x6b4a30, 0.75, 0.05)); stock.position.set(0, -0.02, 0.26); stock.rotation.x = 0.08;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.085, 0.3), M(0x33383f, 0.45, 0.6)); body.position.set(0, 0, -0.02);
+    for (const s of [-1, 1]) {
+      const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.66, 10), M(0x2b2f36, 0.4, 0.7));
+      tb.rotation.x = Math.PI / 2; tb.position.set(s * 0.032, 0.012, -0.5); g.add(tb);
+    }
+    const pump = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.07, 0.17), M(0x6b4a30, 0.75, 0.05)); pump.position.set(0, -0.03, -0.32);
+    g.add(stock, body, pump);
   }
   g.traverse(o => { o.castShadow = true; });
   return g;
@@ -971,7 +1060,8 @@ function setHeld(type) {
   heldMesh = null;
   if (type === 'pan') { heldMesh = makePan(1.1); heldMesh.rotation.set(-0.4, 0.5, 0.2); }
   if (type === 'cleaver') { heldMesh = makeCleaver(); heldMesh.rotation.set(0.3, -0.6, 0); }
-  if (type === 'pistol') { heldMesh = makeGun('pistol'); heldMesh.rotation.set(-0.12, 0.12, 0); }
+  if (type === 'shotgun') { heldMesh = makeGun('shotgun'); heldMesh.rotation.set(0.02, 0.24, 0); heldMesh.scale.setScalar(0.9); }   // v3.4 F
+  else if (type === 'pistol') { heldMesh = makeGun('pistol'); heldMesh.rotation.set(-0.12, 0.12, 0); }
   if (type === 'ak') { heldMesh = makeGun('ak'); heldMesh.rotation.set(-0.08, 0.06, 0); heldMesh.position.set(-0.04, 0, -0.12); }
   if (type === 'mop') { heldMesh = makeMop(); heldMesh.scale.setScalar(0.85); heldMesh.rotation.set(-0.55, 0.25, 0.12); }
   if (type === 'fish') { heldMesh = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), M(0xb98b5a, 0.6, 0.3)); heldMesh.scale.set(1.8, 0.55, 0.85); heldMesh.position.set(0.02, -0.03, -0.16); }
@@ -981,7 +1071,7 @@ function setHeld(type) {
   badge.style.display = type ? 'block' : 'none';
   badge.textContent = type === 'pan' ? '手持：平底锅' : type === 'cleaver' ? '手持：菜刀（一次性）'
     : type === 'mop' ? '手持：拖把' : type === 'fish' ? '手持：一条鱼（放到奶奶脚边压火）' : '';
-  if (type === 'pistol' || type === 'ak') refreshGunHud();
+  if (isGun(type)) refreshGunHud();
 }
 
 /* ================= 输入 ================= */
@@ -1112,7 +1202,7 @@ tbtn('tbHide', () => { touchSave.fold = !touchSave.fold; applyTouchMode(); });
 const tbVis = { tbReload: null, tbThrow: null, tbBbq: null };
 function updateTouchHud() {   // 用不到的键直接消失：换弹只在持枪时、甩出只在拿东西时、烤肉只在开烤后
   const want = {
-    tbReload: (player.held === 'pistol' || player.held === 'ak'),
+    tbReload: isGun(player.held),
     tbThrow: !!player.held || thrown.length > 0,
     tbBbq: BBQ.active || nearStove(),
   };
@@ -1230,10 +1320,13 @@ const G = {
   shoutT: 5, shout: null,                     // v3.0 A3：喊猫倒计时 / 当前这句（提示条显示用）
   slipT: 0, slipCD: 0,                        // v3.0 B5：踩碎片打滑剩余秒 / 冷却
   guestChatT: 0, hostPhase: '',                // v3.0 C7：奶奶陪客人聊天的剩余秒（期间不追不打）；v3.2 B 待客走到哪一步了
-  patrolPts: [ [13*S, 4*S], [10.5*S, 5.8*S], [8*S, 4.2*S], [5*S, 5.5*S], [4.5*S, 2.5*S], [8*S, 8.6*S], [13*S, 8.6*S], [16.5*S, 5*S] ],
+  calmT: CFG.openCalm,                          // v3.4 A：开局这段时间她压根不生气（加怒 / 发火 / 寻仇全按住）
+  shopT: CFG.shopEvery, shopPhase: '', shopBack: 0,   // v3.4 G：每隔 2 分钟出门买菜 / 出门走到门口 / 回家查家务
+  flyT: 0, flyX: 0, flyZ: 0, koShot: false,     // v3.4 F：被霰弹枪轰飞的剩余秒与方向 / 这一觉是不是枪打出来的
+  patrolPts: [ [13*S, 4*S], [10.5*S, 5.8*S], [8*S, 4.2*S], [5*S, 5.5*S], [4.5*S, 2.5*S], [8*S, 8.6*S], [13*S, 8.6*S], [14.5*S, 6.0*S] ],   // v3.4 E：最后一站从 (49.5,15) 挪到 (43.5,18)，那儿新盖了三间房
 };
 function chaseTime() { return CFG.chaseGiveUp * (1 + G.anger / 100 * CFG.angerTimeMax); }   // v2.8：怒气越高追得越久（v3.1 起哭声只取 min(chaseTime, babyCryCap)）
-function addAnger(n) { G.anger = Math.max(0, Math.min(100, G.anger + n)); }
+function addAnger(n) { if (G.calmT > 0) return; G.anger = Math.max(0, Math.min(100, G.anger + n)); }   // v3.4 A：开局冷静期一律不加怒
 /* ---- v3.3：记仇。怒气是「这一轮的火」，记仇是「这笔账还没算」；只在有缘由时涨 ---- */
 function addGrudge(n, why) {
   if (G.guestChatT > 0) { toast('客人拉着奶奶说话，她顾不上搭理你这只猫', true); return; }   // 客人在场：这一笔先不涨
@@ -1255,7 +1348,7 @@ function calmGrudge(n, msg) {
 function grudgeTier() { return G.grudge >= CFG.grudgeCamp ? 3 : G.grudge >= CFG.grudgeRummage ? 2 : G.grudge >= CFG.grudgeHunt ? 1 : 0; }
 function windupT() { return CFG.grandmaWindup * (G.grudge >= CFG.grudgeCamp ? CFG.windupAngry : 1); }   // v3.3：死仇举锅更快
 function grandmaSees(x, z) {   // v2.8「被抓现行」：醒着 + seeDist 内 + 在她视野锥里
-  if (G.state === 'ko' || G.state === 'sleep') return false;
+  if (G.state === 'ko' || G.state === 'sleep' || gmAway()) return false;   // v3.4 G：买菜期间家里没人看她
   const dx = x - grandma.position.x, dz = z - grandma.position.z, d = Math.hypot(dx, dz);
   if (d > CFG.seeDist * (night ? CFG.nightSee : 1)) return false;   // v3.0 C9：夜里她看不清
   if (d < 1.2) return true;
@@ -1266,7 +1359,82 @@ function grandmaSpeed() {
   const base = G.everKO ? CFG.grandmaChaseKO : CFG.grandmaChase;   // v2.4：未击倒 5 / 被击倒后 7.2
   return base * (1 + G.anger / 100 * CFG.angerSpeedMax);           // v2.8：满怒气再快 50%
 }
+function startShop() {
+  G.state = 'shop'; G.shopPhase = 'toDoor'; G.shopBack = 0;
+  toast('奶奶拎起空菜篮子：「家里没葱了，我买趟菜。你把家看好——」她斜了你一眼', true);
+  tone(560, 780, 0.2, 'sine', 0.16);
+}
+function houseMess() {   // v3.4 G：奶奶回家查的那本账（水渍是她自己拖的，不算猫头上）
+  const scratchN = scratches.length;
+  const litterN = (trash.tipped ? 1 : 0) + trash.litter.length;
+  const fallenN = props.filter(pr => pr.fallen).length;
+  const bad = [];
+  if (scratchN >= CFG.shopScratch) bad.push(scratchN + ' 道抓痕');
+  if (litterN >= CFG.shopLitter) bad.push('满地的垃圾');
+  if (fallenN >= CFG.shopProp) bad.push(fallenN + ' 件打翻的物件');
+  return { n: bad.length, bad, scratchN, litterN, fallenN };
+}
+function updateShop(dt) {
+  gmParts.handPan.visible = false;
+  const door = { x: DOOR_X + 0.35, z: 1.45 };
+  if (G.shopPhase === 'toDoor') {
+    const dx = door.x - grandma.position.x, dz = door.z - grandma.position.z, dist = Math.hypot(dx, dz);
+    if (dist < 0.6) {
+      G.shopPhase = 'gone'; G.shopT = CFG.shopStay;
+      grandma.visible = false;
+      frontPivot.rotation.y = -1.5; snd.door();
+      toast('前门砰一声关上——奶奶出门买菜 ' + CFG.shopStay + ' 秒，这屋里现在你说了算', true);
+      return;
+    }
+    gmWalk(dx, dz, dist, CFG.grandmaPatrol * 1.9, dt); gmFace(dt);
+    return;
+  }
+  if (G.shopPhase === 'gone') {
+    G.shopT -= dt;
+    frontPivot.rotation.y += (-1.5 - frontPivot.rotation.y) * Math.min(1, dt * 4);   // 门一直半开着
+    if (G.shopT <= 0) {
+      G.shopPhase = 'back';
+      grandma.visible = true; grandma.position.set(DOOR_X + 0.1, 0, 1.1); grandma.rotation.x = 0;
+      G.faceYaw = Math.PI; snd.door();
+      toast('钥匙响了一声——奶奶买菜回来了', true);
+    }
+    return;
+  }
+  /* back：先跨进门槛，再站到客厅当中环视一圈，然后结账 */
+  const tx = DOOR_X + 1.9, tz = 3.4;
+  const dx = tx - grandma.position.x, dz = tz - grandma.position.z, dist = Math.hypot(dx, dz);
+  frontPivot.rotation.y += (-1.35 - frontPivot.rotation.y) * Math.min(1, dt * 3);
+  if (dist > 0.45) { gmWalk(dx, dz, dist, CFG.grandmaPatrol * 1.6, dt); gmFace(dt); return; }
+  frontPivot.rotation.y += (0 - frontPivot.rotation.y) * Math.min(1, dt * 2.5);
+  G.shopBack += dt;
+  G.faceYaw = Math.atan2(kitX - grandma.position.x, kitZ - grandma.position.z);
+  gmParts.head.rotation.y = Math.sin(G.shopBack * 2.2) * 0.8;                       // 左右扫一圈
+  gmFace(dt);
+  if (G.shopBack < 2.6) return;
+  gmParts.head.rotation.y = 0;
+  const m = houseMess();
+  G.shopT = CFG.shopEvery; G.shopBack = 0; G.shopPhase = '';
+  G.wp = Math.floor(Math.random() * G.patrolPts.length);
+  if (m.n) {
+    G.calmT = 0;                                                                     // 她亲眼看见了，开局那份好脾气到此为止
+    G.state = 'patrol';
+    toast('奶奶把菜篮子往地上一摔：「' + m.bad.join('、') + '！我让你看家！」——平底锅警告', true);
+    addAnger(CFG.shopAnger); addGrudge(CFG.grudgeRaid, '奶奶越看越来气');
+    aggro();
+  } else {
+    G.state = 'patrol';
+    toast('奶奶进屋转了一圈，居然没挑出毛病：「嗯，猫还算乖。」');
+    G.anger = Math.max(0, G.anger - 25); calmGrudge(20);
+  }
+}
 function updateGrandma(dt) {
+  if (G.state === 'shop') { updateShop(dt); return; }   // v3.4 G：出门买菜这条线单独走
+  if (G.calmT > 0) {
+    G.calmT -= dt; G.anger = Math.max(0, G.anger - CFG.angerCool * dt * 2);
+    if (G.calmT <= 0) toast('奶奶在灶台前哼起小曲——她这会儿心情正好', false);
+    else if (G.state === 'chase' || G.state === 'hunt') gmBackToPatrol();   // v3.4 A：兜底——不管哪条路让她冒火，冷静期内一律按回巡逻
+  }
+  if (G.state !== 'ko') G.shopT -= dt;   // v3.4 G：买菜表全局走（追人、看电视也算在这 2 分钟里），但只有站定干活时才会真出门
   if (player.zone === 'hall' && (G.state === 'chase' || G.state === 'look' || G.state === 'search' || G.state === 'hunt')) gmBackToPatrol();   // v3.2 C：猫出了门，追击就地作废
   gmParts.handPan.visible = (G.state === 'chase' || G.state === 'hunt');   // v3.3：寻仇时锅也端在手里
   gmParts.broom.visible = (G.state === 'sweep');   // v2.9：只有扫地才拿扫把；不扫时把手臂摆回原位
@@ -1301,15 +1469,27 @@ function updateGrandma(dt) {
   if (G.state === 'patrol' && G.grudge >= CFG.grudgeCamp && G.campT > 0) { startHunt(false); return; }     // v3.3：死仇 → 直接到卧室门口等
   if (G.state === 'ko') {
     G.koT -= dt;
-    grandma.rotation.x = Math.min(Math.PI * 0.45, grandma.rotation.x + dt * 4);
+    if (G.flyT > 0) {                                   // v3.4 F：先被轰出去这 0.7 秒——沿弹道倒飞打滚，撞墙由 resolve 挡下
+      G.flyT -= dt;
+      const st = new THREE.Vector3(grandma.position.x + G.flyX * dt, 0, grandma.position.z + G.flyZ * dt);
+      resolve(st, 0.4, 0, 0.05);
+      grandma.position.x = st.x; grandma.position.z = st.z;
+      G.faceYaw = Math.atan2(G.flyX, G.flyZ);
+      const damp = Math.max(0, 1 - 3.4 * dt);            // 初速 = 射程 × 3.4、阻力 3.4/s ⇒ 正好倒飞 CFG.shotgunFly 米
+      G.flyX *= damp; G.flyZ *= damp;
+      grandma.rotation.x = Math.min(Math.PI * 0.45, grandma.rotation.x + dt * 9);
+    } else {
+      grandma.rotation.x = Math.min(Math.PI * 0.45, grandma.rotation.x + dt * 4);
+    }
     grandma.position.y = -0.1;
     if (G.koT <= 0) {
-      grandma.rotation.x = 0; grandma.position.y = 0;
+      grandma.rotation.x = 0; grandma.position.y = 0; G.flyT = 0;
       gmParts.head.rotation.y = 0; gmParts.head.rotation.x = -0.12; G.sitting = false;
       // 定稿修改：爬起来不巡逻，抄锅报仇追击
       G.state = 'chase'; G.t = chaseTime();   // v2.8：怒气越高，报仇追得越久
       snd.grandmaUp();
-      toast('奶奶爬起来抄起平底锅追你了！', true);
+      toast(G.koShot ? '奶奶在地上躺了整整二十秒，爬起来脸都是黑的：「小猫咪，你今天死定了！」' : '奶奶爬起来抄起平底锅追你了！', true);
+      G.koShot = false;
     }
     return;
   }
@@ -1375,6 +1555,8 @@ function updateGrandma(dt) {
         target = { x: grandma.position.x, z: grandma.position.z };   // 原地干活（下面的移动块自然跳过）
         if (G.actT <= 0) { nextAct(); G.faceYaw = rt.face; }
         else { G.faceYaw = rt.face; gmActIdle(rt, dt); }
+        /* v3.4 G：每隔 shopEvery 秒出门买菜一次——只有站稳在站点上才走，别半途撂下锅 */
+        if (G.shopT <= 0) { if (G.calmT > 0) G.shopT = 20; else startShop(); return; }
       }
     }
   }
@@ -1505,7 +1687,8 @@ function updateEat(dt) {
   grandma.rotation.y += (() => { let d = G.faceYaw - grandma.rotation.y; while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI; return d * Math.min(1, dt*8); })();
 }
 function aggro() {
-  if (G.state === 'ko') return;
+  if (G.state === 'ko' || G.state === 'shop') return;
+  if (G.calmT > 0) { G.anger = 0; return; }          // v3.4 A：开局不生气
   if (G.sitting) standUp();                 // v2.8：看电视被惹毛先起身
   G.state = 'chase'; G.t = chaseTime();     // v2.8：怒气越高追得越久（怒气 0 时仍是 chaseGiveUp）
   gmParts.head.rotation.x = -0.12;
@@ -1582,10 +1765,10 @@ function catAttack() {
   const facing = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   const toG = new THREE.Vector3(grandma.position.x - player.pos.x, 0, grandma.position.z - player.pos.z).normalize();
   const inFront = facing.dot(toG) > 0.4;
-  const hit = G.state !== 'ko' && gd < CFG.attackRange && inFront;
+  const hit = G.state !== 'ko' && !gmAway() && gd < CFG.attackRange && inFront;   // v3.4 G：她买菜去了，那一爪拍的是空气
   const weapon = player.held;
   const prevState = G.state;
-  if (weapon === 'pistol' || weapon === 'ak') { gunShot(); return; }   // 枪械：远程开枪
+  if (isGun(weapon)) { gunShot(); return; }   // 枪械：远程开枪
   if (weapon === 'cleaver' && hit) consumeCleaver();
   const bd = Math.hypot(player.pos.x - baby.position.x, player.pos.z - baby.position.z);   // v2.6：打到小宝宝 → 大哭
   const toB = new THREE.Vector3(baby.position.x - player.pos.x, 0, baby.position.z - player.pos.z).normalize();
@@ -1595,6 +1778,13 @@ function catAttack() {
     const vd = Math.hypot(player.pos.x - guest.x, player.pos.z - guest.z);
     const toV = new THREE.Vector3(guest.x - player.pos.x, 0, guest.z - player.pos.z).normalize();
     if (vd < CFG.attackRange && vd > 0.01 && facing.dot(toV) > 0.4) guestHitByCat();
+  }
+  /* v3.4 H：拍搬家师傅——两人一起追，但只追 moverChaseT 秒 */
+  for (const c of movers.crew) {
+    if (c.state === 'gone') continue;
+    const cd = Math.hypot(player.pos.x - c.x, player.pos.z - c.z);
+    const toC = new THREE.Vector3(c.x - player.pos.x, 0, c.z - player.pos.z).normalize();
+    if (cd < CFG.attackRange && cd > 0.01 && facing.dot(toC) > 0.4) { moverHitByCat(c); break; }
   }
   /* v3.2 C：长廊里那几户——拍一爪子，她在屋里抄起平底锅追你 */
   if (player.zone === 'hall') {
@@ -1617,7 +1807,13 @@ function catAttack() {
   }
 }
 function knockDownGrandma(prevState, weapon) {
-  G.state = 'ko'; G.koT = 2.5; G.everKO = true;
+  const sg = weapon === 'shotgun';                                  // v3.4 F：一枪轰飞、晕 20 秒，这 20 秒屋里全是你的
+  G.state = 'ko'; G.koT = sg ? CFG.koShotgun : 2.5; G.everKO = true; G.koShot = sg;
+  if (sg) {
+    const ddx = grandma.position.x - player.pos.x, ddz = grandma.position.z - player.pos.z;
+    const dd = Math.max(0.01, Math.hypot(ddx, ddz));
+    G.flyT = 0.7; G.flyX = ddx / dd * CFG.shotgunFly * 3.4; G.flyZ = ddz / dd * CFG.shotgunFly * 3.4;
+  }
   addAnger(CFG.angerGain);   // v2.8：打她也是惹她，爬起来追得更久更快
   addGrudge(CFG.grudgeHit);  // v3.3：拍一记跑不掉
   questDone(0); if (weapon === 'pan') questDone(1);
@@ -1749,12 +1945,12 @@ function takePickable(best) {
   } else {
     if (player.held) dropHeld(true);
     player.held = best.type; best.enabled = false; best.mesh.visible = false; best.inFridge = false;
-    if (best.type === 'pistol' || best.type === 'ak') {
+    if (isGun(best.type)) {
       player.gunAmmo[best.type] = GUNS[best.type].mag; player.reloadT = 0;
     }
     setHeld(best.type); snd.pickup();
-    if (best.type === 'pistol' || best.type === 'ak') {
-      toast('端起' + GUNS[best.type].name + '！瞄着奶奶按 F 开枪，R 换弹');
+    if (isGun(best.type)) {
+      toast(best.type === 'shotgun' ? '端起霰弹枪！瞄着奶奶按 F——一枪把她轰晕 20 秒' : '端起' + GUNS[best.type].name + '！瞄着奶奶按 F 开枪，R 换弹');
     } else if (best.type === 'cleaver') toast('叼起菜刀（一次性，用完就没了）');
     else if (best.type === 'mop') toast('叼走拖把！比爪子长，拍奶奶也好用');
     else if (best.type === 'fish') toast('叼起那尾鱼！走到奶奶跟前按 E 放到她脚边——她记你仇的时候这招好使');
@@ -1886,7 +2082,8 @@ function respawn() {
   // 拥有的枪重置回货架并补满备弹
   if (coinData.owned.pistol) spawnGunItem('pistol');
   if (coinData.owned.ak) spawnGunItem('ak');
-  player.gunAmmo.pistol = 0; player.gunAmmo.ak = 0; player.reloadT = 0;
+  spawnShotgun();                                                    // v3.4 F：死了也回第二卧室床脚躺着，永远刷得出
+  player.gunAmmo.pistol = 0; player.gunAmmo.ak = 0; player.gunAmmo.shotgun = 0; player.reloadT = 0;
   setHeld(null); player.held = null;
   player.soupT = 0; if (soupBadgeEl) soupBadgeEl.style.display = 'none';   // v3.2 A：重生不带 buff
   player.grabT = 0;                                                        // v3.3：兜底（被拎着时不会死）
@@ -1895,7 +2092,7 @@ function respawn() {
   if (grandma.position.x < 4 && grandma.position.z < 4) {
     grandma.position.set(8*S, 0, 4.5*S);
   }
-  if (G.state === 'ko') { G.koT = 0; }
+  if (G.state === 'ko') { G.koT = 0; G.flyT = 0; }
   if (G.state === 'watch') { standUp(); G.state = 'patrol'; G.tvTimer = 0; }
   exitAllV28();   // v2.8：重生后从纸箱 / 洗衣机 / 扫地机器人上下来
   // 20% 重刷五级头
@@ -2039,9 +2236,13 @@ const GUNS = {
             spot: [fridgeX - 0.2, 0.12, kitZ - 0.18], rot: 0.9, desc: '弹匣 5 发 · 换弹 2s · 瞄奶奶按 F 开枪' },
   ak:     { name: 'AK47', cost: CFG.akCost,     mag: CFG.akMag,     reload: CFG.akReload,
             spot: [fridgeX + 0.06, 0.13, kitZ + 0.22], rot: Math.PI / 2, desc: '弹匣 20 发 · 换弹 1s · 火力全开' },
+  /* v3.4 F：这把不卖——每局百分百刷在「第二卧室」床脚，一枪把奶奶轰飞、晕足足 20 秒 */
+  shotgun: { name: '霰弹枪', cost: 0, mag: CFG.shotgunMag, reload: CFG.shotgunReload, shopHidden: true,
+            spot: [55.55, 0.16, 2.95], rot: 1.15, desc: '双管霰弹 · 2 发 · 轰飞奶奶，她晕 20 秒任你折腾' },
 };
+const isGun = t => t === 'pistol' || t === 'ak' || t === 'shotgun';   // v3.4 F
 const gunItems = {};                 // type -> pickable
-player.gunAmmo = { pistol: 0, ak: 0 };
+player.gunAmmo = { pistol: 0, ak: 0, shotgun: 0 };
 player.reloadT = 0;
 function spawnGunItem(type) {
   const g = GUNS[type];
@@ -2084,14 +2285,14 @@ function buyGun(type) {
 function refreshGunHud() {
   const badge = document.getElementById('weaponBadge');
   const type = player.held;
-  if (type !== 'pistol' && type !== 'ak') return;
+  if (!isGun(type)) return;
   const g = GUNS[type];
   badge.textContent = g.name + ' ' + player.gunAmmo[type] + '/' + g.mag +
     (player.reloadT > 0 ? '（换弹中…）' : ' · R 换弹');
 }
 function startReload() {
   const type = player.held;
-  if ((type !== 'pistol' && type !== 'ak') || player.reloadT > 0) return;
+  if (!isGun(type) || player.reloadT > 0) return;
   const g = GUNS[type];
   if (player.gunAmmo[type] >= g.mag) { toast('弹匣是满的'); return; }
   player.reloadT = g.reload;
@@ -2103,22 +2304,26 @@ function gunShot() {
   if (player.reloadT > 0) { toast('换弹中…'); return; }
   if (player.gunAmmo[type] <= 0) { toast('没子弹了！按 R 换弹'); startReload(); return; }
   if (G.state === 'ko') { toast('奶奶已经躺了，别浪费子弹'); return; }
+  const sg = type === 'shotgun';                                   // v3.4 F：霰弹枪——射程短、散布大、动静最响
+  const rng = sg ? CFG.shotgunRange : CFG.gunRange;
+  const adot = sg ? CFG.shotgunAimDot : CFG.gunAimDot;
   player.gunAmmo[type]--;
-  tone(1400, 80, 0.13, 'square', 0.4); tone(320, 60, 0.22, 'sawtooth', 0.25);
-  cameraShake(0.02, 0.12);
+  if (sg) { tone(900, 45, 0.3, 'square', 0.5); tone(180, 45, 0.5, 'sawtooth', 0.34); }
+  else { tone(1400, 80, 0.13, 'square', 0.4); tone(320, 60, 0.22, 'sawtooth', 0.25); }
+  cameraShake(sg ? 0.05 : 0.02, sg ? 0.3 : 0.12);
   const gd = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
   const facing = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   const toG = new THREE.Vector3(grandma.position.x - player.pos.x, 0, grandma.position.z - player.pos.z).normalize();
-  const hit = gd < CFG.gunRange && facing.dot(toG) > CFG.gunAimDot;
+  const hit = gd < rng && facing.dot(toG) > adot;
   const bd = Math.hypot(player.pos.x - baby.position.x, player.pos.z - baby.position.z);   // v2.6：开枪打中小宝宝 → 大哭
   const toB = new THREE.Vector3(baby.position.x - player.pos.x, 0, baby.position.z - player.pos.z).normalize();
-  if (bd < CFG.gunRange && bd > 0.01 && facing.dot(toB) > CFG.gunAimDot) babyHit();
+  if (bd < rng && bd > 0.01 && facing.dot(toB) > adot) babyHit();
   const prevState = G.state;
   if (hit) {
-    toast(type === 'ak' ? '哒哒哒——命中！' : '砰！命中！');
+    toast(sg ? '轰——！奶奶被霰弹整片掀翻，眼一翻昏了过去！' : type === 'ak' ? '哒哒哒——命中！' : '砰！命中！');
     knockDownGrandma(prevState, type);
   } else {
-    toast('砰——打空了！奶奶回头瞪了你一眼');
+    toast(sg ? '轰——散弹钉在墙上，奶奶偏身躲过！' : '砰——打空了！奶奶回头瞪了你一眼');
     if (prevState === 'patrol' || prevState === 'watch' || prevState === 'eat') aggro();
   }
   if (player.gunAmmo[type] <= 0) startReload();
@@ -2130,7 +2335,7 @@ function updateGun(dt) {
     if (player.reloadT <= 0) {
       player.reloadT = 0;
       const type = player.held;
-      if (type === 'pistol' || type === 'ak') {
+      if (isGun(type)) {
         player.gunAmmo[type] = GUNS[type].mag;
         tone(600, 1000, 0.08, 'square', 0.15);
         toast('换弹完成');
@@ -2159,7 +2364,7 @@ const shopListEl = document.getElementById('shopList');
 const furSwatchesEl = document.getElementById('furSwatches');
 function renderShop() {
   document.getElementById('shopCoins').textContent = coinData.coins;
-  shopListEl.innerHTML = Object.entries(GUNS).map(([type, g]) => {
+  shopListEl.innerHTML = Object.entries(GUNS).filter(([, g]) => !g.shopHidden).map(([type, g]) => {
     const own = !!coinData.owned[type];
     const can = coinData.coins >= g.cost;
     return '<div class="gd' + (own ? ' own' : '') + '"><span><b>' + g.name + '</b> 🪙' + g.cost +
@@ -2218,6 +2423,22 @@ addEventListener('keydown', e => {
 applyFur(furSave.sel);
 renderTopPanel();
 for (const t of ['pistol', 'ak']) if (coinData.owned[t]) spawnGunItem(t);
+/* v3.4 F：霰弹枪不走商店——每局百分百摆在第二卧室床脚，进门就能看见 */
+let shotgunItem = null;
+function spawnShotgun() {
+  const g = GUNS.shotgun;
+  if (shotgunItem) {
+    const it = shotgunItem;
+    it.enabled = true; it.inFridge = false;
+    it.mesh.position.set(...g.spot); it.mesh.rotation.set(0, g.rot, 0); it.mesh.visible = true;
+    if (!pickables.includes(it)) pickables.push(it);
+    return it;
+  }
+  const it = addPickable('shotgun', makeGun('shotgun'), g.spot[0], g.spot[1], g.spot[2]);
+  it.inFridge = false; it.mesh.rotation.y = g.rot;
+  shotgunItem = it; return it;
+}
+spawnShotgun();
 let cupsFallen = 0, blockTime = 0, underT = 0;
 function onPropLanded(pr) {
   if (pr.kind === 'trash') { trashTipped(pr.mesh.position); return; }   // v2.8：垃圾桶
@@ -2347,6 +2568,16 @@ function babyPickTarget() {
 /* 真实婴儿哭声：Wikimedia Commons《Baby long wanting cry》（PDSounds / natalie，公有领域，无需署名）
    截取两声最响的哭（9.30~12.45s、13.75~15.80s）拼成 5.2s 循环片段，单声道 22.05kHz MP3 */
 const BABY_CRY_B64 = 'SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYyLjMuMTAwAAAAAAAAAAAAAAD/83DAAAAAAAAAAAAASW5mbwAAAA8AAADKAABTKQAFCAoNEBIVFxocHyEkJikrLjAzNTg6PT9CREdJTE5RU1ZYW11gYmVnamxvcnR3eXx+goSHiYyOkZOWmJudoKOlqKqtr7K0t7m8vsHDxsjLzdDS1dfa3N/h5Obp6+7w8/X4+v0AAAAATGF2YzYyLjExAAAAAAAAAAAAAAAAJARRAAAAAAAAUykYP99fAAAAAAAAAAAAAAAAAP/zQMQAEhB+KLLCRgAFJEFfToxNsAQVJhML5Xzp/EpuZIHHQ6lB9BOXUNAkTlLDmXL5Pn+BCbMIvhE/WAwIA3p9+UKF2UAOUJu98hwwTOHOgT3kMgTVCkklttuttgAKhFt/3R4l3unv//NCxBIUIaaeXkGGxvfNQMmDQJ5sO1VPD8uWyadtPnU1Kv/ZDenef6WfuVdH8yrmosQHAcakHnNSEzw7qSpxNTjQRFTpcDua7/1epVtVyB7luZqEsi40KzLprL5c4g0xsZ1CiTPShjGm//NAxB0Tcb5UNNpECMiobvZ/mmOVDatVF/t0/zKylRRJWSkE5mFHLaUoDra2z2FZuAQVDoiao99V9VHo9yEx5ckZ6mF/U8XFhdefpJikk9y/j3VWtfzsztmjw/UEIxIBDz3LKp8Jrdb/80LEKhFYfjwDWxAAqvJaO/kbc8375dH7Oqrf/JMGtI0J1X2HUqSx6g4DmXovgKqi534cdwAjTFye6g1k558ZjyXEbkiM2BqzwGAcgFd3xxoJgPBBiEN/9bswZbH0WRu/+KXMC6Q4R5//80DEQCNz0nABmqAB638VMeR3haemVyv/+tM+zpkMHZNhQAgYjSkJz//7ffzhmTI+hkDRIghWy2Lk//+3+3ybKYzgpQd6aZEy4XyDlA0PFcin//////5XTm4+AvtUcalJtf+e8d6jsf/zQsQNF3HOoFXZaABTYiXdPS3HGtf3jjVXiwbqJo3WtnA/GJ411+Yl0KgWVdtSRFDnm6N/TMS6NBq3/MS43+kiol3Vr1rMTUqbxoTfySm+sV9R4/6vnQn1iJAv3D4sAMq4lbg5WfeLWv/zQMQLFwJqqZx+FGz2v7sBroUAt4W+4a/v16AeTgKhC5A26sIwW7f3MApBC9mM+YA4O/QxXlATNdDDx+f4jXf+5xA/89DXHU/8+9/To/8/UmoreMR/+jjBcHDfKABWwKmLbW0W0DLN//NCxAoWy17uXlAF4mVmopGI7TcuPSFqBcH52vqUezGm6MQj4Bkls9Op4kDXR6fTOfNOdS48LnIhhiPdzHnaOrTzjTnvp6NnOrsQhYAx0z2/XW9eun+7NSdDsedI41W+pZBRp3u2toCx//NAxAoWo0MCfmrFCjyB9VBuTxOrJppdeS+tn8ciicdaZvJu4lvJYf23f/8odm+j//qrAxlPOciEVCWvdXV0E2p6f7d/SlvVnpee6w4tWVGO7V/55Gf//vVeHKKZdTUE0FFaHNoJZOb/80LEChXputpcaA2CJqtvEOGtFVRko3Z4/idbV+omhznU/9MeyatkHq0mRatl7V2ztFOxo637ZDXtlpc0IxjBBGDOHFSz1tbVBBL3PkCyV5Qim1qaHuqUOUtaMIDButFcMTai5i3WB9H/80DEDhOpsso6asUmf0Fpa2WPopNTr6o/q93udGSRMsmpE7lp7/r//tbZsrqCP51RUBEeJRdkP/T0RaCI0UCYjDQIgElDJDfTEnTos129kxl2/Rz7ATgYZzI6P7eNI36mPPbHwb/T6//zQsQaE9Gy6lxrBUJxAQsD16/kQInK7reZ1MhCdnVf/7+iz3cKd11pmFgg8SzQsjxJ1OJEYkQCINppetP/2dLPS9V6AMhTPROaAV88xsXDE87YzjdumlqXTDO9Cv47xB0mcopHyoFg3//zQMQmE2mG3lxqBSr//mMeifMNf/7cvzT2jGlvYLCa4Cak6JZ+iVOW2lQz8y/nGI5X629CGCATAAGL0EI6PqsZ7revgZImj3d8WfZIioAlDzo3yEGC3IyjVQQITQVp/qSBcBpyMp9O//NCxDMUSPrDGnyUpLoERyLuDIOn4wx/1KcXckiOLmiY5yAg5v12fsrhxdW+wwgJJ2raQgIGyaOw94P+BIa7W7YXbXRO6OFYDmTh0cHw+FcRYLQUIBYsYn3oEsnv/i4aM/z80k/vuVLf//NAxD0TYcLyfnmUCvqT7v9PvQtmKXf//rW1MODldZDQCzsSoDoMM5ZH8VAH6JbVZkDtPt/VJwycnLPqZkxPjAOFv61EwLA2dvoxoLhJQ/7OgmANr7tUbiAi7Or3RBwSRsf/oz/9EY7/80LEShQyVtpaO07W+ncovnB3oZq1DAzi5xEugQAo0bILbGsPT3M6vUFT0p9wzbIhwjKSQfA6AuFK/+ggBFKf5b/xMASQTevMAJKH/8p/9P/q//VC35zwJ9ZH+VRiMeLiqp6nlA0m+Mj/80DEVRNaUvJ+ao6aLgA6qr21tz5AgcpyO22y3kSV6/XCYJNJA3Y8cQMAO4N0pq/2JIMrM76ukTU/+cHMSjf6hPjR//Q/+v/6Sf/mP4kd1G2eC3/zwfp+9UhJJujZCoAi97HzwOkE9f/zQsRiFCJS8n5q2hpAzWciP40AHwgN7Gf+8Yd0uOpFa5wm9eWXwjgCBCf7IBMDQ//KCHJ/+oFUnrr5QQwhy/T4+Lcz9UM/8iB/ypD7vnfv/B8VeyJio5GawtBT7REBQBqUBvPZLYvh6v/zQMRtFvoi8n5b1QaQmzj6/X18/K5DIiFwuJ9kDYWoAVBviJRKZypM2KRVATgbVG+3etSZUDhk+fqY78xGOHYtPqSoGQgMOA0U/64eDjf6B5n/5lJ/oYBhou7U+cVD52/5PT1Kx1////NCxGwdKy7eXnxK+/9WYXPfbgyhIlhwA4CNOgAFAKKS1IzMWUqo6FuSJ01LWmgjMR+CGyTRHo+z/QFpSWpdnuoJkg/+kVhzjTdn+iJwt/1LOBtCUKWpdSnqTFiU/95JDnS/3TE+GQm7//NAxFMgQzbG/pNXHClrc+0fgMINwzei1Kos48dIsEH8Uxk3bicmfumTzExNE9dvddd8Qz//hsyhXQuagRgu2pECBC/rcBjcoML+QkEbUDWKSa1+kwNaPlk1/8XtYFwC9sABOMaOIAD/80LELR2zLtJceFsivAylLq7sO8BumrrUtfqGIYq+vTLgDGDKUEmVoopuXA5h9n/rH8nL/6xiOl661LHuHsjGzL9kyoYg7XU/+aEt/6CD/+r/3UYBL7K6wyAzStoHAFCH40NI+6SBE9f/80DEEhhjJuZcW07edtl9OzoUrVN1HERwgQMXkjNM1TRpGLj4Eqe/6xB0Ev+dHU+/65NCdgD6QUlIem50C5H/qI4tN/6EDf+olll/6ig47/lSTv/qn/0//KEvUSqbYxAFJuiYOCCG9v/zQsQLFtpa7nxT1QZCM2QmEoCgfa3zjcVws6futWAHjFtBc1artqI/VMwXwav/wNgUize3IAaBDfzZjgQm/88LgWjv6KC+NTf/Pb/nj8lN/0ICENeTPeoNf/CLvVW+tVAJJmiQWDJJZ//zQMQLFxqK6nxr2wZ0VOz1jUHPSpd2TrD6jZ3/arh3CVtqdHu4skA5RDiYF9Nf9ZOBXS66/VqE0av9ahiBcSj/qQGENf+mO9Fv+ml/1nSD/7ExJ/+5qj6g96m/b8Qq31WYBSd4wHgS//NCxAkWouLyfDPaSjFbuRceof55b8aJemxysaPb1OA2yVeG0HMctcpMTgbwZGb9Z0QQBeNqb60Hc4Vr/1Ihvv/2EzKP/rf/1//clP/kmv/zNH/oG5SNv9RiUj3lPpq+uZAFJ1aI2P3W//NAxAoWeuLqfHwVQqP9Rd1zgsw1Ea0GNCpJunwbuv/v/4zBCJadc3UPb3llCQYQkL5hmUm/0CLX23D9P+gED/9QXX/9i//qW/8gIf/QCo6/7iBL/+Myb/yqfX8r31WUTOZoyCoFhPz/80LECxcTQu5+Y07e/67nVsEobdO7/Xo3Mwdz1Jt9AFu5qfGUfMC+JIAlxVX/rUJIHpq/rjWQv+sQg73/5FCfGy/+Kn/8q3/igl/4QCSn+o+Ac//QSf/Qd/+n0+Pkld8lUJTq/IgOBAX/80DEChXTPvZ+a9si+p715wgtQ63WoaQRgsmpsaN6hRZ8ZOs1XJC4AUoSRX+6IBJFRf21udYRJCXv0zNxmMv+ofyi3/nv/X/+bv/5T/+e/9iSQ/8fFf//+dRVvgcZb81IMFEJMu/lAf/zQsQNFZra5lox2hbJax6OirGIB4mlSBt8d4NtJcuIG5xi4YBQB//7KAfUW3rSdCBTHHapb0jQgF49/41r/+e/86e/8nks/+xmXP/WR3/6jFv+s//9av8nmJEnfMguASkWqGt6WVDz1P/zQMQSFaLe+n5r2yKVjJbrGoN/036yQCRJ7LR9mLZSAswDeN/+4GpPtp5sCXPe1GcEOHdH/qJEhN/0z3/rb/zv/0CD/6Zg//THs//UWfu9QZq6o5AMoepBi8b9aV8nEfUy60XpiKeg//NCxBYU6trmemvbIrR+Tg8Np5DWeP29NgCQRLf6zgA8qdV7V0QGYmtCtNbTwgg5H/6hof/yv/5W3/jO3/cmFH/2I3/rPf/P/T9NaHYnqs23KHxRHUpab6jolxH6KNbJRZkttRbxNwsW//NAxB4Tuq7+/GvFgvfph+Cdof6yTCW/7wkYQ1wnv9xoEaEf5xC//n/+If/2/9C/+QW3/OBjf+BjfJHvX9ZXdjimuWwEHKSVtuHvX6JL0In/EpbdGGEv6Skz3gbQ8f9YaALb/8QUJf//80LEKhRTNub8e0q+6gwof86EkH/+MH/+IAn/iQp/4DCn/h4H/6ioP/7C//lJ/6f+oxPkKt/lqY7fQAcClFDXVlRBqBOH+jLV1hVfuzdAdFn16ME4BJn/8yA+gCEmgm7aaCxYhOzb2sv/80DENBPKqvJcU0VKUSQ7/9Bb/+N/8v/oDf/wTf+GJ/4Zvn/v9Rr1Vb/Fqo9bUQop+zzj2eLyP8VFy5kaQsGdbofH8Jc/oqU61Q/grxff/WKBp/UggFEyfZbIsOMTAwb/ceCSH/DN///zQsQ/FELa9lxbRN6CT/wj/+cb/3G/84zf8GT4k+jeyaFPzNAHGKVrN1CqF2TrdVSasYV+/rRDYfLTpdUyKQOkK02/1qBvCMpU37zjRa/9WEYAcz/iMC4JE/5Sf+5X/0MH/6lCj+YCX//zQMRKFApS9lxpxYYv8FP3+o+qiadIc0S/9GE6DFyc9tLQ5nxBGHS71N3bYXb29UTYoYVEwG5Mc5Lj+EyAVzRf/SArm61fQuFSV/WqECS//kQbX/6ALf+n/1/+DT/4n/5f/gv/q//q//NCxFQVM0cTHmNE3hqJhlhzVc31ZUgF4o7uYdUPA9SccqXWoOv3/ktYiP02ujbnRZlPREiRBYN/rhIHWv1KrFUof61BhBVI/84EjV/1E5v/t/9P/1k1//Mk//UbN/1Oafb9FZtDEAQi//NAxFsVWusXHlPbBvQTH3coIH2S0Mxlf02WtSqC2P2/JMo46xgh6nhiHgWsfBkt/1h7el613BwmbfooQcY8W/1GY8Ff9Rf/8TN/4QEv+ig8f/wIHP/z2/9CLvK/Ut9HVEhiZog4Uzb/80LEYBVq5uJyW07eumx564dw5jXotRfC1v3/GlPEMTRpcnUQ2xFBof84DVFnEHWVTylrtMxyn/5wQqtD/jlkRV/ym3/oVv+or/4cv/ghm/7DN/4v9nyFrcc6gUT94wAqDS10VTNwuAX/80DEZhUq5vJ8bAVSPNZTa0BYft6kIFAP2h2Zn552CWCgmgyf+o8Kz/9Y7f+mTAoB5/6mH0eH/sUX/6jL/zMrT/1Tpo/+m5fb/UpNv+mdS+Afrd6tlNDi6FAKBBd9/Khkuip9JaDh0P/zQsRsFbLm7x5TGyBhUHWg/1ikbZicTMDc2GkFEEjQ/1PAFjjuc/VSgVhs/+GYFf/gZW/0DFZ4F+f+IXeFj3gL4eI+JvmQWXlkeHN0v+Ngug3LXqTfxUDjap9V4YCH2Td+cBe9FNxevf/zQMRxE/G7An5qhWamXQwCmAq7/rGuGhN195QJH/rDUx2/+R47v/KBEf+tf/1v/6jX/zNL/1Fb/zBH/1m3/UgbfIJoc2hjU53pQCgZtbm1WRAs33bRSh2E79N/QEj8RdTxXpsAQgV5//NCxHwVqzcHHm4nIrof1FELjl/t3UQ4T4h9qjoW5Jxv/Sb/mRp+c+Q9Rn5D4E9QJ/DnlgJVvpOMDKHYQDhQPTdNaVLKiHpIHdS7i+9Sf5MCQIvVnMQoPSCBgagWxv9AzAMEtatPZM44//NAxIETSbsHHmvjIi1DorV5uOQlh0/8iln/nH/84n/6jH/5e/+S//yf/6ir/6m/7KPKa5cGQCDZEAJD6nyh6HQpw72WqOgjhgujN54MvnClat0PuZMABbf9ANEn/QK5b/xJA5/4xBT/80LEjhYbPup8axsif+RArf/nAq/8oC0Wt/UJI7/1BdCn/8hG//kS/EP11YIlmGc4wAYJTvbwrgeeeVIrTpgQtVE+YBWfabGpiamwPAWD/86C1kGtXXWwUNn9qQ+kmUf/lH/zNL/5B///80DEkRTK3tcaU9UgMB6t/0C4//MCUNv+gk3/QIK/8gr4md6ZYYtbQADQYkpdc9bKxgmrfSW0XB69nfx+CkbSPOySRNA1AA3Nl/1GIJAj2+VSAKUbdfffxeCRoC//Cf/xX/4m3/hTf//zQsSYFLMO5lxTRT7nHf+FDv/GP/4xv/v79YTDz9aCF2FqusAHGG3jSLRlIvqpQ/B76Kb+McCA+uupgKcE0/+sKAAwTRPfYxZwcqKtW6llMX3/7D9/8lv/lD/1jvb/x2//Hue/8nIP///zQMShFbs+7l5ry4Iyb/zB//K11YlkWM9f/kgHgNAztr4r/EUIe2K0UpOFd9E6lXYD+NaTVpNWs4AqQDcNXR27DGAFM+ylrUqqNYJGbIr10UVBQgRv+gA//Bf/v/8n/0/+X/4T/+N///NAxKUUSzriXAgaAvo37riIP61oczdSQ4uoA+GmZiGouKQQ6Kyos6L6en9Y+h7N8kC7VPDWCXBMlz/k8HEQF7dSaAURKHv1LE0Bn/8MT/zN/5X/9yN/3EE/4IWf/hTE/4UQO8b96mj/80LErhZzPwr+W0q+dTdiVJuaIwMW5tN8RVjwMfZNS3nkCSuYb/4dEqU+OzP4LhAZmsXAJMY/8xLoIBmd+vYnp/6lmg83/2WPB//Rf/1N/60/+pzT/uo+h4lBj4Sd62h2R2RUq7NAOBT/80DEsBSa1wMcO0TanT3ZSlibCV9k+jRBnINNSvWmIIKWYZjOlMyLk3goJuGv/zMG0eq9a0jcHkOJkP6xxhOv+skxln/+omH/kfq+r93oD3lw98PfG8PHsq/NEQFBSf6Sng+BK+122P/zQsS4FMKHAxxb2wZthEtpW8mBOjbPKNlG1MHAFoKX/TAL4lJ5l6lLqLAdOb/E4C0Vv6gvGj/8fJfEz/KHvJhrxMCvqE3pd/4gJmBzWK87tQQsGp5bY1hTPRdWtSw6BlQugklXiwDgR//zQMTBFLnDCx5r2yJK96weAMkwTZf0A7gXxTQ23swLxsz92WTCVNP/UWf/Jj/+j/8zb/z3/ytv/L7f+dd5d3qqmhmhhjkIBguttvEIB2p2ipEcXd0HfqJwoNvVqRApgTb/6hBQdh5///NCxMkT+br+XkNO1tSxNA5Ri/T0i6CGEpV/x+C9mzf7iT/6BO//ULN/zQ3/6gc3/URG/8cd6Pl637nUkOJYAFkM68tXb4tAYbCrm95DhOZ+pb/L4dCW80J4i5sQwlxmAHgbMSH+sxDZ//NAxNUUUtb6/AgaAkd77/OCkRxv/YdQEI/8MBv/qGO//K//gxH/hQhP+okW/+GB/FRB4id5J9WbxyhiIbugAAoJDPvMVWiq0CIkNmstBNRWDqdtvoh+fJEcxxaJWVAlQMMbX/1EsIv/80LE3hSi1uJcO07eX9hLEUv9CqBdt/0Bx7fygYF/+oejT/xGDdX/yYFZb/kAUBdv9Sv/1b/7/+w2epQoYDCroAIhT+9tr88hQJfYnF1ZygDlatB/pB/fQJ5mhLhIAlwEqFmh/rJQJdX/80DE5xaKqvJ8XAS+X9mE1JRn6t1sGZ/+kGyU7/SUBrM/6hJEX/2CcFOSv/sB9f8wmBZG//UiJ//IT/h36Xh1RnFDqaMguATEqvSSZKiHYN96SlspzLI/q9aIVApNHpEyhq2AuoIrhP/zQsTnF0NC2x5LVHygqf/MCbCsbrRa2uiNFX+o6IIkm3+oVgVMz/500/9av/mT/+TJv/5kSf/qMm/6yYb/zJv/MXW7R5BMZUZAOBCLtrIX9gFYHkfkvQoM9MVnoLT+4dihgXIJsfxmTP/zQMTmGALi0xpbVNySFmASRkIt/6pPBCDSj6rqCpFD/WoPw3If6icFOe/7Ej/8rW/+szG9/+mTv/ciIf+db/zjf+pP/5q6eYdIY0Ot62C4Ez+tSrXLImwHQY8nsj3+wBZb0PVHwbc6//NCxOEX40b7HmvhIlBI3STHqAzBPwLo3/40gBPjYgXutLRH8RJ/+8phDGv/KhGCi/+cKiO3/t/6kf/qDGf/ov/sX/0BHd474pW/ydRI6lSIWJJUTyR81zouBWoMTjZaqz+IL7/yWNMh//NAxN0X60rifDMaQrvvBwhzSIWOpLh0CFBkb/UTwKAeSNffkVf+tIQUU3/1iwHu//WOZ//M2/86Wf+ssb/rL3/yYl/5V/+eZX/OrWiHR1JTq2NBY2tSkEWNkRlA/PmW+1LgFPhrb/j/80LE2Bda6wceW0T+oWiTwDS5AP5SEBSB2TQUlL/xD0P2zEL+f/5iE2GR6uxOCLCVv/rHaYO8SO9Jz5zyrvUBPUFT/rOepQmISHJDq6tgKjmbE9pksvD1CwayKTJLQxjECtD72DhaNI3/80DE1hdzSu58a9sGN4oIyEsRmqBLEp/3GKCkH0etfOheC1v11jtBGDz/1k4RhD/x9GR/6k//rb/1J//Sf///5k3/kka/+o2ZeYdYc1Sd5GU6FtVOVos5cDfammpS1I5UL1Bz/qcyEf/zQsTTFWHC/xxq2paiBJQzQTSVMI7hLTZv7ogwp9f5kOd/+iLECiFikP47hxv/0SRJBv/J/8wkv/DF/+5P+6f/sT/QM4i/xWGrSREHH2xdEpNFgCifmL9pzIN9xpEaPo388FJN2T7ZkP/zQMTZF3NXAx5r2yIojT/yREUaf+E1CaFF/81CBDmHFL6+YkA//1sRn/6jFL/5W//UZDnd4lOeoh9b/ERNaGMVqitqQAMAcGSoelyt8lAZffVZd6IBURNxks/fGgOG7fuXAKYMhv/0//NCxNYWAysPHmhF4gB0l9V6vmAnP+yjAGMIU2Qb13QVf/UZ/+Oixv/E7/+gYb/0I//T/8x/+hojInmWWHNEjetouijsgeMnpHQszWUk0aLJY0CYoIJP6rCyLHZmXUpGVCFKP/YOWDuP//NAxNoU8mbuXAoaFqLIO3k8TJkv9BAAIkr/6kwst/oQCFU3/qAt/wgk3/qK+IH/f9PrJgrVaIc4YjOrYmFlO6o34nYBAFq9Bj3aoVDR1q/THYFVPQsBfEwHcTjglJLFwDoME/+gYBv/80LE4RWrNu7+Q07eqX18YAGiy3+QBIBtMff1GYNost/QwMB6j/56Hf+U/88jKHuoEXesKeIG/FmJdldjRM/rILoFqaLZknZJR0QYJGlSSTd1LrCfntT+pMGA01aYTolZ3oaHSABwIwD/80DE5hXKYxMeaoWmmKC/3mwDHLEDa9bagoDZ/61CwEpU/+gLyv/M2/9f/6P/zR//ON/6yk//n/yXxCp5dkZiVb2rQUwIBrd0GvYY4nT33ajjw9HziQUwtUmBBBcTUrTI6AUoMBs/+v/zQsTpF3Ja/xxbVLqMwLnf6PghmfR2eA4s//EAcn/Kp/9v/t/8UJ/4mFv/UoUf/y3/1f9eONV6c0dQIOXYAAgNUqTMzo1CxBsLupSkkNIChvrf6goV5vGGd+oWENE+Fw0/7BpEoTs2jf/zQMTnF5rrCx5r2yKnRiJv/dEG6r/rJcbUFfasZx0/8fCtD/uE6MH6u6xgx4v/UkI4dP/UUf/m//1f/OMqaIY2YkOtogAoDn2y3pdwUBq1tbPgsdTfXJg34mhSIpKKJMWQOkG8FVSb//NCxOMVW0cPHmqPZuu4+hqVT9WsTU3f/UTg57/6yaPA/4lf5Z3iUn5U59vxI70u9aPXaYZGYzOrqyA4Mf2vAnhzSTHcIHP90zrN6fQuR9XWr64+BneDMJgPBZAHeFYMKwLxv/4EqGAS//NAxOkYi0bTHmvbIPoI1BpJBb3bTTUSYGouJ9vRDlCd//LX/8V/8g//oLP/4X/yhhBP/Et8FPklaHc3YiObo0CoFKuQcq0VkAGZzs6q1YqiIer7IwqSMlSWPksQDIY4Vx0EqLdX+Yj/80LE4RP5jwMeQppy7AT0un0e3JoPJs/7SaPACWl7/WYiSH/+5NHz/0TF/+pI3/6SQ0N/0kih/7pt/1JL/9ExP/Qqv+WxS8jJAEHfZilmIgDRAH/Vefl9VyFY0/Ff7+ADaxpNzd01nEz/80DE7Rhi7v8ee0T+aRFN/zMKtV/piPITfS1piv/6xNH/7mAyW/6jQ//2Mzn/y83/maP/1//v/5gOw/6gxWiGV3JFraxgKBH2Z60h/DuPN6bOcTrG6nZf0y8OUD82YBV42jqBBM0AOv/zQsTmGQsm+x4amk4bf+Hcou3+TRZJo/qWmHNFdFWv2EDEx/8zHU0+GfiH5d33fZ9Py6p5hUZiRL2jQLoGtQLPgpFxoBYnrWWip6guj0WbzriWBLLgoxSMBtDIXQ+AS8IAJCaO38wClf/zQMTdFasm7l4y2noVo+/E3NW/qWXAVRS/5gKKX/USNv+Yf/W//qKD/+Zot/1FE74mPeXATOXG1WhlRlJDraMAuA89JE2SZJSAYgWaTGCk1OnwnepaXssGBLJaI07YFKuWgoggxWQ///NCxOEUCccLHoMbIl1FIOX3f11DIKb9zpYDiB3Hlf4pgtr/+bf/Pr/8s/+ooM3/WWv/cpt/5Zd5d/w0v0dQTObogAoG9DHXCuBE9zWtOwpPX0cJQJPULErob+aMUIQQb//MC+CPJueQ//NAxOwYCrcDHgmaBlLUpVhlFFv61BiKP/WRB/f/zT/1mL/+dNf/l//5n/+f+tnznw5VtrNMCGXEABA6Lv2tPTUAkgYrag2qutgNLcwz/jFYw9Rg8U2wpU/VAqR3AQM+3+dAvSmt/6z/80LE5hd64vsea+MiOpu/68TYov/zIW3/nC00/6zgc9/9Y7RLy3/rFws/6y6PP/1G/1u/+Ch4VFZhM5uiALoVEbc0aHv7xk9AF2JuaHjcCBv3L7v09//8aF3Sv5PCwPWdhzFCSCHC9P//80DE5BSKuvZ+U9si1KNQBKNqGud3E1I6/1qWPgrv/zgnL/+T2/9Zt/6jn/rLW/86bf+DEN/1DG/85X/4QTV5iVdyRL3jRUwZLoJLSGGMgfgZz7OtdGrHd7euIKb6YQR1IBMEAqgSD//zQsTsF3q62nxb2yLkr/qUcBlPIavrKn/8TQvP/yIh/51L/1of/Of/J6Lf9Z//1mrf+d/B34ZVaYZWYkOt2iC4L30w2VzWxgiKRdp6kUkaw+lOt3+xwTt49x7pm5IjOOQJOICCEDw/uv/zQMTqGRtK9x57RVrH4HWMIYIJbL5iXEP+ZD6PP/pGZm/iUGPWA/nvKgmz0hnrCoY8s35fyKpphUZTNK+rQLgLqge0B2PgTVqvZ7hyQ4mrX7MMcRo/ErGGEamJLkYQIawKwcL/fYng//NCxOAU0ucTHmsbIrFTNU69MkxGxk/1LcrDnP/nB6CXP/rMy+Uf/TSf/1P/03LvrB70FPqO/D301XiIRmIzvaQgKikbXtA+YEJkLEKqfNqZ1u8DDsrt9hCl/BuC8LcepkXgwh+FUMhr//NAxOgWiZcHHjPaRv6kgSE9fV6xNEm/qMQMACKKTP16xDBzyV/6gDf+R//Qb/4zf+n/1b/7f/b/0FEVeXZGYlS9s0E6Dr9Jx2tsuFoDyv3OnbyC88ud/9CKM/SLnGmYG9VDvRBYq/7/80LE6BdKWwceCZoGoNoeCv0qIOITk82vUuZCkv/pCbG//mRZ/9//r/+ZFn/qM39Yb+j6flV7lRhgE/0QAEMfw8/bKiTAFb6fP0n4YYoz8Yh5//1FO0lFeN0nzxbunEUf5MAyiAv/kwX/80DE5hdTSwMee0Te5T+rnBlGn9qwSpt/5OC8N/rOCBDZ/3HaE4b+mxWF1GW/74W4cZv/zo4H/9E//6k//mTfQh/VkEjraIhB2kBh62A2F889m1SgNhNr9GOBTkjcS7nAiAomgN0bbf/zQsTjFTKLCx5b2yLqqOhNjyCuvzcYE1/rUOwTE1b/MDE1/6i4m3/W7f9bJP/zMGvLs+SqdhEIACKQAx34YlWJ2AaI0PVuiqplIATver6gmZRwJsA8CejLEsIY+BVxUEi/+6ghTyv08P/zQMTqGasi0xxb2sy6o/9QRYZCTf0xUEii/+LIFvNv+iBgFw91NzoHUSgw696JdA5l//QHaOA8ht+SSm/51f/q7196RRYqaGVGYVWt6wC+EdTpp0pmKgbrUrLRQQxs0FI+dYBsiLRi//NCxN4TklL+fFJbIihzheVEQwNyoIAOJ3/ohgC7oTZ9NaClhalf0SZBxl3/WiLAhL/8f/6//Cf/Yf/43/qJb/yf/TKXMyNgRaqJhldyVb/rSUoaK+fOLajWyTIRufVt7tbFsTvopex0//NAxOsbU0bGdESabw0EthdQ9n0S6olRDAfBbP/0ga03XtvMANNb+yBkv/4GEv/Knf+o2f/qXO/8UEv/Qt/8v+e+j6a/NRRI6lZAWBv7ozLNqH8Sp6d3ZtYLD19DwWg0WQAaDYoVEoX/80LE2BdTQwMeaIfPwBUJwn/9BeA8SGGtzNAbiT/oBoxv+Mh//6jT/1FUn/6jFv/Ihbf1H/mfi30fLbtjTAiqRkAGA1Wz2UhEwfgFQ01n2cygFIaT0M9JCCWrUJUeHZdUELSbg/f+dDT/80DE1hVytw8ee07WoX9XJERH9kll4J2h/zgskv/Kl/+snN/1juPf9NMdW/7GnxT93wP8PN65UAkjdoAOgBqdvexuNAd0M6p1K1Cet39zABnhwvHYanzh1zQK8Cukj/QNQIoY4T50nf/zQsTbFHpW7nwzVFJtzLUUTX+tyYGgOL/UgPguv/2Nv/QOo/9A0Nf/OmT+IA97gL4nAvw91gQQoqK5Wm56gAFAkh6fcOgECPsqvd3CsAFY/rR8wC2Gy/8zE/BWC+ye91DMCuAiPUT5iv/zQMTlFXqG5n5T2yLj5/7ioIQV/0Ipf+gY3+RTGf8hGFF/0IQMb8hFN/8cFfX/6zQNVbqbYGrmAAMY4dK2gQpZvzOCNOc0dx1mDh6TwuRS9HXEAJW+qszciATUSokTR/W4GAPE1ZX9//NCxOoXslbyfjNgXiL/4CCxv9QcOt/QIB0Ol/iYuHjP+oDiR2/oKDyl/UTHh0x7hYf//4sDXJp4ZIirbf1oKYEMpTFL21vVxFyek3fyRINdwD8TKETf+n/uyADoZi4bs//NMwwuozJr//NAxOcVSqbuXmqFZvw7gwG26SLgOW/0BPYKpoj/OCuF5v8QDv/iI9f+T/0/9Ax/+jfX0/+X/7t/oIGqup0xj2sQBdBodZ3o7vHYDrdxwXJDUVisj16aSAaVu/0SVA/huGKT1ewSM1f/80DE7Bfqat5ce0rW/zEF4//SMg3REkuh/Jg40v+MT/qb/zN/49/+ED3lvmvv+/013jlorurQBdAAPY4j2uIWc3giBhb+l1HFg7jQGf1GsdLXAkBOZ/Um5RAMUtS/UdAhRyf6SQWB///zQsTnF9NK+v58C070xggF0h+vcnCOGDb+tMvof7Imn+pZmh/qYw/5gVF1/Fw57jPi7PUy6sSK3quiktrRBFBipeC45fy6v8qEk7zNH7dukrkURP1rXqW/AdxcL7/VGoPZ9P+sT0kDT//zQMTjE9pa6l5bSt7x+C/GDfzo9Ryhzyn/ODBFxBD+UUII38KIz/CQnfxJ5YTAm/LQ///4WIZWUQSBLoABQeONdbujMBIBbkVUF9ZHBByl728hVf9EUQ5CuatwYUeK2HuQBr/2Qt/W//NCxO4YWmLiXnradkQUAbN/YiAeGv/cD41p6KQmgVH/scIMC49vSxEKwbkv7mmBXG3p0OFR7/ohA/1+gQ/RdYTAfsAAQFGTuyIkzGQ5r+RgNjn+hgfN/oC4MQ8dkXdRICwUDv+oju3///NAxOgW8dLuXntE+jwiL/5g0FLf1HyYt/0MOGv9zDBO3+e4oJcoCAZ5QMP//9S2CSBJ5ogHD1pDaRIFrnUlyC4OUkUraZlR8NgIkfjFVbW4b4ZTBX0pkB5lIyLHUilwDbFqr+uGVbf/80LE5xh6ysY8k9VC3m4NwBgGBV9aTgtxGP/6xKEW/uIIZLf6kTocSRt/WMcsRb9UbjVL/Op0v9n/9//sr/mdaGNmUlSPoyTOBcmy8zCNs4Gwc97mdyUFIW/inx0Ziq3rVPEEKMBYKbr/80DE4RL6Pt48Ug9C2+ZhXkH/WPcL9/1k4L6/9aYzmn+pBH/0v/Y1fy4e8QHfv9T/R9DuRDKeD7Bp6gAHBCS2xsY1C+M2FzTdomYuGlAfYkYVE5slsiTQC4az31MGkg/8rBGDT/RB0v/zQsTwGutGylzC2hIOf/UiDuMPrTrB4FsYo/qGoKmR0/7AYI9zZktTugXQM1BNFta3JoX0StF3Rq1CbBey1f+JqX2b+s9/5if9vwbqWFSIytv5QDtBL3m32dV+PyCEU4MNdT4rCMEY4//zQMTgFHoDAx562h4n/cYgGSRkD7+tgrzXUv5ICVs/1LFgBIApX/kf+omJf9Tv+jf+ed/6P/mDoLiX+YRO8Z6zR7rB3xATOnXYw6/xAAeCU/V8D73rSQEHE8N1ivu1uwHuChTVoLa6//NCxOkcUuK6XHyapCRBIvX9ZcAuF/6AYG3+ojBGn/Bk2/0iDEL/xmLT/6ilv+GZKe31lAUln/wwJl/41b/Uff+V+n4eWnTYkYOPUAA+EM3q29019SjiKFqvmTMRpZX4jAvt1p8+K+v6//NAxNMVgor6/ntO1o4BKzD/QPCX/ngqb/KBMP/0GI0/7Ch/8qJJzfpGIsI388WyT/MQaP4Bf1hr1v/8R5q/YVN6yAXQI04acZ/qtvk2itcpq1Ozi/IM/+oUoO5dH6hXA35Oup00jIX/80LE2BZC2s7+e1TMIEDNP8oDRRb+JgEVGf6Cgq3/f/oz/6uVv6EL/kFAddwse8JP93/D4CUtrtCGWEACQBUSipn08TQKUcRFHy2tx2ij6LnTIlRGxbK/qJgMJL99JQ4wkRTV/GOHGQX/80DE2xT6Wtcee1TMbfpj+eX/MB2H6v0y4K/6ALfw4GCf+Qhxv+KZ/0IX/V0mdOpzwFRjlEBL2vM9CiVDhmqrs0ARQB2do+Q0KAIMLnfzJpCDz9boj8FRKX9ZwE8Eqv9aw+nUetWZBP/zQsTiFOJK8l58Cp7E3Rf61D0Jb+orHOSv+YD1X/00f9Tf9NJ/+dNfSDvkP//SNUOECcuiABdCTTXe78kksqFE1gktR9+saxEt+sT8FOCybrrSC6AvGikk3zAxGgD2JZX1kgUBgjZvnP/zQMTqGELS1l5oi8o4Z/whAgVv9Qxv8gI3+R2+QjCxLfOewo3kIRhwF+TSdlyafqf9TBM4C2YzhTcoXUogvABHnZP9e/wTmY8nS5h7/wdAxhXS4P1NB/8BG1QCff3baStgcBlRv8/Q//NCxOQTukbq/jsaSgwARESe3xgLJ99e7f4cUFY3yAwwp9QJgrwwDTsoJvRygCBXhH6P/9JLFTiVZzKFKUhfoiDcArRSxoZOnVcksd26vmvwZ3DlIaPknQsP+UkctkJbI8aXb6F3NH+u//NAxPEYumba/ntEniaAcD+/l4StNDa1Q+n/ZG5IhUj38yJx7wr5fypzlT/iTwB8scrOhztDHqOueIgAlR0OOmqQAkAJ5Bsp3zWQlFjEL/w/D4HGk9Q5/BD2OxM3bdxCajz/oh2GBQP/80LE6RdhhuceeoVGd0vTFqyfW+Ypv/cLiyH7FIeCC/0HP/sv+cQd/0G/4Nv9P/eEI/JHOK+LKdqq3t9N1lv4iVOAtdp+ta/El2Ai4rR97pf5ajlGek1p7v/EMlIjZCqao9fpE4XgKYb/80DE5xe5fusei9p2R+xwOUC3kC/oDuBTRbq28xJjfx3F46b/5i/lSHhR3LJ4iJ8SgI50u63ez/LlRV4VY4Vqli0MdlZAAIjXr60xXWSh1pxzpZwQiAPCQNlPrQKIvBn3XWmjk0M6RP/zQsTjFhKq2l5bRTLNP5oOaOM3/UBBCG/QzHP60Ainf8rHv9HMU7/2OhPmFFchG8KCZDWGn8RVcjtab30QBkAwDW1nlOFCHAHAhW55ajEGgFfN0/1k4J0YN6SyYO8AQQ8FjMkpbObBPf/zQMTmGFGC8n7D2j4HO/apMkAMoYUeZ/3YvHwdxcPVNskSI7Df+sySb/Wyf/MUG/qSRb+oxNP/Rf/U5oGOJT/gPyoCBBRiRigAFopEVmkdwNPniA4c1zzVESAg8DnmgeyJ8VyZAYEo//NCxN8UmjLSWHwEmpKDJcgMSIW0vOUkfsXS3sZG35kHJJJDpAOOi5VkyeWRgfMRb66xQgrY8oQiExPk0kK8OazuXaqlfiwC3mxoDUGOw1CyYBgCo1DBweMWcSSnFeJ1iNIEfYdQ4vVr//NAxOgZuqbKX01oAvrTEIU3RI1Cs21tWoyNpDu/1RASISiQVSYTAqxYJ/sYzaWzv+d7SHjn/P6dqLDmaIXIUcAB9wMjAMpXaRMwNAJDD5hbHVm+VwLTE2BqgDEL6C63FKgFEAUOOsf/80LE3CS6qnWRk6AAfUiq1Bb9gxIMiOMqHS+KD6/73N1YzahcBMCyA98kiIBqvp///+Fz5WEbhlwTgKAJ0i4lMc8g41x3++13y+UOAgca0o7Ff/b/Jl0K/VGGXf3jGb0SdlwQYicpqSf/80DEpSTaWnUfmZgCORmddma7MwCnqEEgo9idO/bvtY6DoFwFgfP+me5lps1NziK851dOhKHEnA0EgtwdtVp6mO23jhz7Wt8Ebr7DkUVcll1ccnx42YHnrrPnpWOVK9YTCYo+z65a0//zQsRsJZK+mA3ZYACv5F3PzWC7GvIXsMZ61qG0cS1//veKvz/V2aN5ar3R0dyX20mQw2B7/+XqeAEAKIABPGPd77N538bNMwAJYVddqW5TS2qLvXrCqb1XM944f/8ruwmZIsZdKaspoP/zQMQxHZtWpdbKi0WllsGC8QYHSb/URYXwhrbUqEw+Cp/U4OAyt9FQQGAKQ8j7ibKGgqf0Qhk/2KrPvq8arJ+hCDkl/IQlHb///Si2rIzkFGSVWTABIBTNbE5AK781n265tczhA7Zr//NCxBUZCrLDHntK+KtjFvlsC4v9vc4FXFqlMjqKkDhOD+FeNrJf0SeOhNTRRRvMXE8Bym/75gUS1H9cmByCEv/OHwCf/oNb/v/pEA4BBb/IQBA7snRTi4fd1AiqeZEC/NtNKhs8wdfw//NAxAwT0jrePjtLEqAlqv0AgR9PMAthq3+skwsSVZ+8zTNzVv8kyEFWVX9BA0FjfyCAEBjG/uRn/oQpjP/Vy/oIBwE38uFgd4IEwn//9PsqUYKCfxEhA2uxukjUA+BZIq191AG+267/80LEFxOaasY8attGlzgw7ftjSNwYgwS0JzWjUBUPoby2b/2phQj6dZ/3E3dX+ogs/+Yljf9Tf+l/6SaX/n3+HPijPbV1AwhqeNoME7DBOgDwHHnslrKCkda6Kq8Mn/+v8LkWAap5wpf/80DEJBQaytJcU9UmO8VfvxmFp/9CECNb9VRxUBWYvzmIgPCYf/xVJ1/1Jf/mf+h//sf/6/+hK/0KbZESutEgKAz0RXQ0F8Es4w1UekB+NG3b0RNzZv9EcYcBsi76q1ljt9WmJ4bvff/zQsQuE+rWzj5TStr0D4c4V/1KGJ/oYHJ/0P/6N/0QX/8Ydv+V/9EEhz+n6/i1miEYbnrKBWAkPRijJnAJBm+hynxHEbSqfrFUzb/iFAeBhVn/UkgPCf/Q9hGDa9drKE0k/8oen/F5D//zQMQ6E+Jy2l47VNL+v/0b/ziV/9CJvz/3/dioLKHosPFVv0OZlusJJnBSvtpTutoUjD4Y/dUQxr7vqWBSgkZt/qE1BSCj/ycPN/rrUTh7Hn9+MUQ3/Q//qd/+qf+YOf/oz/9D//DE//NCxEUUczbqXltEv/7VM3//93EIYVmjMD16oVhvXNsl4PtRb4qBZ0dtTlGQb6Me/mgWXRulaHIBXWf+YGggB/2dnUsOSv6nzMN4gV/1EEh/7KBQb/Sn/nCZv+0W/+3/oP+v/UC0Nszy//NAxE8T0qriXlNLFlV3JVH/EkA4EtwQqLSC2ALqrp9dY4AzevrUGIOP/xYA9Bck2ddpkw7yVV/Mom5k/+sNJmef/FgZJf7C6cf/p//KCkf+Zpf+v/8yvclQS+35zfj1dkMIJljJAeD/80LEWhRiptY+CNoGj0UEtaIN4UNBL1qEcLf1/cp/9YcoDwLm+uqPtP9TMOULgaJ/nUQ2Af/xMU/8ISf/Y//QcAb/gvq/W//p6kQwCJky0iqaIswI41aIQHF1MZprdSxoDh2+ukKWzt//80DEZBLaQtpeaUWiNQ6M02u2MvaD4BQJmEIdZvU6xiqTtppPNioPCHd7omReE7W/9ZqUT7/3YxP/+r/1nS4/rEjvX6wBmiUYc9rRAcBbVu3LtuHhUE7W6k2pMhMA4X1M/SH4OIPOZP/zQsRzFDoe3nxqWyLrSl0yDSHcMp//KDwFKeimSILsDwhX/U88PSB/6zht/55A//o/+pGpN5QE3eh/WFTng//9DUp+kUQAbvQAMwtOodlbUBwXm82SS1qOhMAX5eW7O/WZCijlSKdjov/zQMR+Feoi3l5bVH58BBAOJqr+siBdTy0lO1ZktwVBm2r1GouG3/RIht/2GdFv60xxmrf0S+DjJUlVt9M+MYlUqP1IGw5WV+qS48S67foHS876/daTv/nQrd78YjIwUAGgtnWY1Ouy//NCxIEdcza6fkRabaSopIKZ20mZJai6CToFZxbZ0Sy/M0QoFf/j6G9/41Db/ok6HAqdT2Ug5wNnC7b91M8RmH1UtvqLAhGIOdt/RHCIcattW6ZRDfQR0RE0UsxQRPni6GBBBpgbsktX//NAxGciU2aZ7qSLPDIMDkBNH7qZSQ1w639EFxYrKVtaigt+pnKAokpXQZcjxEWqWyEAACIwABWDz0Z0vmCKybEJgWPGk8hso8XgSTAWjI8xfx0Ciq2OILdZVD4hAp9v6heHvqatITz/80LEOB7bZqp+pI88Dy/qQUgWQTEnVf5mH5mv+gZiM3b71lgQgK3t3HQCCBior29ASJC6tboLUMyl9tzAtDJYyj9SQCROj/oYA5U/5z/+PNWaFUhOetICQFiroE1ajXFgHo1popd1AaD/80DEGBlDAtpeacumvd26aIMCNv5gIKAolyg03YwMDALWWL/UgdBVHUqq6C0QGeSRdP8IyT/6AqD5f8ViV/4mDirf6KX/iZjf+9/5BoeDzL+IA4dbxOGvLhotCMfQJMvTYPgbAzRNaf/zQsQOF8r6whoL2kosGDemeAvgLSbKq86EnV/49gbo+GJoZmyy4XhZJksv/UZjy/tWIcyf+pI6Orf5UFYS6a39NZiIClV+kYAthT/5uPJH/YxMH/7lrf9J//Onv/UqvHCHooAwyupVLP/zQMQKFdqayZyT20KBDee9PoFkJySKq2dK2RRv+gSJEockUtBeQtZZTpZ/zMY6S2+umESpF29pIBJCO3+mQm/1F8lv+YByB6q/0ye3/QJM9/1GD/B71Al6gzW4tFuyQJKUiQuQXDVl//NCxA0WaprFmgraSjpjorACYLW9qllQkq3++NQ8RYDyE+Mz2ikdEKUX/WxPHIfWv1IOiCfGn+syESh/zEef+tRdJf9dyoJ+U3/2JZv+dGW//Onvs9RL1N9achcifsogQg3WjVWFCCNs//NAxA8U+mrOPGvbQuyfQdg9Fj0Fq9wvSv+TgRsN4kj+kKaW3kH0ZH/cakP6mRB7RNm/dQejX/rGI1v0URIp/8QpHT/5FW/+gSAc8r9P0fI/O5pFE77SQeRXTFZ6RJwRC/s66lh1N+z/80LEFhYi/t48W1S+/rC2nm/0xNAVBqSKZmhWgnILf8nF+/2qDqQyf/hie/+wTzSSvVTSMKR/+VC8Mb/UeN/yh7/9D//Qnf+h5MSO8GPhxRonoElokQ47ImL0cQgL1xDtOSajr6/cKAv/80DEGRVTBtpcaNqGr/8d4HiU2S9TqDnFC36KhJjf62pE8EYQ/5WFwNP+dGAN/+VEu//H4nv/zI8//UU3/6nP1f0Cn/500+v61XWXta8JIUM/W/jMCDPVOrrUI4Gv1/A/EN/+LoDfBP/zQMQeFMsC1jxp1aZskF+erDSLz/qVJ5b/1hXBIY/+EQYb/UXAn/ziUb/84HjiT/isN3/48L/+hdv+RX/5CT8r9Cq/RfKz6wolwM9I6tLsHYh6ajO7JTcId7ImarOwYgSBHdaNM6mH//NCxCUVOtryXmwPLhICohb9Z4TRX75dEfGv8yYzEv/4//46EH/oKP+o8EQt/1y//Qof/4mN/8qd9vxb1WeEJ4rNdESXAad3VnbeEgb94frjWJ09nRbqNgF09ut11JhQA5T3/FgE7OfZ//NAxCwT+zr2/kNOvgzgRjX/jHB5/6jT/5P/5P/4Rm/9BM//Ue/+I3/qO//X/5U30FDFG3JmvegAKh/mKdYbh+rH6GwNERbOyPWJOCmmyKTJOtJOFEF7P/9IRo9267htlN/7kiFT//H/80LENxQyruMeO070T/8oT/80n/0KBO/+cVEhv9R0aN/zSH7//kKit5BM4taC2GGe1KBmBE85jN0mBC10/NQVpeaGpSM3ODwCRAGwPJv9EFGQU9W1WDMNn/0EsQz/9QaDv/Jv/QVDv+f/80DEQhUCsu58U1UOCoOuv9Sg5/1ICVv+g/f7vt+RGieiissICzrt4jiE7+kPAE2PPYu9MfgWtu1XRgnh6R/4+AtNTeqwzhORKktarmBiHLHe3/mBr/8T/9/+oGBP/1cv/OCf/hGAm//zQsRJE3qy7lxTRU7BB//oJ2I50Wp2gAsb7XUwUYWKLqZDrUJ4QvbVjFNX/pk4RkOePU3dLQUSCx+S/1EA61/+miAEN/yHL/qcxf+pjf5xxP/hBN4PAq7lFM1BEh/7fkDymxtgBfiIC//zQMRXE+o+7lxqBYIbfxKrI8pA+OLbT7l7I6n+pGIb/woBsCo84x7OSghhmNW/lQuxDI38jCgARN/zBg53+gz/9DP/qHGL/nOJ/5xQ/qEPlAz8z9nqCdVoY2fOW+tkp0CwXV0RqYjB//NCxGIUSmbuXFqE3tZN0qKoTyQ3+mJICIJ0mi/u6g4kj+uy4ngSAlv+oXn/4/jhZ/znDRU39CP/q6P/5W/oyt/nQO25QBkugTN9P/wKZ2WG7surJIVAVPZ22qquhgj0M7Jn4jUUxdwr//NAxGwUOmMC/lNK9k37UzBE6EQL6md/mAK0bU/aoLcPB6vZReBdKP6p0OxeQb+g//Uj/7f+cS/6i1L1/Z93r/+/14l1uKRUb6xJPAdJ0TUx6f/nELKcj/Op4KFIYWIfCO2pe6BkJ2n/80LEdhQ6Kvr+M9pO+3MgrSX/1QDhn+QAbG7/sQg6AgU/nkQnqf/nN/0P/93/8n+HPLO8U//9St4tubLokQFAFhw0TFbIr8io22UrZA2IaZEn0XZqEcKxB5l+M7thlM0l1TaHozqKgDT/80DEgRPaKxMee1TONKfnCqAp/zQxJ/+QhSL/yhb/yD/3J/WZ+7xR/j///K1+n/qO2JoFQFY/IZD7+iJFyDG44w0BEE+pA6pYAUhiaS7Ih/B8Nba/DGn/yoUW/1Calz/jMOc2d/5eNP/zQsSMFCoC7l6D1Qb/nDP/0H/8+/+syOeK/M/f/5W6jWll5ogDESHU6s/CXlIvOviz9MkPhBhKf0Kq4WI9P+ugG6paK1dAfgiSH/1BV1220ThuCIr/SFkg3+wYn/GP/0Bi/8LHv/w+3//zQMSXE0Ja8l5KmsroYd9X0f/IKmdjh8457GQsCMK6rUXaoQQJYd5JKu2sMRuFoEk+7uengkjNOf6lJilNFq60XA7iK7a6oO0t9VnUIcBtpI/0BcFqn/y3/1G//Wd/+af+d/+//qP///NCxKUUSpLeXFtLFlf/RXqZmGZ0UAcHWP/bLMGnvHeMT2UOZVtfkL/Vb+MqEHP/xmXSlFJR6oliuevikMBdIm/0EEv/IQlCZ/zw4O/6j0n/6D4n/6C23/UeN/UhIG9QSd4V+Z+T8q+///NAxK8VasLy/GrakitpjehQBwBAlWdfZT4snxJDNz6Z9maxKFv1PWtTCeA5jFP6qxZGyVFChoA4AuJ7/MAMhL/qGHNf9axKjb/g//h3/7iS/6jlb/DhjeUb6A76Pqf4Orqtco7YSAf/80LEtBYCYuJcW9UmABehNYtvSzb8F2JRFrrd60U4kh6h6vru1aKaghgoVv5u5eAHEnE3v7CehbG/yGBdW/+pEHX/zw8T/sNn/5Qv/3Fn/yF/+pZ//LN/z2/8l//f/UiMUZuwvoACMmf/80DEuBU6ZupcY0Te3rGMat6mGP2Bml5tZrCMQ5jf8FEGpA/9SROA7DIC1CNG6SSKJkVgrw/v/xNTv9SgkhP/scD9/+Io43+PBEM/0ioPIf3UajRv84IhY36R4mZ/qaQd1Bz5D7qfPf/zQsS+FsNK4lx8lPLzsvjgBwm1NRPVrxn7PoVbqPRgp5mpEnsPmmfe7IohDBGhw/9VALEy6ZF37KC/I7j/+ZB3zv9bEYGuJp1d6i8HlI5alfw5f/Ft/3Gb/nL/2Hf4e+/0P+7xYjVRA//zQMS/GDLC1jp7TtYgLkAA1EBR51KdqhBihrMjdalIGYECf/iOG1T+tdxeHU4TReWrCUTOWIhoyP+oR5z/UZBJyN/4X1/9IaRyM/9MdpBb3eimFCv/SJolCH9BMQo6rW33MxPX/7ED//NCxLkW2mLuXHxE+v7rP/L/Kt87srLWkAFAEPfPo1nrGrCTist2omaRqRBZhwL0286BBiCYGTepAScAwh5N/MAkn/kwT01/5oHNR/1DsHk/+gij/1pf9TGz+UJdQRI9Rg9yYZ9X/yAd//NAxLkYuvbGOGvbQr6tsa7YEADABgcpYd9wcf5ORGVpmXyv0ibY+hwN77HQMkhrf7Hgko7jV/5wJmz/1CBAr//kkbv/lYtFf9yN/mP/0Cv8kf6gIc6hJ4lf5L8vywRemponWGZokQf/80LEsRWCBu5ewZoGAB7Td2JxxbuwXMbU6bKVUVmAX1DUtn8b1/pomII6U1I1LdlEuElA8DT/JxIjf/nTgFELyv6A7gd5v/qJwx/1DC/6ikJG/0KF/+gDn/6L/2Ef/m/9Cf9xiVYZEGr/80DEtxTh/upee0TeWlgCA+M23M1HYIIzp7IvqEUg9vqVvsHpH9FzICkJZvrWSYdAUJKmdmW6jQyHgUv+ZBdtmoLTOD0DbBvEJBX8TFf+ol/4gHW/4gLf8YGG/6i3z//zvlF2Dxhmxv/zQsS+F7tO3lxpy8ZIAwfNnO9vrcH4TAJoIapPafOoagF+KWfTQTauOgrL6kp82H0A/Q/0Q6CdP/WiCgS/1HQXSj/pB3MW/1DxR/5mUX/VRHEl/2LX/1lRzxB8n//6nJ8tYbNKiCVQFf/zQMS7FnKS3lxbSt5z8+kkbMZYn4ZXSq6isQcg+qtTDHA8j9L6JfGKBJG/+ZjuHl/qDYC8/6BACJFv6h9v+dH/1crf1OcCu5cReJg1453KC3/57WB01SZChGY5Y0AHQOXTSTZnnRZA//NCxLwV+l7WXHwazuMYAo0G0BrBKkfqdtAWIWGzfWKh/1dEEuLT/TOBs/rqREiFIgc+awCwXKn9Bz/8a3/ICt/oIP/3H/+n+uCuv8g3/0/1PBhdulWerbGzZokF0Eo0z2pzGwaRiepK//NAxMAUigLyXmnLgumsmBsjEP/0CTA7jAtf1mRBCcmn0Kxhw3SV/wmHhZ/6AOBS/4cKd4gDviF3Lh3wj8PB3iD5oGusDJ/4FDp1PxBOVogBwDcUbd6gYA3QtSWtDSBuBYt/kUFOM0P/80LEyBZTOub+acuibrH8G0e+51yoCYkqr+YCcn2/cwCsI6X8fB2GU/uFP/OO/ziaf8gb/kEA8/+Rf+jW/Q4ULP0/ED+ud1OGKb2sQBdADJXrmYiluKh4kCmXmdXFwdFf4sQ4G/wI0Hz/80DEyhP5bvZeW0qaOHra3cWQOcvN+sVAv5sj+sQwUpcW35WMA3+sg/9Z5v9aH/n3/zhm3/Pv/qT/81///5037nhElmtP7GwrgAxsTJvVfv5M44xGkNhS7r8VO4Oe/07jwBYq/pjtAP/zQsTVFbLS3l5py6ILo8X+0nALBKv/Kg/Hv8qCuG1/5oigUT+eIw//x4av/2/8z/nCkv/qz/9P+PCoi//f/qTbwPVnY5ZmvaxEGUEMI97ImJWaUhigqQ+x+RUSuiK+HE/qRnR7CL/VRP/zQMTaFcMe7v7IWgJ3gI5BBF1b0gt55/qkmG+av/J4b5BS6uZiflH/THY/+gR/+R/+T/oEFP/qb/q/+c4r7/BH5lVnRJZuTatAcAGgWR6K6c7CmV6KXeK2+bi6geN/UYAgAe/qIwA0//NCxN4XGyr+/ntO2plV26ngSCGf7oFwCkbN+gwETb8wgE0m/3JDfT9/UZ8gBfOen2B5NkOGNevrIBdCsn8et9b/B2PgZ7M/hIl5/kohtxa6x/8pIPYQZveRb1xWFqBPydnRRuXACIIa//NAxN0W0sr2/pNE3mVLuosBbMmjb9Y1Cqp/5PkRb+ooo/6Cpv+Z/8Yz/4v/xgKX/cv+gQQz/q6f9/TuHEza6nSqwjnWgAMD1W/fx0MxiDRkXy5+sNkZZ9l+yw4gW4RKCJcHYlhXLf//80LE3BKxkvr8O9ROkwToTtNXtYOh5t+aEQBZNf4ESDf4qb/Qbmf5xN/6CKJDf1HD3/oPv6wz4Kf/81W6L0DKE1YAKgDISpu6mWto0rGGMyYi6Wslhbf1DWsQloljyTscqFEc/6iUAiL/80DE7RobMub+fIszd+iBOBSS/3EQPn+hVAV855D/rCp3miPJnfZ5D//j1XUewUYOxABYBpx7QIucwb7JA0gryMBAa2r8RQOBLQVyMc9eJeXgIQFsfBcHWTYuOWQ1qPdqjE2AU0jZuv/zQsTfFZpe1lxbTrrMDYUgC75zsM2PDe5kUXBvb/GAsv/MFYt/xZf9mHAhf6TRLJP6mir/5v+aeNreisQfI8Bk1ZUchVrayAgGC+2Pjkzx3UVX/kAdH4zNEFv4BBkSryyeEQrxNDdq/P/zQMTkEtFW8n5r1QJwJBK/oAsAcMvnm4+C8JSOmg4OCwl/MGhdP6ub/zf6GDzeoNcoC3/UE2dElCdKb6VlXAI5I58lJQnL1Z3/+ezgwMTnaFn4sTbbgq0k/RSuLGiCVJf+5OC9prf6//NCxPMcEtrKfHwU9iFaWI715iYN+lD6Xy1GzJpJCTFE2T/k5m/rQ/1J/9aH9SRm/+r/7N13nQz7/AhXIYMWKE9aQMoFrfbh3tTF8VEAs/goDAqpuTikl46MFRHcS8glRmoaSH/WO8Eo//NAxN4UAf7mXFtPIpT31D6QPvqHie/nBNTf/WQn/rMj3iF3WzqDXUG/T8X4fDX/ELqYrsHOUtaILgAWkXQO6+CGTwHRdr/X56IEfhEplENv9IIOpoA8l6Vg3VUjyMKCvBZP9SzMKM//80LE6Rf6yv8eC9paM/qiThu1+qoLsUW6rJBUw5y/3UOUpf6BR/5l/0zNv6jn+58ll/9/+UWdhn3eac69NXksxFHGiSAARZ2x/blBm5OGOidMQdGbevmxTOtM6MI4LzH/EwDEBb+Qv8j/80DE5RSxqu8eedoyIDg6Kt5A4GgUv2UPkMZ+6nI/86f/Uv6L/USFREoKgObOpwGqlQhpvlSVQD6NzVKqxmTBWoUlorE2AWEWInVaDMTY6CJfmZuVCsj2TL5PlV29N5S/67hHL+7uEP/zQsTtGZqm2n6D2lp1/iIDDA2PyRKGjf+lWN99JSL84YRxJUupWClNiPVy/9t/2////+DdoW4JcBQIaQAXAXTVptwPdPoVJ6avd+ozqfT6jG4IQIYQEBoNTf0MGjTVp3zCyau18jNe///zQMTiE4pK4lxZywbtbbl7KUOpmZAiJtx94TUtKBf/raBRQKPYJkmgWOmhcFXuR7kNI6P26FPTWCIAishkzAZrqmWQ6oL17aDJaDFtbL5hWWtcHVBUyqBM1VRMdnUqqlP2q8+f8Onx//NCxO4Ygx7SNpDFc4//jMdjKoVQESYSEpFYLB0sJXFgK5Wo8IhY8Ap07WMxEeO53BWp4iI5ERfwVY5bLHW9WNhtq83mxWAjh2q51UzY3NHsmaXJ+XsgIDwd27pdOTBnCSlxfxdMJ1ub//NAxOgW+VLCNnoG6uPR7/+i2lQGWJmn2k+v/+r3OJTibmv6Mv+M/5pmPHY1XNjC9V8rpcVt9//33AeaePNe9lpxVvY4d///u1Nf01n/+lKapTdPbeKwpG2CpqyOf///////8S0TvIn/80LE5xcxUqo/TxgA7MDhO8ibp2CKxyXg7xi9p9hk9///oZq2Ik5Wi0nBv/NqXs8v/qtc4M0Fyl6wa7xT/QoJhO6a/40FjBIJT/+0wxFX//o//zmU89CRuj7m2S4fURM/bu+1LtuZYff/80DE5ifzDt5fj3gCNc5r45ZpiBAvTd0Xlnfa+UXYy1KVOhbrfzdAIiK+Qn/00AbieZWTvWwjMO0mvWirKFW+/6R8elwVPkySaDsms8wMrAKf/+CraWh44iV9NO3QxRLCumpwkAI1XP/zQsShErmy7l/POAJcOl5AsJuks3aVsMRhpUQMFrZQiCJmR0MDsQjv/2vuUQtDr///66c1DAcU+NZZhQ2KwZGsCjEPJf/E763163bHfuayj9cRIDyJKrWgiVLW3G3ApHwSNCM9G7LrjP/zQMSyFBES1vTCTqgfIDiPg04KXrSaUSJV2PM5XGdVYCZjtqdwXUlJYWoWuIjRJK4aJnwkDVr//Y09URbpPBMNPDPd/0feKSAcTfWeIMAZo80yjYd/NdbCU9zjlKJK3iNItQU5GUZw//NAxLwToQrGNC4QZKXMZXSZ3KQU7HNdjHZlYv+pZRLIKR+ZXY325pjO9BxEDXv//W5geQ0JtY4zd/TaWPf+JSolLeDtutmskHwcslC1pJsqO5WgXW1rYcipqq3oa29SlKGAnoon9S3/80LEyBQY6uZeSYaOeFAQJ0MaXQxvzPqXLaYCFWDFKkTqv68YHWngqEg6dIywdDf8qMp/+IsOqgG2i6BhF6YVKoBA3gdxYk8nwUpbE05NR1L6wh0tJJzsC4w9yv8sBXRES+rnVlWLd///80DE0xRBmrp+YYSMypWWt5Es1/yr5VR6ec7lfsLRLUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsTdFAm2rb4CBB5VVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMToEOh2HE543ghVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
+/* v3.4 B：真猫叫录音——「喵」不再是合成的那声「哒」
+   素材：Wikimedia Commons《File:Meow.ogg》（上传者 Dcrosby），授权 CC BY-SA 3.0（https://creativecommons.org/licenses/by-sa/3.0/）；
+   本地用 ffmpeg 转成单声道 22.05kHz MP3（0.78s / 4.3KB）再 base64 内嵌，和上面那声婴儿哭同一个路子。 */
+const CAT_MEOW_B64 = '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';
+let meowAudio = null;
+function playMeow() {
+  if (!meowAudio) { meowAudio = new Audio('data:audio/mpeg;base64,' + CAT_MEOW_B64); meowAudio.volume = 0.85; }
+  meowAudio.playbackRate = 0.9 + Math.random() * 0.22;   // 每次喵的调子略有不同
+  try { meowAudio.currentTime = 0; const q = meowAudio.play(); if (q && q.catch) q.catch(() => tone(720, 470, 0.3, 'sine', 0.2)); } catch (e) { tone(720, 470, 0.3, 'sine', 0.2); }
+}
 let cryAudio = null;
 function babyCryStart() {
   if (!cryAudio) { cryAudio = new Audio('data:audio/mpeg;base64,' + BABY_CRY_B64); cryAudio.loop = true; cryAudio.volume = 0.9; }
@@ -2355,7 +2586,7 @@ function babyCryStart() {
 }
 function babyCryStop() { if (cryAudio) { try { cryAudio.pause(); cryAudio.currentTime = 0; } catch (e) {} } }
 function grandmaHearCry() {   // 奶奶听到小宝宝哭 → 提平底锅来打猫（婴儿自己不打人）
-  if (G.state === 'ko') return;
+  if (G.state === 'ko' || G.state === 'shop') return;   // v3.4 G：人不在家，哭声她听不见
   if (Math.hypot(grandma.position.x - baby.position.x, grandma.position.z - baby.position.z) > CFG.babyCryHear) return;
   /* v3.3：只追究真凶。雷声把宝宝吓哭的，她赶过去抱孩子，不抄锅迁怒于猫（记仇也不涨） */
   if (B.cryBlame !== 'cat') {
@@ -2605,6 +2836,7 @@ const ROUTINE = [
 function nextAct() { G.act = (G.act + 1) % ROUTINE.length; G.actPhase = 'walk'; }
 function curAct() { return ROUTINE[G.act % ROUTINE.length]; }
 function gmActLabel() {   // 罗盘上直接写她在干嘛
+  if (G.state === 'shop') return G.shopPhase === 'toDoor' ? '奶奶·去门口' : G.shopPhase === 'gone' ? '奶奶·买菜中' : '奶奶·回家查岗';
   if (G.state === 'chase') return '奶奶·追你';
   if (G.state === 'ko') return '奶奶·倒地';
   if (G.state === 'sleep') return '奶奶·打盹';
@@ -2747,6 +2979,7 @@ function gmFace(dt) {
 }
 /* ---- v3.3：hunt 寻仇（追完不收锅，挨个地方翻）/ 掀窝 / 拎猫认罚 / 上供鱼 ---- */
 function startHunt(loud) {
+  if (G.calmT > 0 || G.state === 'shop' || G.state === 'ko') return;      // v3.4 A / G / F：被打晕那 20 秒她寻不了仇
   G.state = 'hunt'; G.huntT = CFG.huntT; G.huntI = 0; G.huntHold = 0;
   const camp = G.grudge >= CFG.grudgeCamp && G.campT > 0;
   const pts = camp ? [{ x: 1.5, z: 3.7, tag: 'camp' }] : [
@@ -2859,8 +3092,9 @@ function gmBackToPatrol() {
   gmParts.armRel.rotation.x = -0.25; gmParts.torso.rotation.x = 0.14;
 }
 function catUnreachable() { return !!player.hideBox || !!player.curtain || player.inWasher > 0; }   // v2.8 纸箱·洗衣机 / v3.0 窗帘
+function gmAway() { return G.state === 'shop' && G.shopPhase !== 'toDoor'; }   // v3.4 G：她人已不在屋里——看不见、打不着、也不来查
 function grandmaLook(x, z, why, hurtless) {   // 没亲眼看见 → 只是走过来看看；hurtless = 这趟是去办别的事，不是来抓猫
-  if (G.state === 'ko' || G.state === 'sleep' || G.state === 'chase') return false;
+  if (G.state === 'ko' || G.state === 'sleep' || G.state === 'chase' || G.state === 'shop') return false;   // v3.4 G：出门买菜的路上不拐弯看
   if (G.state === 'watch') standUp();
   G.state = 'look'; G.lookAt = { x, z }; G.lookT = 0; G.lookHurtless = !!hurtless;
   if (why) toast(why);
@@ -2892,7 +3126,7 @@ function updateLook(dt) {
   gmFace(dt);
 }
 function startSearch(x, z) {   // 猫当着她的面消失 → 到跟前找
-  if (G.state === 'ko' || G.state === 'sleep') return;
+  if (G.state === 'ko' || G.state === 'sleep' || G.state === 'shop') return;
   if (G.state === 'watch') standUp();
   G.state = 'search'; G.searchAt = { x, z }; G.searchT = 0;
   toast('奶奶：「猫呢？明明跑这儿来了…」');
@@ -3022,10 +3256,10 @@ function updateFridge(fr, dt) {
 
 /* ---- 抓痕：G 键抓沙发 / 床 / 地毯，奶奶路过看见会生气 ---- */
 const scratchTargets = [
-  { name: '大沙发', x: 8*S, z: 6.4*S, y: 0.72 },
-  { name: '双人沙发', x: 5.2*S, z: 6.8*S, y: 0.72 },
-  { name: '奶奶的床', x: 1.5, z: 1.15, y: 0.59 },
-  { name: '地毯', x: 6.6*S, z: 6.0*S, y: 0.025 },
+  { name: '大沙发', x: 8*S, z: 6.4*S, y: 0.72, tag: 'sofa1' },
+  { name: '双人沙发', x: 5.2*S, z: 6.8*S, y: 0.72, tag: 'sofa2' },
+  { name: '奶奶的床', x: 1.5, z: 1.15, y: 0.59, tag: 'bed1' },
+  { name: '地毯', x: 6.6*S, z: 6.0*S, y: 0.025, tag: 'rug1' },
 ];
 const scratches = [];
 function nearScratchTarget() {
@@ -3050,6 +3284,7 @@ function scratch() {
   g.rotation.y = Math.random() * Math.PI;
   scene.add(g);
   scratches.push({ t, g, seen: false });
+  if (scratches.filter(x => x.t === t).length >= CFG.scratchMax) requestMovers(t);   // v3.4 H：一件家具被抓到不能再抓 → 奶奶请搬家公司
   addScore(SCORE.scratch, '抓痕');   // v3.0 B4
   tone(950, 300, 0.16, 'sawtooth', 0.18);
   toast('你在' + t.name + '上留下了一道抓痕！');
@@ -3066,6 +3301,173 @@ function updateScratches() {
     if (before < 100 && G.anger >= 100) { toast('奶奶看着满屋抓痕彻底气炸了！', true); aggro(); }
     else toast('奶奶看到' + s.t.name + '上的抓痕，气得直哆嗦：怒气涨了', true);
   }
+}
+
+/* ================= v3.4 H：搬家公司 =================
+   一件家具抓到上限（CFG.scratchMax 道）→ 记进 movers.job，隔 CFG.moverDelay 秒来一批人。
+   搬家公司就两个人：一个拿电钻的、一个戴安全头盔拿锤子的。拆完抬走旧家具，走后再摆一件全新的（换色 + 抓痕清零）。
+   拍他们一爪，两个人一起抄家伙追你，但只追 CFG.moverChaseT 秒就回去接着干。 */
+const MOVER_TINT = [0x6b5a7a, 0x55765f, 0x8a5f52, 0x4d6f96, 0x7a6a4a];
+const movers = { job: null, t: 0, gap: 0, crew: [], target: null, phase: '', tagOld: '', n: 0 };
+function requestMovers(t) {
+  if (movers.job || movers.crew.length) return;
+  movers.job = t; movers.t = CFG.moverDelay;
+  toast('奶奶盯着被抓烂的' + t.name + '掏出手机：「不行，我叫搬家公司。」', true);
+}
+function fxHaul(tag) {                                        // 按标签收走一件家具（网格 + 碰撞体一起）
+  if (!tag) return;
+  scene.traverse(o => { if (o.userData && o.userData.tag === tag) o.visible = false; });
+  for (let i = colliders.length - 1; i >= 0; i--) if (colliders[i].tag === tag) colliders.splice(i, 1);
+}
+function fxBuildNew(t, k) {                                    // 摆一件新家具，返回它的标签
+  const tint = MOVER_TINT[k % MOVER_TINT.length], tag = 'new' + k + t.name;
+  if (t.name === '大沙发') sofa(t.x, t.z, Math.PI, tint, tag);
+  else if (t.name === '双人沙发') sofa(t.x, t.z, 0, tint, tag);
+  else if (t.name === '奶奶的床') {
+    box(1.4, 0.42, 1.9, M(0x6b4a30, 0.8, 0.04), 1.5, 0.21, 1.15, { tag });
+    colliders.push({ x0: 0.8, z0: 0.2, x1: 2.2, z1: 2.1, top: 0.5, stand: true, tag });
+    const mm = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.16, 1.84), M(0xf2efe6, 0.9));
+    mm.position.set(1.5, 0.5, 1.15); mm.castShadow = true; mm.userData.tag = tag; scene.add(mm);
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.1, 1.2), M(tint, 0.95, 0));
+    bl.position.set(1.5, 0.56, 1.45); bl.castShadow = true; bl.userData.tag = tag; scene.add(bl);
+    box(1.4, 1.0, 0.1, M(0x4a3a2c, 0.9, 0.05), 1.5, 0.5, 0.15, { tag });
+  } else {
+    const r = new THREE.Mesh(new THREE.CircleGeometry(1.8, 24), M(tint, 0.96, 0));
+    r.rotation.x = -Math.PI / 2; r.position.set(t.x, 0.01, t.z); r.receiveShadow = true; r.userData.tag = tag; scene.add(r);
+  }
+  return tag;
+}
+function makeMover(kind) {
+  const per = makeNeighbor({ cloth: kind === 'drill' ? 0x2f4d6b : 0x7a6a2f, hair: 0x241f1a, skin: 0xd8a878, apron: false, h: 1.04 });
+  per.pan.visible = false;
+  const tool = new THREE.Group();
+  if (kind === 'drill') {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.3), M(0xc9a227, 0.6, 0.2)); body.position.set(0, -0.02, 0.02);
+    const bit = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.012, 0.34, 8), M(0xb9c1c9, 0.4, 0.5));
+    bit.rotation.x = Math.PI / 2; bit.position.set(0, -0.02, -0.26);
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.13, 0.09), M(0x33383f, 0.6, 0.2)); pack.position.set(0, 0.12, 0.16);
+    tool.add(body, bit, pack);
+  } else {
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.4), M(0x8a5a2b, 0.8, 0.05));
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.11, 0.24), M(0x6d747c, 0.45, 0.4)); head.position.z = -0.24;
+    tool.add(handle, head);
+    const helmet = makeHelmet(0.92); helmet.position.set(0, 1.87, 0); per.group.add(helmet);   // 安全头盔扣在脑袋上
+  }
+  tool.traverse(o => { o.castShadow = true; });
+  tool.position.set(0, -0.66, 0.06); per.armR.add(tool);
+  return per;
+}
+function spawnMovers() {
+  const t = movers.job; movers.job = null; movers.target = t; movers.tagOld = t.tag; movers.phase = 'work';
+  movers.crew = ['drill', 'hammer'].map((kind, i) => {
+    const per = makeMover(kind);
+    const x = DOOR_X - 0.55 + i * 1.2, z = 1.3;
+    per.group.position.set(x, 0, z); scene.add(per.group);
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.66, 0.92), M(0xb09068, 0.95, 0.02));
+    pack.castShadow = true; pack.position.set(0, -0.62, 0.52); pack.visible = false; per.armL.add(pack);
+    return { kind, name: kind === 'drill' ? '电钻师傅' : '头盔师傅', x, z, face: 0, walkT: 0,
+      state: 'in', t: 0, resume: '', near: undefined, stuckT: 0, mesh: per.group, legs: per.legs, armR: per.armR, armL: per.armL, tool: per.tool, pack,
+      col: { x0: x - 0.3, x1: x + 0.3, z0: z - 0.28, z1: z + 0.28, top: 1.8, stand: false, dynamic: true } };
+  });
+  toast('门铃响，两个搬家师傅进屋：一个拎电钻，一个戴安全头盔、提锤子', true);
+  tone(1046, 1046, 0.16, 'sine', 0.18);
+}
+function walkM(m, tx, tz, sp, dt) {
+  const dx = tx - m.x, dz = tz - m.z, dist = Math.hypot(dx, dz);
+  if (dist < 0.05) return 0;
+  const step = Math.min(sp * dt, dist);
+  const v = new THREE.Vector3(m.x + dx / dist * step, 0, m.z + dz / dist * step);
+  resolve(v, 0.34, 0, 0.05);
+  m.x = v.x; m.z = v.z; m.face = Math.atan2(dx, dz); m.walkT += dt * 9;
+  return Math.hypot(tx - m.x, tz - m.z);
+}
+function poseM(m, dt, mode) {                       // mode 0 走路 / 1 干活 / 2 举家伙追人
+  const sw = Math.sin(m.walkT) * (mode === 2 ? 0.62 : 0.44);
+  m.legs[0].rotation.x = sw; m.legs[1].rotation.x = -sw;
+  if (mode === 1) { m.armR.rotation.x = -0.55 + Math.sin(performance.now() * 0.03) * 0.3; m.armL.rotation.x = 0.2; }
+  else if (mode === 2) { m.armR.rotation.x = -2.2 + Math.sin(performance.now() * 0.006) * 0.3; m.armL.rotation.x = -0.3 + sw * 0.5; }
+  else { m.armR.rotation.x = 0.1 - sw * 0.7; m.armL.rotation.x = 0.1 + sw * 0.7; }
+  m.mesh.position.set(m.x, Math.abs(Math.sin(m.walkT)) * 0.03, m.z);
+  m.mesh.rotation.y += (m.face - m.mesh.rotation.y) * Math.min(1, dt * 8);
+  m.col.x0 = m.x - 0.3; m.col.x1 = m.x + 0.3; m.col.z0 = m.z - 0.28; m.col.z1 = m.z + 0.28;
+  if (!colliders.includes(m.col)) colliders.push(m.col);
+}
+function moverHitByCat(m) {
+  addScore(SCORE.npcHit, '拍' + m.name);
+  tone(1000, 260, 0.26, 'sawtooth', 0.2); cameraShake(0.05, 0.45);
+  for (const c of movers.crew) {
+    if (c.state === 'chase') { c.t = CFG.moverChaseT; continue; }
+    c.resume = (c.state === 'gone' || c.state === 'leave') ? 'gone' : c.state;
+    c.state = 'chase'; c.t = CFG.moverChaseT;
+  }
+  toast('两位师傅撂下家伙就追：「哪来的野猫，耽误我们干活！」——只追 ' + CFG.moverChaseT + ' 秒就回去', true);
+}
+function updateMovers(dt) {
+  if (movers.gap > 0) movers.gap -= dt;
+  if (!movers.crew.length) {
+    if (movers.job) { movers.t -= dt; if (movers.t <= 0) spawnMovers(); }
+    return;
+  }
+  const t = movers.target;
+  /* 站位：从门口看向家具的方向上往后退一点、再往两侧岔开，保证人站在家具外面而不是家具里 */
+  const ddx = t.x - DOOR_X, ddz = t.z - 1.4, dd = Math.max(0.01, Math.hypot(ddx, ddz));
+  const px = -ddz / dd, pz = ddx / dd;
+  const sideOf = m => { const sgn = m.kind === 'drill' ? 1 : -1;
+    return { x: t.x - ddx / dd * 1.2 + px * sgn * 1.15, z: t.z - ddz / dd * 1.2 + pz * sgn * 1.15 }; };
+  const settle = (m, left) => { m.stuckT = (m.near !== undefined && m.near - left < 0.004) ? m.stuckT + dt : 0; m.near = left; return left < 1.5 || m.stuckT > 2; };
+  for (const m of movers.crew) {
+    if (m.state === 'chase') {
+      m.t -= dt;
+      const d = Math.hypot(player.pos.x - m.x, player.pos.z - m.z);
+      if (m.t <= 0 || player.dead || d > 16 || catUnreachable()) {
+        m.state = m.resume || 'in'; m.resume = '';
+        toast(m.name + '追了两步就抹汗回头：「家具要紧家具要紧。」', true);
+      } else walkM(m, player.pos.x, player.pos.z, CFG.grandmaChase, dt);
+      poseM(m, dt, 2);
+      continue;
+    }
+    if (m.state === 'gone') continue;                     // 已经出门：别再 poseM，否则碰撞体会被塞回去
+    const side = sideOf(m);
+    if (m.state === 'in') {
+      if (settle(m, walkM(m, side.x, side.z, 2.6, dt))) { m.state = 'work'; m.t = CFG.moverWork; m.near = undefined; m.stuckT = 0; }
+      poseM(m, dt, 0);
+    } else if (m.state === 'work') {
+      m.t -= dt;
+      if (m.kind === 'drill' && Math.random() < dt * 7) tone(230 + Math.random() * 100, 190, 0.05, 'square', 0.1);
+      if (m.kind === 'hammer' && Math.random() < dt * 2.4) { tone(150, 92, 0.09, 'triangle', 0.16); cameraShake(0.006, 0.12); }
+      poseM(m, dt, 1);
+      if (m.t <= 0) m.state = 'idle';
+    } else if (m.state === 'carry') {
+      if (settle(m, walkM(m, side.x, side.z, 2.2, dt))) { m.state = 'out'; m.t = CFG.moverCarry; m.pack.visible = true; m.near = undefined; m.stuckT = 0; }
+      poseM(m, dt, 0);
+    } else if (m.state === 'out') {
+      m.t -= dt; poseM(m, dt, 0);
+      if (m.t <= 0) m.state = 'leave';
+    } else if (m.state === 'leave') {
+      m.pack.visible = false;
+      if (walkM(m, DOOR_X, 0.7, 2.8, dt) < 0.9) {
+        m.state = 'gone'; m.mesh.visible = false;
+        const ci = colliders.indexOf(m.col); if (ci >= 0) colliders.splice(ci, 1);
+      } else poseM(m, dt, 0);
+    } else poseM(m, dt, 0);
+  }
+  if (movers.phase === 'work' && movers.crew.every(m => m.state === 'idle')) {
+    movers.phase = 'carry';
+    fxHaul(movers.tagOld);
+    for (const m of movers.crew) m.state = 'carry';
+    toast('两位师傅把旧' + t.name + '拆下来抬走：「大件儿——让让！」', true);
+    tone(320, 180, 0.3, 'sawtooth', 0.16);
+  }
+  if (movers.phase === 'leave' && movers.crew.every(m => m.state === 'gone')) {
+    movers.n++;
+    t.tag = fxBuildNew(t, movers.n);
+    for (let i = scratches.length - 1; i >= 0; i--) if (scratches[i].t === t) { scene.remove(scratches[i].g); scratches.splice(i, 1); }
+    for (const m of movers.crew) { scene.remove(m.mesh); const ci = colliders.indexOf(m.col); if (ci >= 0) colliders.splice(ci, 1); }
+    movers.crew = []; movers.target = null; movers.phase = ''; movers.gap = CFG.moverGap;
+    toast('新' + t.name + '摆好了。奶奶抱着胳膊站旁边：「再抓，我还换。」', true);
+    tone(880, 1320, 0.16, 'sine', 0.18);
+  }
+  if (movers.phase === 'carry' && movers.crew.every(m => m.state === 'out' || m.state === 'leave' || m.state === 'gone')) movers.phase = 'leave';
 }
 
 /* ---- 垃圾桶：撞翻后奶奶过来扫 5 秒 ---- */
@@ -3104,6 +3506,7 @@ function trashTipped(pos) {
   unlock('trash_party');
   if (player.dead || G.state === 'chase') return;
   const d = Math.hypot(grandma.position.x - pos.x, grandma.position.z - pos.z);
+  if (gmAway()) { toast('垃圾桶倒地的声音在空屋里回响——没人听见（但这笔账记在奶奶回来的那一趟）', true); return; }   // v3.4 G
   if (grandmaSees(pos.x, pos.z)) {
     addAnger(CFG.angerGain * 0.6);
     toast('奶奶正看着你把垃圾桶掀了！', true);
@@ -3599,10 +4002,10 @@ function updateGuest(dt) {
   if (!guest.active) {
     guest.t -= dt;
     if (guest.t <= 0) {
-      if (guest.count >= CFG.guestMax || G.state === 'chase' || G.state === 'ko' || G.state === 'sleep') guest.t = CFG.guestEvery;
+      if (guest.count >= CFG.guestMax || G.state === 'chase' || G.state === 'ko' || G.state === 'sleep' || G.state === 'shop') guest.t = CFG.guestEvery;   // v3.4 G：她买菜这趟不串门
       else spawnGuest();
     }
-    if (frontPivot.rotation.y !== 0) frontPivot.rotation.y = 0;
+    if (frontPivot.rotation.y !== 0 && G.state !== 'shop') frontPivot.rotation.y = 0;   // v3.4 G：她出门那阵前门归她管
     return;
   }
   guest.t += dt;
@@ -3688,7 +4091,7 @@ function updateGuest(dt) {
 }
 
 /* ================= v3.2 C：门外 100m 长廊、四户人家、抄锅追人的邻居 ================= */
-const HOME_SP = [12, 37, 62, 87];                      // 四个门洞在长廊上的位置（相对 hallX）
+const HOME_SP = [32, 95, 158, 221];                    // 四个门洞在长廊上的位置（相对 hallX）——v3.4 C：每户 60 宽，间距 63
 const HOME_KIND = [
   { name: '大姨', cloth: 0x3f6b52, hair: 0x2a2530, skin: 0xe6c0a0, apron: true, h: 1.00 },
   { name: '大妈', cloth: 0x8c3357, hair: 0x1f1c26, skin: 0xe8c8a8, apron: false, h: 0.95 },
@@ -3819,7 +4222,10 @@ function twinHome(x0, z0, WW, D, i, wallB) {
   const hm = { i, name: tag, npc: null, x0, z0, x1: x0 + WW, z1: z0 + D,
                fridge: null, washer: null, robot: null, tv: null, remote: null, boxes: [] };
   homes.push(hm);
-  const hx = u => x0 + u, hz = v => z0 + v;
+  /* v3.4 C：户型尺寸 = 奶奶家（60×33），布局照旧但坐标按倍数铺开（和奶奶家用 S=3 摊开客厅同一套路）：
+     局部 u 0~20 / v 0~14 是「原始 20×14 那一版」的图纸，SU/SV 把它拉到实际户型。家具本身尺寸不动，只是彼此离得更远。 */
+  const LU = 20, LV = 14, SU = WW / LU, SV = D / LV;
+  const hx = u => x0 + u * SU, hz = v => z0 + v * SV;
   const hb = (w, h, d, m, u, y, v, o) => hbox(w, h, d, m, hx(u), y, hz(v), o);
   const hc = (u0, v0, u1, v1, top, ex) =>
     colliders.push(Object.assign({ x0: hx(u0), z0: hz(v0), x1: hx(u1), z1: hz(v1), top, stand: true, zone: 'hall' }, ex));
@@ -3852,9 +4258,9 @@ function twinHome(x0, z0, WW, D, i, wallB) {
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.42, 12), M(0xc9ccd2, 0.45, 0.35)), bsU - 0.66, 0.21, bsV + 0.5);  // 暖瓶
 
   /* ---- 卧室（西北角，隔墙 + 门洞，跟奶奶家一样是一间「房中房」）---- */
-  hb(4.2, 2.6, 0.16, wallB, 2.1, 1.3, 8.6);                                           // 隔墙（留门洞）
-  hb(1.7, 0.5, 0.16, wallB, 5.05, 2.35, 8.6, { collide: false });                     // 门楣
-  hb(0.16, 2.6, 5.4, wallB, 5.9, 1.3, 11.3);                                          // 侧隔墙
+  hb(4.2 * SU, 2.6, 0.16, wallB, 2.1, 1.3, 8.6);                                      // 隔墙（留门洞）——v3.4 C：长度随户型放大
+  hb(1.7 * SU, 0.5, 0.16, wallB, 5.05, 2.35, 8.6, { collide: false });                // 门楣
+  hb(0.16, 2.6, 5.4 * SV, wallB, 5.9, 1.3, 11.3);                                     // 侧隔墙
   hb(1.4, 0.42, 1.9, woodM, 1.7, 0.21, 12.6, { collide: false });                     // 床体
   hc(1.0, 11.65, 2.4, 13.55, 0.5);                                                    // 奶奶家同款：床面可站
   add(new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.16, 1.84), whtM), 1.7, 0.5, 12.6); // 床垫
@@ -3990,9 +4396,9 @@ function twinHome(x0, z0, WW, D, i, wallB) {
   for (const wu of [2.8, 16.6]) {                                                         // 里墙两扇窗
     const wm = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.2),
       new THREE.MeshStandardMaterial({ color: 0x9ec7e8, emissive: 0x87b5dd, emissiveIntensity: 0.8 }));
-    wm.rotation.y = Math.PI; wm.position.set(hx(wu), 1.7, hz(D - 0.1)); hall.group.add(wm);
+    wm.rotation.y = Math.PI; wm.position.set(hx(wu), 1.7, hz(LV - 0.1)); hall.group.add(wm);
     windowMats.push(wm);                                                                  // 跟着屋里一起亮（午夜不跟到门外）
-    hb(2.0, 0.08, 0.1, darkM, wu, 1.06, D - 0.1, { collide: false });
+    hb(2.0, 0.08, 0.1, darkM, wu, 1.06, LV - 0.1, { collide: false });
   }
 }
 
@@ -4021,7 +4427,7 @@ function buildHall() {
   hbox(0.3, 2.1, 1.9, trimM, X - 1.06, 1.05, 0, { collide: false });
   plate('奶奶家', X - 0.86, 2.28, 0, Math.PI / 2);
   for (let i = 0; i < 4; i++) {                                                     // 顶灯
-    const lx = X + 8 + i * 26;
+    const lx = X + 16 + i * 62;
     const lp = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.07, 0.7), new THREE.MeshBasicMaterial({ color: 0xfff1d0 }));
     lp.position.set(lx, 2.72, 0); hall.group.add(lp); hall.lamps.push(lp);
     const pl = new THREE.PointLight(0xffd9a0, 7, 17, 1.7); pl.position.set(lx, 2.5, 0); hall.group.add(pl); hall.lights.push(pl);
@@ -4036,13 +4442,13 @@ function buildHall() {
   hbox(0.12, 1.56, 2.0, M(0x53483c, 0.9, 0.05), X + L + 1.3, 1.6, 0);
   for (let i = 0; i < 3; i++) {                                                                   // 电表箱
     const mb = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.64, 0.14), M(0x8b9098, 0.6, 0.35));
-    mb.position.set(X + 20 + i * 30, 1.78, -H2 + 0.1); mb.castShadow = true; hall.group.add(mb);
+    mb.position.set(X + 46 + i * 62, 1.78, -H2 + 0.1); mb.castShadow = true; hall.group.add(mb);
   }
   for (let i = 0; i < 4; i++) {                                                                   // 四只灭火器
     const fx = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.44, 10), M(0xc0392b, 0.6, 0.2));
-    fx.position.set(X + 6 + i * 28, 0.22, -H2 + 0.32); fx.castShadow = true; hall.group.add(fx);
+    fx.position.set(X + 14 + i * 62, 0.22, -H2 + 0.32); fx.castShadow = true; hall.group.add(fx);
   }
-  const bike = new THREE.Group(); bike.position.set(X + 46, 0, -H2 + 0.7); bike.rotation.y = 0.24;   // 一辆旧自行车
+  const bike = new THREE.Group(); bike.position.set(X + 78, 0, -H2 + 0.7); bike.rotation.y = 0.24;   // 一辆旧自行车
   for (const s of [-0.56, 0.56]) {
     const wh = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.05, 8, 16), M(0x22262c, 0.8, 0.2));
     wh.position.set(s, 0.33, 0); bike.add(wh);
@@ -4054,7 +4460,7 @@ function buildHall() {
   const bst = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 0.15), M(0x241f1a, 0.9, 0.05)); bst.position.set(-0.34, 0.78, 0); bike.add(bst);
   hall.group.add(bike);
   for (let i = 0; i < 3; i++) {                                                                   // 垃圾袋 + 纸箱堆
-    const gx = X + 30 + i * 32;
+    const gx = X + 60 + i * 66;
     const bg = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), M(0x27324a, 0.85, 0.05));
     bg.position.set(gx, 0.26, -H2 + 0.55); bg.scale.set(1.15, 0.8, 1); bg.castShadow = true; hall.group.add(bg);
     hbox(0.7, 0.55, 0.6, M(0xb09068, 0.95, 0.02), gx + 1.2, 0.28, -H2 + 0.6);
@@ -4078,8 +4484,9 @@ function buildHall() {
     lp.position.set(dx, 2.62, zc); hall.group.add(lp); hall.lamps.push(lp);
     const pl = new THREE.PointLight(0xffcf98, 6, 15, 1.8); pl.position.set(dx, 2.4, zc); hall.group.add(pl); hall.lights.push(pl);
     const k = HOME_KIND[i], per = makeNeighbor(k);
-    per.group.position.set(dx + 2.5, 0, z0 + 8.0); scene.add(per.group);
-    hall.npcs.push({ i, name: k.name, x: dx + 2.5, z: z0 + 8.0, hx: dx + 2.5, hz: z0 + 8.0,
+    const nx = dx + 10, nz = z0 + D * 0.55;                                     // v3.4 C：屋子大了，主人站在自家客厅这一头
+    per.group.position.set(nx, 0, nz); scene.add(per.group);
+    hall.npcs.push({ i, name: k.name, x: nx, z: nz, hx: nx, hz: nz,
       dx: dx, x0: x0, x1: x1, z0: z0, z1: z1,
       face: Math.PI, walkT: 0, state: 'idle', t: 0, waitT: 2 + i * 1.3, tx: 0, tz: 0,
       mesh: per.group, legs: per.legs, armR: per.armR, armL: per.armL, pan: per.pan,
@@ -4135,6 +4542,17 @@ function walkN(n, tx, tz, sp, dt) {
   return dist - step;
 }
 function poseN(n, dt) {
+  if (n.state === 'down') {                                        // v3.4 D：被拍倒 → 四脚朝天，爬起来的速度和奶奶一模一样（koT 2.5s 那套角度）
+    n.mesh.rotation.x = Math.min(Math.PI * 0.42, n.mesh.rotation.x + dt * 4);
+    n.legs[0].rotation.x = 0.55; n.legs[1].rotation.x = -0.3;
+    n.armR.rotation.x = 1.0; n.armL.rotation.x = 0.8;
+    n.mesh.position.set(n.x, 0.02, n.z);
+    n.mesh.rotation.y += (n.face - n.mesh.rotation.y) * Math.min(1, dt * 8);
+    n.col.x0 = n.x - 0.33; n.col.x1 = n.x + 0.33; n.col.z0 = n.z - 0.3; n.col.z1 = n.z + 0.3;
+    if (!colliders.includes(n.col)) colliders.push(n.col);
+    return;
+  }
+  if (n.mesh.rotation.x !== 0) n.mesh.rotation.x += (0 - n.mesh.rotation.x) * Math.min(1, dt * 6);
   const sw = Math.sin(n.walkT) * (n.state === 'chase' ? 0.62 : 0.4);
   n.legs[0].rotation.x = sw; n.legs[1].rotation.x = -sw;
   if (n.state === 'chase') {                                    // 高举平底锅
@@ -4152,6 +4570,18 @@ function updateHall(dt) {
   if (!hall.built) return;
   const out = player.zone !== 'hall';
   for (const n of hall.npcs) {
+    if (n.state === 'down') {                                       // v3.4 D：先躺 CFG.nGetUp 秒，爬起来才轮到抄锅
+      n.downT -= dt;
+      if (n.downT <= 0) {
+        n.mesh.rotation.x = 0;
+        if (n.after === 'chase') {
+          n.state = 'chase'; n.t = CFG.nChaseT; n.pan.visible = true;
+          tone(520, 300, 0.2, 'square', 0.16);
+          toast(n.name + '爬起来从灶台上摸起平底锅：「哪来的野猫！」', true);
+        } else { n.state = 'idle'; n.waitT = 1.2; n.pan.visible = false; toast(n.name + '捂着胳膊直跳脚：「谁家猫！别让我抓着你！」', true); }
+      } else poseN(n, dt);
+      continue;
+    }
     if (n.state === 'chase') {
       n.t -= dt;
       const d = Math.hypot(player.pos.x - n.x, player.pos.z - n.z);
@@ -4193,15 +4623,13 @@ function updateHall(dt) {
   }
 }
 function neighborHitByCat(n) {
-  n.state = 'chase'; n.t = CFG.nChaseT; n.pan.visible = true;
+  /* v3.4 D：邻居被拍一爪先摔倒，CFG.nGetUp（= 奶奶爬起来那 2.5 秒）之后才起身——起身后照旧：屋里抄锅追、走廊只跳脚 */
   addScore(SCORE.npcHit, '拍' + n.name);
   tone(1000, 260, 0.26, 'sawtooth', 0.2); cameraShake(0.05, 0.45);
-  if (n.z > CFG.hallW / 2 + 0.15) {                              // v3.2 C2：她在自己屋里（过了门洞）就一定抄锅
-    toast(n.name + '捂着胳膊尖叫，转身从灶台上抄起平底锅：「哪来的野猫！」——快跑', true);
-  } else {
-    n.state = 'idle'; n.pan.visible = false;
-    toast(n.name + '在走廊上抱着胳膊直跳脚：「谁家猫！别让我抓着你！」', true);
-  }
+  n.state = 'down'; n.downT = CFG.nGetUp; n.mesh.rotation.x = 0; n.walkT = 0;
+  n.pan.visible = false;
+  n.after = n.z > CFG.hallW / 2 + 0.15 ? 'chase' : 'idle';        // v3.2 C2：她在自己屋里（过了门洞）就一定抄锅
+  toast(n.after === 'chase' ? n.name + '被你一爪拍得仰面摔倒：「哎哟——」' : n.name + '在走廊上被你拍得一屁股坐下：「哪来的野猫！」', true);
 }
 
 /* ---- C8：雷雨 ---- */
@@ -4313,7 +4741,7 @@ function updateCurtain(dt) {
 /* ---- 喵一声（V）---- */
 function meow() {
   if (player.dead) return;
-  tone(1100, 750, 0.16, 'sine', 0.22); tone(780, 520, 0.22, 'triangle', 0.12);
+  playMeow();                                          // v3.4 B：放真猫叫录音，不再用 tone 凑那声「哒」
   if (G.state === 'chase') { toast('喵——（奶奶正追着你，叫也没用）'); return; }
   if (G.state === 'ko' || G.state === 'sleep') { toast('喵——（奶奶没反应）'); return; }
   const d = Math.hypot(grandma.position.x - player.pos.x, grandma.position.z - player.pos.z);
@@ -4450,6 +4878,7 @@ function updateV28(dt) {
   updateCurtain(dt);
   if (scorePopT > 0) { scorePopT -= dt; if (scorePopT <= 0 && scorePopEl) scorePopEl.style.opacity = 0; }
   updateScratches();
+  updateMovers(dt);                                                          // v3.4 H：搬家师傅
   updateKitten(dt);
   updateRobot(dt);
   updateRummageFx(dt);   // v3.3：被掀的纸箱 / 毯子复位
@@ -4757,7 +5186,7 @@ function frame(dt) {
       (BBQ.cook >= CFG.bbqPerfect[0] && BBQ.cook <= CFG.bbqPerfect[1] ? ' <b style="color:#fc6">金黄正好！</b>' : '')
       : '按 <b>3</b> 开始烤肉（固定锅里的肉归你管）';
   }
-  if (!hint && (player.held === 'pistol' || player.held === 'ak')) {
+  if (!hint && isGun(player.held)) {
     const gt = player.held;
     hint = '瞄着奶奶按 <b>F</b> 开枪 · 弹药 <b>' + player.gunAmmo[gt] + '/' + GUNS[gt].mag + '</b>' +
       (player.reloadT > 0 ? '（换弹中…）' : ' · 按 <b>R</b> 换弹');
@@ -4997,6 +5426,10 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   get keys() { return keys; },
   setLook: (y, p) => { player.yaw = player.tYaw = y; player.pitch = player.tPitch = (p === undefined ? player.pitch : p); },
   debugRun: v => { started = true; locked = !!v; syncStartOverlay(); },
+  /* v3.4 验证入口 */
+  playMeow, get meowAudio() { return meowAudio; }, gmAway, startShop, updateShop, houseMess,
+  spawnShotgun, get shotgunItem() { return shotgunItem; },
+  movers, requestMovers, spawnMovers, updateMovers, moverHitByCat, fxHaul, fxBuildNew, walkM, poseM,
   frame,
   burst: s => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) frame(1 / 60); },
   get helmetItem() { return helmetItem; },
