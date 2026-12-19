@@ -339,7 +339,7 @@ const CFG = {
   guestTattle: 40, guestMax: 3,                      // C7：被邻居告状一次的怒气 / 一局最多几位
   stormEvery: 110, stormLen: 26, boltGapMin: 4, boltGapMax: 9,   // C8：雷雨周期 / 时长 / 闪电间隔
   puffTime: 1.6, puffSlow: 0.92,                     // C8：炸毛时长 / 炸毛掉速
-  topSafe: 0.95, curtainTime: 8,                     // C9：站多高算安全 / 窗帘能撑多久
+  topSafe: 0.95, highGrace: 3, curtainTime: 8,         // C9：站多高算安全 / v3.6.1：高台只躲几秒 / 窗帘能撑多久
   nightSee: 0.4, nightHear: 1.8, nightExp: 1.55,     // C9：夜里奶奶视野 / 听力 / 猫夜视曝光
   /* ---- v3.1 ---- */
   babyCryCap: 3,                        // 小婴儿大哭时长上限（v3.3.1：6 → 3，用户嫌哭太长；录音本身 5.2s，哭够就收，奶奶追击时长不受影响）
@@ -5807,7 +5807,16 @@ function applyAmbient() {
   const rainEl = document.getElementById('rainFx');
   if (rainEl) rainEl.style.display = storm ? 'block' : 'none';
 }
-function highGround() { return night && player.onGround && player.feet >= CFG.topSafe; }   // v3.0 C9：夜里站柜顶=安全
+function highStep(dt) {   // v3.6.1：每帧算一次「这一秒她够不够得着你」，别在 highGround() 里累加（一帧被调用三处）
+  const up = night && player.onGround && player.feet >= CFG.topSafe && !lampStandingOn();
+  if (!up) { G.highT = 0; G.highWarned = false; return; }
+  G.highT = (G.highT || 0) + dt;
+  if (G.highT > CFG.highGrace && !G.highWarned) {
+    G.highWarned = true;
+    toast('奶奶回手拖来她的小板凳——<b>站高处也躲不过这一锅</b>', true);
+  }
+}
+function highGround() { return night && player.onGround && player.feet >= CFG.topSafe && !lampStandingOn() && G.highT <= CFG.highGrace; }   // v3.0 C9 + v3.6.1：灯板不算高台、柜顶只保 highGrace 秒
 function toggleNight() {
   night = !night;
   applyAmbient();
@@ -6152,6 +6161,7 @@ function updatePlayer(dt) {
   if (player.zone === 'hall' && player.pos.x > CFG.hallX + CFG.hallLen + 1.5) { player.zone = 'void'; onZoneToVoid(); }
   else if (player.zone === 'void' && player.pos.x < CFG.hallX + CFG.hallLen + 1.4) { player.zone = 'hall'; onZoneToHall(); }
   lampStep(dt);   // v3.6 ⑲：踩上吊灯板计数 / 叼着东西压不住板
+  highStep(dt);   // v3.6.1：站高台的免打按秒计，超时她搬板凳也够得着
   pawStep(dt);  // v3.6 ⑨：冲刺和湿爪子在地上留印
   // 重力 / 跳跃 / 上家具
   const sup = supportHeight(player.pos.x, player.pos.z, player.feet);
@@ -6287,7 +6297,7 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   /* v3.5 验证入口 */
   nearestPickable, fishShielded, blob, spawnBlob, despawnBlob, updateBlob, updateAlarm,
   /* v3.6 验证入口 */
-  LAMP_PTS, lampCols, lampStandingOn, lampStep, get lampRunSize() { return lampRun ? lampRun.size : 0; }, resetLampRun: () => { lampRun = null; },
+  LAMP_PTS, lampCols, lampStandingOn, lampStep, highStep, get highT() { return G.highT; }, get lampRunSize() { return lampRun ? lampRun.size : 0; }, resetLampRun: () => { lampRun = null; },
   voidTick, onZoneToVoid, onZoneToHall, blob2, probe, nearDoorway,
   basket, spawnBasket, basketTake, basketLeft, nearBasket, mobBlock, updateDoorGlow, petStrayCat, updateCatsHall,
   paws, spawnPaw, pawStep, updatePaws, nearestPaws,
