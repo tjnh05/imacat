@@ -399,7 +399,7 @@ const CFG = {
   voidEchoFall: 3.2, hallInstMin: 3,                                                            // ㉛会室落地也算一次回声 / ⑲长廊合批最少几个
   /* ---- v3.8 ---- */
   clutTrip: 24, clutFall: 3.0, clutBack: 26,   // 走路 10.9 蹭得过去，冲刺 100 才带倒                                                   // ㊺多快算撞倒(m/s) / 砸多重算撞倒 / 几秒被扶回
-  lampIdle: 0.16, lampHold: 7.5, lampWalk: 0.55, lampLit: 9, litOn: 0.6, blobLit: 0.62, lampBoost: 2.6,   // ㊻灭到几成 / 亮住几秒 / 走路唤醒间隔 / 亮灯算几米 / 多亮算亮着 / ㊽黑团在亮灯下的速度倍 / ㊻一记响最多抬到 base 的几倍
+  lampIdle: 0.16, lampHold: 7.5, lampWalk: 0.55, lampWalkMax: 0.5, lampLit: 9, litOn: 0.6, blobLit: 0.62, lampBoost: 2.6,   // ㊻灭到几成 / 亮住几秒 / 走路唤醒间隔 / 走路最多抬到几（留在 litOn 之下：走动不算"亮灯"）/ 亮灯算几米 / 多亮算亮着 / ㊽黑团在亮灯下的速度倍 / ㊻一记响最多抬到 base 的几倍
   bellOpen: 7, bellRun: 12, elevatorT: 12,                                                      // ㊼门开几秒 / 跑多远算按了就跑 / 丙3电梯等多久
 };   // v2.4：客厅/厨房/餐厅坐标放大倍数（卧室 0..3 见方与家具尺寸不放大）
 const S = CFG.houseScale;
@@ -5494,7 +5494,7 @@ function homeTag(x) {                                        // 这个 x 归哪�
   for (let i = 0; i < HOME_SP.length; i++) { const d = Math.abs(CFG.hallX + HOME_SP[i] - x); if (d < bd) { bd = d; bi = i; } }
   return '10' + (bi + 1);
 }
-function lampWake(x, z, power) {                                // 只叫醒长廊那 nTop 盏顶灯；会室与四户的灯归 applyAmbient 管
+function lampWake(x, z, power, cap) {                              // 只叫醒长廊那 nTop 盏顶灯；会室与四户的灯归 applyAmbient 管
   if (!hall.built) return -1;
   let bi = -1, bd = 1e9;
   for (let i = 0; i < (hall.nTop || 0); i++) {
@@ -5503,8 +5503,11 @@ function lampWake(x, z, power) {                                // 只叫醒长�
     if (d < bd) { bd = d; bi = i; }
   }
   if (bi < 0) return -1;
+  /* cap 是给"走路"这条留的：实测不封顶时走动 6 秒就把灯顶到 lampBoost 2.599，和砸翻一摞蜂窝煤一样亮——
+     那样 ㊽「黑团怕亮灯」就成了白嫖，只要不停脚就永远减速。走路只许抬到 lampWalkMax（0.5 < litOn 0.6）。 */
+  const top = cap === undefined ? CFG.lampBoost : Math.min(CFG.lampBoost, cap);
   const g = hall.lampGain[bi] === undefined ? 1 : hall.lampGain[bi];
-  hall.lampGain[bi] = Math.min(CFG.lampBoost, g + power * (CFG.lampBoost - g));
+  if (g < top) hall.lampGain[bi] = g + power * (top - g);   // 已经比这个上限亮就别动它：走路绝不把响动叫亮的灯拧暗
   hall.lampT[bi] = CFG.lampHold;
   return bi;
 }
@@ -5673,7 +5676,7 @@ function hallPropsStep(dt) {
   liftStep(dt);
   lampWalkT -= dt;
   if (inHall && !player.dead && player.onGround && Math.hypot(player.vel.x, player.vel.z) > 1.6 && lampWalkT <= 0) {
-    lampWalkT = CFG.lampWalk; lampWake(player.pos.x, player.pos.z, 0.5);
+    lampWalkT = CFG.lampWalk; lampWake(player.pos.x, player.pos.z, 0.5, CFG.lampWalkMax);
   }
   hallLampStep(dt);
 }
