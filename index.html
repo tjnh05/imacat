@@ -42,10 +42,6 @@
   #dayBadge{font-size:11.5px;color:#ffe6a8;background:rgba(24,20,34,.55);border:1px solid rgba(255,215,106,.3);
     padding:2px 8px;border-radius:8px;margin-bottom:2px;}
   #dailyStrip{font-size:11px;opacity:.92;color:#d8c8ff;margin-top:2px;display:none;}
-  #rainFx{position:fixed;inset:0;pointer-events:none;z-index:8;display:none;opacity:.55;
-    background:repeating-linear-gradient(104deg,rgba(190,220,255,0) 0 4px,rgba(190,220,255,.34) 4px 5px,rgba(190,220,255,0) 5px 13px);
-    animation:rainMove .42s linear infinite;}
-  @keyframes rainMove{from{background-position:0 0}to{background-position:-46px 118px}}
   #puffFx{position:fixed;inset:0;pointer-events:none;z-index:9;display:none;
     box-shadow:inset 0 0 100px 34px rgba(255,186,92,.55);animation:puffShake .2s infinite;}
   @keyframes puffShake{0%{opacity:.8}50%{opacity:.42}100%{opacity:.8}}
@@ -166,7 +162,7 @@
     <b>3</b> 灶台烤肉 &nbsp; <b>C</b> 钻家具底 &nbsp; <b>M</b> 午夜模式<br>
     <b>T</b> 商城：<b>买全走按键</b> —— <b>8</b> 手枪 / <b>9</b> AK47 / <b>0</b> 小猫伙伴 / <b>1~7</b> 花色（没解锁时第一次按=花币买下，再按才换上，<b>不会自动穿</b>） &nbsp; <b>, / .</b> 灵敏度（<b id="sensVal"></b>）<br>
     <b style="color:#ffd76a">v3.0</b>：奶奶按<b>作息表</b>过日子（做饭→收碗→<b>拖地</b>→趴窗），罗盘直接写她在干嘛；刚拖的地<b>打滑刹不住</b>，拖把可以按 E 抢；她每隔几秒喊一声<b>「小猫咪」</b>，看不见也能听声定位<br>
-    <b style="color:#ffd76a">v3.0 事件</b>：门铃响=<b>邻居来串门</b>，奶奶会停下手里的事陪聊（下手好时机），但看见烂摊子会<b>告状</b>（怒气+40、扣 15 分）；每隔一阵起<b>雷雨</b>——闪电后 1~2 秒炸雷，宝宝吓哭、你毛炸开；<b>午夜 M</b> 有猫夜视，能<b>钻窗帘</b>、半空<b>再蹬一次跳上柜顶</b>，但奶奶夜里靠耳朵抓人（<b>冲刺=暴露</b>）<br>
+    <b style="color:#ffd76a">v3.0 事件</b>：门铃响=<b>邻居来串门</b>，奶奶会停下手里的事陪聊（下手好时机），但看见烂摊子会<b>告状</b>（怒气+40、扣 15 分）；<b>午夜 M</b> 有猫夜视，能<b>钻窗帘</b>、半空<b>再蹬一次跳上柜顶</b>，但奶奶夜里靠耳朵抓人（<b>冲刺=暴露</b>）<br>
     <b style="color:#ffd76a">搞事分</b>（右下角）：碎杯 +10 / 抓痕 +8 / 偷吃 +15 / 翻垃圾桶 +12 / 拍倒奶奶 +50 / 藏过追击 +20 / 抢拖把 +6 / 收老鼠 +15，被拍死当场结算；杯子碎片<b>能让奶奶打滑</b>；全屋藏 <b>8 只老鼠玩具</b>，集齐送 100🪙 + 专属花色<br>
     顶部<b style="color:#f88">红色怒气条</b>：连续惹她（打她、抓家具、翻垃圾桶、扒冰箱）追得<b>更快更久</b>，安静几秒自己消气<br>
     怒气下面那条<b style="color:#e0a878">褐色记仇条</b>（v3.3）：她<b>不会拍完就失忆</b>——一锅拍死、抢锅、当面打翻东西、当面偷吃都会记账。记了仇她追完<b>不收锅</b>，挨个地方翻；≥50 还会<b>掀你纸箱、把你拎回猫窝认罚</b>；≥80 直接<b>守卧室门口等你复活</b>。想抹平：叼<b>灶台那尾鱼</b>放到她脚边（<b style="color:#ffd76a">v3.5：叼着鱼这 20 秒她根本抡不下锅</b>，超时又不递就恢复打你）、跳上沙发<b>陪她看猫片</b>、等客人来压场，或者很久不再惹她。<b>没有缘由她绝不发火</b><br>
@@ -176,7 +172,7 @@
     触屏笔记本 / 想强制开关圆钮：开始页底部<b>「屏幕按键：自动 / 开 / 关」</b>（记住选择）<br>
     <b>找奶奶</b>：罗盘边上的 <b>◀▶</b> = 她在背后那个方向 · 听到<b>脚步声</b>或看到 <b>🐾</b> = 她就在附近<br>
     <b style="color:#ffd76a">v3.6 吊灯</b>：屋里 <b>17 盏吊顶灯</b>（两根绳吊一块木板，板上装灯）能跳——从书桌一路踩到衣柜顶。<b>叼着东西站不住</b>，压歪就掉地；连踩 <b>5 盏</b>送成就「飞越吊灯」<br>
-    <b style="color:#ffd76a">v3.6 一日</b>：左上角那口钟 <b>12 秒 = 1 小时</b>，早上 7 点开局。9 点她出门买菜（<b>门口有菜篮子</b>，按 E 翻，翻到钱包她当场翻脸）、13 点来客人、18 点起雷雨、21 点她看电视、23 点<b>自己入夜</b>；<b>活到早上 6 点算通关</b><br>
+    <b style="color:#ffd76a">v3.6 一日</b>：左上角那口钟 <b>12 秒 = 1 小时</b>，早上 7 点开局。9 点她出门买菜（<b>门口有菜篮子</b>，按 E 翻，翻到钱包她当场翻脸）、13 点来客人、21 点她看电视、23 点<b>自己入夜</b>；<b>活到早上 6 点算通关</b><br>
     <b style="color:#ffd76a">v3.6 今日搞事</b>：左上角那件事 + 3 分钟倒计时，做完送币并累计<b>连犯天数</b>（3 天送「惯犯灰」）；单局搞事分 <b>500 / 1000</b> 各送一色——新花色要在商城<b>点色块</b>换（数字键只有 1~7）<br>
     <b style="color:#ff6a5a">v3.6 会室</b>：长廊东头那面墙<b>开了一道门</b>——穿过去是第二条更长的走廊，警报灯每 5 米一盏、<b>体力一格不回</b>、身后跟着<b>两团黑</b>。<b>贴着别人家的门框站住别动</b>，3 秒后那团东西就看不见你；<b>听那阵嗡</b>——越尖它越近。活满 60 秒送「回室黄」
   </div>
@@ -231,7 +227,6 @@
 <div id="rotateHint">📱 建议横屏游玩<br><span style="font-size:13px;opacity:.8">把手机横过来，视野更开阔</span></div>
 <div class="hud" id="deathTxt">喵呜——</div>
 <div class="hud" id="deathScore"></div>
-<div id="rainFx"></div>
 <div id="puffFx"></div>
 <div id="deathFx"></div>
 <div id="vignette"></div>
@@ -344,8 +339,7 @@ const CFG = {
   /* ---- v3.0 C（事件与夜晚） ---- */
   guestEvery: 95, guestStay: 45, guestChat: 12,      // C7：隔多久来一位 / 站多久 / 奶奶陪聊多久（v3.2 B：22→45、8→12，走路迎客占掉一大截）
   guestTattle: 40, guestMax: 3,                      // C7：被邻居告状一次的怒气 / 一局最多几位
-  stormEvery: 110, stormLen: 26, boltGapMin: 4, boltGapMax: 9,   // C8：雷雨周期 / 时长 / 闪电间隔
-  puffTime: 1.6, puffSlow: 0.92,                     // C8：炸毛时长 / 炸毛掉速
+  puffTime: 1.6, puffSlow: 0.92,                     // C8：炸毛时长 / 炸毛掉速（v3.9 起雷雨删了，这两条只剩狗在用）
   topSafe: 0.95, highGrace: 3, curtainTime: 8,         // C9：站多高算安全 / v3.6.1：高台只躲几秒 / 窗帘能撑多久
   nightSee: 0.4, nightHear: 1.8, nightExp: 1.55,     // C9：夜里奶奶视野 / 听力 / 猫夜视曝光
   /* ---- v3.1 ---- */
@@ -386,7 +380,6 @@ const CFG = {
   dailySec: 180, dailyCoins: 40, furScore: [500, 1000],            // ⑦今日搞事时限 / 完成奖励币 / ⑯单局搞事分换两色的阈值
   lampHop: 5,                                                      // ⑲一套连跳里踩到几盏吊灯算「飞越吊灯」
   /* ---- v3.7 ---- */
-  furEvery: 1.0, furMax: 30, furLife: 90, furLick: 3.0, grudgeFurSweep: 8, furSweepCap: 24,   // ㉒掉毛 / 舔净 / 她扫地扫出证据
   yarnRoll: 7.5, yarnTrip: 45, tripR: 1.15, grudgeYarnTrip: 25, yarnGoalR: 0.8,               // ㉓毛线球：滚多远 / 缠腿活多久 / 绊倒记仇
   nipEvery: 55, nipT: 8, nipHang: 40, nipDriftGap: 1.2, nipDrift: 0.35,                        // ㉔猫薄荷：上头 8 秒（±20°≈0.35rad）+ 宿醉 40 秒
   tvShopFirst: 70, tvShopEvery: 150,                                                            // ㉕电视购物到货：首件 / 之后间隔
@@ -608,7 +601,7 @@ const ALBUM = {};
 let albumBest = [];
 function albumTop() {
   const w = { ko: 5, dawn: 4, void: 4, wallet: 4, lamp: 3, prop: 2, eat: 2, scratch: 2, trash: 2, bribe: 2, dodge: 2, pet: 2, hide: 1,   // v3.7：这一批的账也进相册
-    week: 4, dog: 3, playdead: 3, thief: 3, ally: 3, yarn: 2, nip: 2, tvshop: 2, litter: 2, fur: 1, echo: 1, clut: 2, bell: 2, flyer: 1, lift: 3 };
+    week: 4, dog: 3, playdead: 3, thief: 3, ally: 3, yarn: 2, nip: 2, tvshop: 2, litter: 2, echo: 1, clut: 2, bell: 2, flyer: 1, lift: 3 };
   return Object.keys(ALBUM).map(k => ({ k, n: ALBUM[k].n, text: ALBUM[k].text, sc: (w[k] || 1) * ALBUM[k].n }))
     .sort((a, b) => b.sc - a.sc).slice(0, 3);
 }
@@ -2394,7 +2387,6 @@ const ACH = {
   dawn_cat:       '熬到天亮：从早上 7 点一直活到第二天 6 点',
   week_cat:       '惯犯一周：今日搞事连续完成 7 天',
   /* v3.7 */
-  no_trace:       '踏雪无痕：换毛季把一地的毛全舔净',
   yarn_master:    '毛线球马拉松：一团线滚遍五个点位',
   nip_head:       '薄荷脑袋：啃一株灶台边的猫薄荷',
   polite_cat:     '讲究猫：连着三次埋好猫砂',
@@ -2421,7 +2413,8 @@ function unlock(id) {
   if (id === 'survive_block') questDone(2);
 }
 function updateAchBadge() {
-  const n = Object.keys(unlocked).filter(k => unlocked[k]).length;
+  /* 分子按 ACH 的键数，不按 unlocked 的：v3.9 删过成就，老存档里那些已消失的键不能再往分子里算 */
+  const n = Object.keys(ACH).filter(k => unlocked[k]).length;
   const b = document.getElementById('achBadge');
   b.style.display = 'block';
   b.textContent = '成就 ' + n + '/' + Object.keys(ACH).length;
@@ -2781,7 +2774,7 @@ const baby = new THREE.Group();
 const babyParts = {};
 const babyCol = { x0:0, x1:0, z0:0, z1:0, top:0.45, stand:false, isBaby:true };
 colliders.push(babyCol);
-const B = { state:'crawl', cryT:0, cryTick:0, crawlT:0, roll:0, target:{ x:20, z:24 }, cried:0, cryBlame:'' };   // v3.3：cryBlame='cat' 才是奶奶追责的理由
+const B = { state:'crawl', cryT:0, cryTick:0, crawlT:0, roll:0, target:{ x:20, z:24 }, cried:0 };   // v3.9：cryBlame 随雷声一起删了——哭声只有「猫惹的」这一种来源
 {
   const t = (mesh, parent = baby) => { mesh.castShadow = true; parent.add(mesh); return mesh; };
   const shirt = M(0x5b8fd0, 0.9), diaper = M(0xf5f0e6, 0.9), eyeM = M(0x2b1d12, 0.4, 0);
@@ -2897,11 +2890,7 @@ function babyCryStop() { if (cryAudio) { try { cryAudio.pause(); cryAudio.curren
 function grandmaHearCry() {   // 奶奶听到小宝宝哭 → 提平底锅来打猫（婴儿自己不打人）
   if (G.state === 'ko' || G.state === 'shop') return;   // v3.4 G：人不在家，哭声她听不见
   if (Math.hypot(grandma.position.x - baby.position.x, grandma.position.z - baby.position.z) > CFG.babyCryHear) return;
-  /* v3.3：只追究真凶。雷声把宝宝吓哭的，她赶过去抱孩子，不抄锅迁怒于猫（记仇也不涨） */
-  if (B.cryBlame !== 'cat') {
-    if (G.state !== 'chase') grandmaLook(baby.position.x, baby.position.z, '奶奶赶过去抱小宝宝：「不哭不哭，打雷而已。」');
-    return;
-  }
+  /* v3.9：雷声这条「背锅哭」的路随天气一起拆了——现在婴儿只会在被真惹哭时响，哭必记到猫头上 */
   if (G.state !== 'chase') {
     aggro();
     toast('奶奶听到小宝宝哭了，抄起平底锅冲过来了！', true);
@@ -2909,7 +2898,7 @@ function grandmaHearCry() {   // 奶奶听到小宝宝哭 → 提平底锅来打
 }
 function babyHit() {   // 猫打了小宝宝 → 翻身躺地大哭
   addScore(SCORE.baby, '吓哭宝宝');   // v3.0 B4
-  B.state = 'cry'; B.cryT = Math.min(chaseTime(), CFG.babyCryCap); B.cryTick = 2; B.cried++; B.cryBlame = 'cat';   // v3.1：哭声封顶 babyCryCap，怒气再高也不会哭满 15s
+  B.state = 'cry'; B.cryT = Math.min(chaseTime(), CFG.babyCryCap); B.cryTick = 2; B.cried++;   // v3.1：哭声封顶 babyCryCap，怒气再高也不会哭满 15s
   B.roll = 0;
   babyParts.mouth.scale.set(1.7, 3.2, 1);
   toast('小宝宝被你弄哭了：「哇——」！', true);
@@ -3509,7 +3498,6 @@ function updateSweep(dt) {
     poseBroom(G.faceYaw + sw * CFG.broomSway);                                                    // 刷毛贴地横扫
     gmParts.armL.rotation.x = -0.7; gmParts.armRel.rotation.x = -0.6;
     if (G.sweepT > 0.15 && Math.abs(sw) > 0.92 && Math.random() < dt * 6) tone(2400, 1700, 0.05, 'triangle', 0.05);
-    if (G.sweepT > 0.5 && !G.furSwept) { G.furSwept = 1; furSweptAt(grandma.position.x, grandma.position.z, 2.6); }   // ㉒：这一帚下去扫出来的全是你的毛
     const step = CFG.trashSweep * CFG.broomSweepFrac / 7;                                        // 每扫一把收走一件垃圾
     const want = Math.min(trash.total, Math.floor(G.sweepT / step));
     while (trash.swept < want) { const m = trash.litter.shift(); if (!m) break; scene.remove(m); trash.swept++; }
@@ -3848,7 +3836,7 @@ function trashTipped(pos) {
   } else if (d < CFG.trashHear) {
     addAnger(CFG.angerGain * 0.3);
     if (G.state === 'watch') standUp();
-    G.state = 'sweep'; G.sweepAt = { x: pos.x, z: pos.z - 0.9 }; G.sweepT = 0; G.furSwept = 0;
+    G.state = 'sweep'; G.sweepAt = { x: pos.x, z: pos.z - 0.9 }; G.sweepT = 0;
     toast('奶奶拿扫帚过来了：「我就知道是你这只猫！」');
   }
 }
@@ -4226,9 +4214,8 @@ function collectMouse(m) {
 }
 
 /* ============================================================
- * v3.0 C：C7 家里来客人 · C8 雷雨夜 · C9 深夜玩法（窗帘 / 柜顶）
+ * v3.0 C：C7 家里来客人 · C9 深夜玩法（窗帘 / 柜顶）
  * ============================================================ */
-const rainEl = document.getElementById('rainFx');
 const puffEl = document.getElementById('puffFx');
 
 /* ---- C9：北墙两扇窗的窗帘（夜里能钻） ---- */
@@ -4885,7 +4872,7 @@ function instanceHallStatics() {
     if (Array.isArray(v)) { for (const it of v) walk(it, d + 1); return; }
     for (const k in v) { const nv = v[k]; if (nv && typeof nv === 'object') walk(nv, d + 1); }
   };
-  for (const reg of [props, homes, pickables, furTufts, TVSHOP, LIT, PUR, DOG, ALLY, blob, blob2,
+  for (const reg of [props, homes, pickables, TVSHOP, LIT, PUR, DOG, ALLY, blob, blob2,
                      hall.npcs, hall.cats, hall.lamps, hall.lights, hall.vLights, hall.alarm, hall.voidAlarm]) walk(reg, 0);
   const sig = (o) => {
     const gp = o.geometry.parameters || {};
@@ -5848,70 +5835,12 @@ function neighborHitByCat(n) {
   toast(n.after === 'chase' ? n.name + '被你一爪拍得仰面摔倒：「哎哟——」' : n.name + '在走廊上被你拍得一屁股坐下：「哪来的野猫！」', true);
 }
 
-/* ---- C8：雷雨 ---- */
-const ST = { on: false, t: 0, next: CFG.stormEvery, boltT: 4, flash: 0, rumbleT: 0, pushT: 0 };
-const RAIN_SPOTS = [[7 * S, HD - 1.1], [11.5 * S, HD - 1.1], [HW - 1.1, 7.5 * S]];
-function startStorm() {
-  ST.on = true; ST.t = CFG.stormLen; ST.boltT = 2.5 + Math.random() * 2; ST.flash = 0.3; ST.rumbleT = 1.6;
-  applyAmbient();
-  toast('天忽地暗下来——要下暴雨了', true);
-}
-function endStorm() {
-  ST.on = false; ST.next = CFG.stormEvery;
-  applyAmbient();
-  toast('雨停了，奶奶嘟囔着收衣服');
-}
-function bolt() {
-  ST.flash = 0.5; ST.rumbleT = 1.2 + Math.random() * 1.2;
-  tone(1600, 380, 0.16, 'triangle', 0.1);
-}
-function thunder() {
-  tone(70, 40, 1.5, 'sawtooth', 0.45);
-  cameraShake(0.07, 0.8);
-  babyStartleCry();
-  if (!player.dead && !catUnreachable()) {
-    player.puffT = CFG.puffTime;
-    puffEl.style.display = 'block';
-    toast('炸雷！你整只猫炸成了一颗蒲公英', true);
-  }
-}
-function babyStartleCry() {   // 雷声吓哭宝宝（走 v2.9 躺地大哭，但不算任务里的「弄哭」次数）
-  if (B.state === 'cry') return;
-  B.state = 'cry'; B.cryT = Math.min(chaseTime() * 0.7, CFG.babyCryCap); B.cryTick = 2; B.roll = 0; B.cryBlame = 'thunder';   // v3.3：雷背锅，猫不背
-  babyParts.mouth.scale.set(1.7, 3.2, 1);
-  toast('小宝宝被雷声吓哭了：「哇——」！', true);
-  babyCryStart();
-  grandmaHearCry();
-}
-function updateStorm(dt) {
-  renderer.toneMappingExposure = baseExp + ST.flash * 1.7;
-  if (ST.flash > 0) ST.flash = Math.max(0, ST.flash - dt * 2.2);
-  if (ST.rumbleT > 0) { ST.rumbleT -= dt; if (ST.rumbleT <= 0) thunder(); }
+/* ---- v3.9：雷雨拆掉之后，炸毛只剩狗会触发，衰减单独挂在这条心跳上 ---- */
+function updatePuff(dt) {
   if (player.puffT > 0) {
     player.puffT -= dt;
     if (player.puffT <= 0) { player.puffT = 0; puffEl.style.display = 'none'; }
   }
-  if (!ST.on) {
-    ST.next -= dt;
-    if (ST.next <= 0) startStorm();
-    return;
-  }
-  ST.t -= dt;
-  ST.boltT -= dt;
-  if (ST.boltT <= 0) { ST.boltT = CFG.boltGapMin + Math.random() * (CFG.boltGapMax - CFG.boltGapMin); bolt(); }
-  ST.pushT -= dt;
-  if (ST.pushT <= 0 && !player.dead && player.onGround && !player.crouch) {
-    let wet = onWet(player.pos.x, player.pos.z);
-    if (!wet) for (const [wx, wz] of RAIN_SPOTS) if (Math.hypot(player.pos.x - wx, player.pos.z - wz) < 1.3) { wet = true; break; }
-    if (wet) {
-      ST.pushT = 1.4;
-      const dx = player.pos.x - DOOR_X, dz = player.pos.z - 1.0, dl = Math.hypot(dx, dz) || 1;
-      player.vel.x += dx / dl * 1.6; player.vel.z += dz / dl * 1.6;
-      tone(220, 150, 0.14, 'sine', 0.1);
-      toast('不喜欢湿湿的地……', true);
-    }
-  }
-  if (ST.t <= 0) endStorm();
 }
 
 /* ---- C9：钻窗帘 ---- */
@@ -6039,8 +5968,6 @@ function interactTarget() {   // 提示与执行共用，避免「提示一个�
   const pn = nearPurNest();
   if (pn) cand.push({ kind: 'hide', nest: pn, d: Math.hypot(player.pos.x - pn.x, player.pos.z - pn.z) });
   if (nearLitter() && LIT.smell <= 0 && LIT.cool <= 0) cand.push({ kind: 'litter', d: Math.hypot(player.pos.x - LIT.x, player.pos.z - LIT.z) });   // ㉗
-  const fq = nearestFur();                                                                                         // ㉒
-  if (fq) cand.push({ kind: 'lick', d: Math.hypot(player.pos.x - fq.mesh.position.x, player.pos.z - fq.mesh.position.z) });
   const ms = nearMouse();
   if (ms) cand.push({ kind: 'mouse', d: Math.hypot(player.pos.x - ms.sp.x, player.pos.z - ms.sp.z), ms });
   if (player.held === 'fish' && bribeFish && G.grudge > 0 && G.state !== 'ko' && G.state !== 'sleep') {
@@ -6090,7 +6017,6 @@ function interact() {
     case 'mail': return !!mailGrab(t.mail);                              // v3.8 丙1
     case 'board': return boardRead();                                    // v3.8 丙2
     case 'lift': return liftCall();                                      // v3.8 丙3
-    case 'lick': return true;                                            // ㉒：真舔靠长按 E，逐帧在 furLickStep 里
     default: {
       const f = fridge.open ? nearestFood(fridge) : null;
       if (f) { eatFood(f); return true; }
@@ -6131,7 +6057,7 @@ function updateV28(dt) {
   updateWet(dt);
   updateShards(dt);
   updateMice(dt);
-  updateStorm(dt);
+  updatePuff(dt);
   updateGuest(dt);
   updateHall(dt);                                                            // v3.2 C：长廊里的邻居
   if (player.zone === 'hall') updateHomes(dt);                               // v3.2 C2：四户的冰箱 / 扫地机 / 电视
@@ -6206,7 +6132,6 @@ function v28Hint(it) {   // v3.5 N：提示段算过 interactTarget() 就传进�
     case 'steal': return '按 <b>E</b> 叼走她的<b>' + t.pur.name + '</b>——藏好她才找不着';
     case 'hide': return '按 <b>E</b> 把<b>' + ((purItem(player.held) || {}).name || '那件东西') + '</b>塞进<b>' + t.nest.name + '</b>';
     case 'litter': return '按 <b>E</b> 蹲进<b>猫砂盆</b>办点事（完事长按 <b>E</b> ' + CFG.litterDig + ' 秒埋砂）';
-    case 'lick': return '长按 <b>E</b> 舔掉地上那撮<b>猫毛</b>（' + CFG.furLick + ' 秒一撮 · 销赃）';
     case 'bell': return '按 <b>E</b> 按响 <b>' + homeTag(t.bell.x) + '</b> 的门铃' +
       (night ? '（午夜没人应——但那一记响足够把<b>那团黑</b>牵到门口）' : '（她会出来开门 ' + CFG.bellOpen + ' 秒 · 分 +' + SCORE.bell + '）');
     case 'mail': return '按 <b>E</b> 扒开 <b>' + homeTag(t.mail.x) + '</b> 家的<b>信报箱</b>（塞着一张纸，露出来一角）';
@@ -6321,7 +6246,6 @@ function updateCompass() {
   if (nm) h += cmpMark('🐭' + nm.sp.name, bd(nm.sp.x - player.pos.x, nm.sp.z - player.pos.z), '#d9c7a0');
   if (soup.state === 'ready') h += cmpMark('🍲汤', bd(SOUP_X - player.pos.x, kitZ - player.pos.z), '#ff9a5a');   // v3.2 A
   if (guest.active) h += cmpMark('👤客人·' + (guest.phase === 'chat' ? '闲聊(听不清)' : guest.phase === 'flee' ? '跑了' : guest.phase === 'out' ? '告辞' : '进屋'), bd(guest.x - player.pos.x, guest.z - player.pos.z), '#ffd08a');   // v3.0 C7 / v3.2 B
-  if (ST.on) h += cmpMark('🌩雷雨', bd(7 * S - player.pos.x, HD - player.pos.z), '#9fd8ff');                   // v3.0 C8
   if (night) {                                                                                                  // v3.0 C9
     let cd = 1e9, cc = null;
     for (const c of curtains) { const d = Math.hypot(c.x - player.pos.x, c.z - player.pos.z); if (d < cd) { cd = d; cc = c; } }
@@ -6339,7 +6263,7 @@ function toggleCrouch() {
   toast(player.crouch ? '压低身子——可以钻到家具底下（会变慢）' : '站起来');
 }
 let night = false;
-/* v3.0 C9：猫有夜视——午夜不再全黑；C8：雷雨再压一层。光照只由 applyAmbient 说了算 */
+/* v3.0 C9：猫有夜视——午夜不再全黑。光照只由 applyAmbient 说了算（v3.9 雷雨那层压暗已随天气一起拆掉） */
 let baseExp = 1.15;
 function hallCompass(bd) {                                            // v3.2 C：门外罗盘——只标自家门和四户邻居
   let h = '<div class="tick"></div>';
@@ -6352,21 +6276,20 @@ function hallCompass(bd) {                                            // v3.2 C�
   }
   return h;
 }
-function applyAmbient() {
-  const storm = ST.on;
+function applyAmbient() {                       // v3.9：雷雨拆掉，这里只剩白天 / 午夜 / 长廊 / 会室四态，数值与 v3.8 逐字相同
   const inHall = player.zone !== 'house';                                                // v3.2 C：楼道是公用电灯，午夜不跟到门外
   const inVoid = player.zone === 'void';                                                 // v3.6 ①：东头那道门后面
   const nt = inHall ? false : night;
-  hemi.intensity = (nt ? 0.26 : 0.55) * (storm ? 0.6 : 1);
-  sun.intensity = (nt ? 0.12 : 1.1) * (storm ? 0.35 : 1);
+  hemi.intensity = nt ? 0.26 : 0.55;
+  sun.intensity = nt ? 0.12 : 1.1;
   lamp1.intensity = nt ? 3 : 18;
   lamp2.intensity = nt ? 1.5 : 10;
   lamp3.intensity = nt ? 1.5 : 8;
-  scene.background.set(storm ? 0x0b0e18 : (nt ? 0x0a0810 : 0x1a1410));
+  scene.background.set(nt ? 0x0a0810 : 0x1a1410);
   scene.fog.color.copy(scene.background);
   scene.fog.near = nt ? 18 * S * 1.5 : (inHall ? (inVoid ? 11 : 22) : 18 * S);
   scene.fog.far = nt ? 40 * S * 1.7 : (inHall ? (inVoid ? 78 : 130) : 40 * S);
-  windowMats.forEach(m => m.emissiveIntensity = storm ? 1.7 : (nt ? 0.3 : 0.8));
+  windowMats.forEach(m => m.emissiveIntensity = nt ? 0.3 : 0.8);
   const alarmOn = night && inHall;   // v3.5 K：午夜长廊由红色警报灯接管
   const nTop = hall.nTop || 4, vIdx = hall.vIdx0 || 1e9;
   hall.lamps.forEach((lp, i) => {
@@ -6376,10 +6299,8 @@ function applyAmbient() {
     hall.lampBase[i] = base;                                       // v3.8 ㊻：声控只在这个 base 上乘 gain，公式一字未动
     lt.intensity = base * (i < nTop ? (hall.lampGain[i] === undefined ? 1 : hall.lampGain[i]) : 1);
   });
-  baseExp = storm ? 1.28 : (nt ? CFG.nightExp : 1.15);
+  baseExp = nt ? CFG.nightExp : 1.15;
   renderer.toneMappingExposure = baseExp;
-  const rainEl = document.getElementById('rainFx');
-  if (rainEl) rainEl.style.display = storm ? 'block' : 'none';
 }
 function highStep(dt) {   // v3.6.1：每帧算一次「这一秒她够不够得着你」，别在 highGround() 里累加（一帧被调用三处）
   const up = night && player.onGround && player.feet >= CFG.topSafe && !lampStandingOn();
@@ -6427,7 +6348,6 @@ function hourEvent() {
   if (DAY.h === 6) return dawnWin();
   if (DAY.h === 9 && G.state !== 'ko') { G.shopT = 0; toast('上午了——奶奶拎起菜篮子出门买菜'); }
   if (DAY.h === 13 && !guest.active) { guest.t = CFG.guestEvery; toast('下午一点，门铃响了'); }
-  if (DAY.h === 18 && !ST.on) { ST.next = 0; }
   if (DAY.h === 21 && G.state === 'patrol') { G.tvTimer = 0; }
   if (DAY.h === 23 && !night) { toggleNight(); toast('<b>夜里十一点</b>，灯自己灭了——不是你按的 M', true); }
 }
@@ -6534,70 +6454,7 @@ function renderDaily() {
     (streakData.streak ? ' · 连犯 ' + streakData.streak + ' 天' : '') + weekLabel();
 }
 
-/* ================= v3.7 一批（㉑~㉝）：掉毛是证据、毛线球、猫薄荷、电视购物、遛狗、猫砂盆、装死、偷东西、猫瞳、回声、结盟、周榜 ================= */
-let furT = 0, furLickT = 0, furLickTarget = null, furLicked = 0, furSweepN = 0;
-
-/* ---- ㉒ 换毛季：你掉在地上的每一撮毛，最后都成了她手里的证据 ---- */
-const furTufts = [];
-function dropFurMesh(q) { scene.remove(q.mesh); q.mesh.material.dispose(); }
-function spawnFur(x, z) {
-  if (x === undefined) { x = player.pos.x; z = player.pos.z; }
-  const m = new THREE.Mesh(new THREE.CircleGeometry(0.15, 10),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(furCss), transparent: true, opacity: 0.7, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2; m.rotation.z = Math.random() * 6.28;
-  m.position.set(x, 0.014, z); m.scale.set(1.1, 0.72, 1); scene.add(m);
-  furTufts.push({ mesh: m, x, z, t: CFG.furLife });
-  while (furTufts.length > CFG.furMax) dropFurMesh(furTufts.shift());
-}
-function furStep(dt) {
-  if (player.zone !== 'house' || player.dead) return;
-  furT -= dt;
-  if (furT > 0) return;
-  furT = CFG.furEvery;
-  spawnFur();
-}
-function nearestFur() {
-  let best = null, bd = 1.3;
-  for (const q of furTufts) {
-    const d = Math.hypot(player.pos.x - q.mesh.position.x, player.pos.z - q.mesh.position.z);
-    if (d < bd) { bd = d; best = q; }
-  }
-  return best;
-}
-function furLickStep(dt) {                            // 长按 E 销赃：3 秒一撮，舔的时候你哪儿也去不了
-  const q = player.zone === 'house' && !player.dead ? nearestFur() : null;
-  if (!q || !keys['KeyE']) { furLickT = 0; furLickTarget = null; return; }
-  if (furLickTarget !== q) { furLickTarget = q; furLickT = 0; }
-  furLickT += dt;
-  if (Math.random() < dt * 6) tone(1100, 900, 0.04, 'triangle', 0.03);
-  if (furLickT < CFG.furLick) return;
-  furLickT = 0; furLickTarget = null;
-  const i = furTufts.indexOf(q); if (i >= 0) furTufts.splice(i, 1);
-  dropFurMesh(q);
-  furLicked++;
-  if (furLicked === 1) toast('你把地上那撮毛舔干净了——她扫不出东西，就想不起你');
-  if (furTufts.length === 0 && furLicked >= 6) {
-    unlock('no_trace'); addCoins(30, '换毛季一片毛不剩');
-    albumPush('fur', '把一地的毛全舔干净了');
-    toast('<b>踏雪无痕</b>：这一局地上连一撮毛都没给她留下', true);
-    furLicked = 0;
-  }
-}
-function furSweptAt(x, z, r) {                        // 奶奶扫地路过：扫出几撮毛，就记你几笔
-  let n = 0;
-  for (let i = furTufts.length - 1; i >= 0; i--) {
-    const q = furTufts[i];
-    if (Math.hypot(q.mesh.position.x - x, q.mesh.position.z - z) > r) continue;
-    furTufts.splice(i, 1); dropFurMesh(q); n++;
-  }
-  if (!n) return 0;
-  furSweepN += n;
-  const g = Math.min(CFG.furSweepCap, n * CFG.grudgeFurSweep);
-  albumPush('fur', '她扫地扫出 ' + furSweepN + ' 撮猫毛');
-  addGrudge(g);
-  toast('奶奶把扫出来的毛撮在手里看了一眼，抬头往你这边瞄了一下（记仇 +' + g + '）', true);
-  return n;
-}
+/* ================= v3.7 一批（㉑~㉝）：毛线球、猫薄荷、电视购物、遛狗、猫砂盆、装死、偷东西、猫瞳、回声、结盟、周榜（㉒ 换毛季 v3.9 已整块拆掉） ================= */
 
 /* ---- ㉓ 毛线球：抓一下滚出去，线缠在桌腿上——她走过去就是一跤 ---- */
 const YARN_GOALS = [
@@ -6778,10 +6635,6 @@ function buildDelivered(k, x, z) {
   box(d.w, d.h, d.d, M(tint, 0.9, 0.03), x, d.h / 2, z, { tag });          // box() 的 collider.top = h：踩得住，连通图就多一块
   const tp = new THREE.Mesh(new THREE.BoxGeometry(d.w + 0.08, 0.05, d.d + 0.08), M(tint, 0.85, 0.05));
   tp.position.set(x, d.h + 0.025, z); tp.castShadow = true; tp.userData.tag = tag; scene.add(tp);
-  for (let i = furTufts.length - 1; i >= 0; i--) {          // ㉕：箱子压过来，你那一地的毛当场没了证据
-    const q = furTufts[i];
-    if (Math.hypot(q.x - x, q.z - z) < 1.7) { dropFurMesh(q); furTufts.splice(i, 1); }
-  }
   return d;
 }
 function requestDelivery() {
@@ -6885,13 +6738,14 @@ function dogNosePrint(x, z) {                              // ㉖：半径内挑
   return best;
 }
 function dogBark() { tone(760, 420, 0.14, 'square', 0.2); setTimeout(() => tone(700, 400, 0.12, 'square', 0.18), 150); }
-function dogScare() {                                   // 不咬死，只吓：镜头一晃、掉一撮毛、狗链子被拽直
-  cameraShake(0.06, 0.5); dogBark(); spawnFur();
+function dogScare() {                                   // 不咬死，只吓：镜头一晃、炸一身毛、狗链子被拽直
+  cameraShake(0.06, 0.5); dogBark();
   DOG.scare++;
   addScore(-5, '被狗追得炸毛');
   player.puffT = Math.max(player.puffT, CFG.puffTime);
+  puffEl.style.display = 'block';                       // v3.9：原本这行在 thunder() 里，随雷雨一起删掉了——不补就再没人点亮晕影
   albumPush('dog', DOG.inHouse ? '那狗追进屋里，把你吓得炸了毛' : '被楼道里那条狗撵了一趟');
-  toast('那狗蹿上来冲你一口牙——<b>没咬着，把你吓得炸了毛</b>（地上还掉了一撮）', true);
+  toast('那狗蹿上来冲你一口牙——<b>没咬着，把你吓得炸了毛</b>（半天跑不利索）', true);
   if (DOG.inHouse && DOG.scare <= 1) { DOG.state = 'chase'; DOG.t = Math.max(DOG.t, 2.5); DOG.scareCd = 2.2; }   // 进屋那次只吓不走，接着捣乱
   else { DOG.state = 'back'; DOG.t = 3.5; }
 }
@@ -7291,8 +7145,6 @@ function weekLabel() {
 
 /* ---- 这一批的统一心跳 / 换局重置 ---- */
 function updateV37(dt) {
-  furStep(dt);
-  furLickStep(dt);
   updateYarn(dt);
   updateNip(dt);
   updateDelivery(dt);
@@ -7304,7 +7156,7 @@ function updateV37(dt) {
   pupilTick(dt);
 }
 function v37RoundReset() {                                // 每死一次：线团点位、赃物、猫薄荷重新发牌
-  yarn.done = {}; furLicked = 0; voidEchoN = 0;
+  yarn.done = {}; voidEchoN = 0;
   for (const n of PUR_NESTS) {
     if (n.hid) { const it = n.hid; n.hid = null; it.hid = null; if (it.mesh) { it.mesh.visible = true; it.mesh.position.copy(it.home); } }
   }
@@ -7665,8 +7517,8 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   addGrudge, calmGrudge, grudgeTier, startHunt, updateHunt, rummage, updateRummageFx, grabCat, giveFish, windupT, bribeFish: () => bribeFish,
   wet, spawnWet, onWet, updateWet, clearWet, mopItem, grabMop, updateMop, startMop, standMop, ROUTINE, MOP_ROUTE, curAct, nextAct, gmActLabel, gmActIdle, grandmaShout, poseTool,
   SCORE, SC, addScore, renderScore, shards, spawnShards, onShard, updateShards, gmSlip, mouseSave, spawnMice, nearMouse, collectMouse, MOUSE_SPOTS, updateMice,
-  ST, applyAmbient, startStorm, endStorm, bolt, thunder, RAIN_SPOTS, guest, guestCol, spawnGuest, endGuest, updateGuest, makeGuest, guestTattle,
-  curtains, nearCurtain, enterCurtain, exitCurtain, updateCurtain, babyStartleCry, highGround, DOOR_X, rainEl, puffEl,
+  applyAmbient, updatePuff, guest, guestCol, spawnGuest, endGuest, updateGuest, makeGuest, guestTattle,
+  curtains, nearCurtain, enterCurtain, exitCurtain, updateCurtain, highGround, DOOR_X, puffEl,
   get baseExp() { return baseExp; }, get night() { return night; }, get frontPivot() { return frontPivot; }, get mice() { return mice; },
   scratches, scratchTargets, scratch, nearScratchTarget, trash, tipTrash, trashTipped, resetTrash,
   washer, robot, kitten, hideBoxes, homes, currentHome, hallTarget, driveRobot, pressHomeRemote, updateHomes, interact, interactTarget, nearTrashUpright, nearBox, nearRobot, nearWasher, nearKitten, grandmaSees, grandmaLook, chaseTime, addAnger, grandmaSpeed, grandmaHearCry,
@@ -7696,8 +7548,8 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   furIdUnlock, furScoreCheck: scoreFurCheck, addCoins, get furScoreTier() { return furScoreTier; }, setFurScoreTier: v => { furScoreTier = v; },
   panFarFromHer, get panMesh() { return kitchenPan; },
   /* v3.7 验证入口 */
-  updateV37, v37RoundReset, v37NewRound, furTufts, spawnFur, furSweptAt, furLickStep, get furSweepN() { return furSweepN; },
-  updateNip, updateLitter, updateDog, updatePur, updateAlly, pupilTick, nearestFur, nearYarn, nearNip, nearLitter, nearPurItem, nearPurNest,
+  updateV37, v37RoundReset, v37NewRound,
+  updateNip, updateLitter, updateDog, updatePur, updateAlly, pupilTick, nearYarn, nearNip, nearLitter, nearPurItem, nearPurNest,
   yarn, YARN_GOALS, batYarn, updateYarn, gmTrip, get yarnTrips() { return yarn.trips.length; },
   NIP, NIP_SPOTS, spawnNip, eatNip, sprintCap, TVSHOP, freeSpot, requestDelivery, updateDelivery,
   DOG, spawnDog, despawnDog, dogIntoHouse, dogQuarrel, dogNosePrint, dogScare, dogMayhem, LIT, useLitter, digLitter,
