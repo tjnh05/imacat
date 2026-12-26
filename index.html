@@ -373,6 +373,12 @@ const CFG = {
   openCalm: 30,                        // A：开局 30 秒奶奶不生气（这段时间加怒 / 发火 / 寻仇全按住建，让她先安安稳稳做饭）
   nGetUp: 2.5,                         // D：邻居被拍倒后「爬起来」的秒数——和奶奶拍倒后爬起来的 2.5s 对齐
   shotgunMag: 2, shotgunReload: 3, shotgunRange: 12, shotgunAimDot: 0.78,   // F：那把百分百刷的霰弹枪——两发、换弹 3s、射程 12m、扇形好瞄（远宽于手枪的 0.95）
+  /* ---- v4.4（§四十七）：子弹显形 + 枪打长廊的人与狗 + 惊觉抄锅 ---- */
+  bulletTracer: 0.05, bulletPool: 24, bulletColor: 0xffd24a,
+  gmDodge: 0.02, gmDodgeAngry: 0.045, gmDodgeAngerAt: 60,
+  dogBloodR: 0.7, dogBloodLife: 90, dogBloodMax: 8, dogCarcass: 20,
+  nFlee: 5.6, nFleeT: 9, npcShotAnger: 22, ownerSpread: 0.11,
+  ownerNotice: 5, ownerChase: 4.2, ownerAttack: 12,
   koShotgun: 20, shotgunFly: 5.2,      // F：霰弹枪命中 → 打飞 + 晕 20 秒（这 20 秒想干嘛干嘛）；打飞初速 m/s
   shopEvery: 120, shopStay: 46,        // G：每隔 2 分钟出门买菜 / 门外待 46 秒（回家只走到门口）
   shopScratch: 2, shopLitter: 2, shopProp: 2, shopAnger: 55,   // G：回家查家务——抓痕 / 散落垃圾 / 打翻物件各到几样算「一团乱」，以及那一团乱值多少怒气
@@ -2857,7 +2863,8 @@ function gunShot() {
   const type = player.held, g = GUNS[type];
   if (player.reloadT > 0) { toast('换弹中…'); return; }
   if (player.gunAmmo[type] <= 0) { toast('没子弹了！按 R 换弹'); startReload(); return; }
-  if (G.state === 'ko') { toast('奶奶已经躺了，别浪费子弹'); return; }
+  const inHouse = player.zone === 'house';
+  if (inHouse && G.state === 'ko') { toast('奶奶已经躺了，别浪费子弹'); return; }   // v4.4：长廊开枪与躺着的奶奶无关
   const sg = type === 'shotgun';                                   // v3.4 F：霰弹枪——射程短、散布大、动静最响
   const rng = sg ? CFG.shotgunRange : CFG.gunRange;
   const adot = sg ? CFG.shotgunAimDot : CFG.gunAimDot;
@@ -2865,23 +2872,118 @@ function gunShot() {
   if (sg) { tone(900, 45, 0.3, 'square', 0.5); tone(180, 45, 0.5, 'sawtooth', 0.34); }
   else { tone(1400, 80, 0.13, 'square', 0.4); tone(320, 60, 0.22, 'sawtooth', 0.25); }
   cameraShake(sg ? 0.05 : 0.02, sg ? 0.3 : 0.12);
-  const gd = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
+  const cx = player.pos.x, cz = player.pos.z;
   const facing = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
-  const toG = new THREE.Vector3(grandma.position.x - player.pos.x, 0, grandma.position.z - player.pos.z).normalize();
-  const hit = gd < rng && facing.dot(toG) > adot;
-  const bd = Math.hypot(player.pos.x - baby.position.x, player.pos.z - baby.position.z);   // v2.6：开枪打中小宝宝 → 大哭
-  const toB = new THREE.Vector3(baby.position.x - player.pos.x, 0, baby.position.z - player.pos.z).normalize();
-  if (bd < rng && bd > 0.01 && facing.dot(toB) > adot) babyHit();
-  const prevState = G.state;
-  if (hit) {
-    toast(sg ? '轰——！奶奶被霰弹整片掀翻，眼一翻昏了过去！' : type === 'ak' ? '哒哒哒——命中！' : '砰！命中！');
-    knockDownGrandma(prevState, type);
-  } else {
-    toast(sg ? '轰——散弹钉在墙上，奶奶偏身躲过！' : '砰——打空了！奶奶回头瞪了你一眼');
-    if (prevState === 'patrol' || prevState === 'watch' || prevState === 'eat') aggro();
+  /* v4.4 丁：目标表——屋里是奶奶/宝宝，长廊是主人/遛狗人/狗；取点积最大的那一个，一枪撂倒一个 */
+  const cands = [];
+  const aim = (kind, tgt, tx, tz, chest, dotK) => {
+    const d = Math.hypot(tx - cx, tz - cz);
+    if (!(d < rng && d > 0.01)) return;
+    const dot = facing.x * (tx - cx) / d + facing.z * (tz - cz) / d;
+    if (dot > adot * (dotK || 1)) cands.push({ kind, tgt, tx, tz, chest, dot });
+  };
+  if (inHouse) {
+    aim('gm', null, grandma.position.x, grandma.position.z, 1.05);
+    aim('baby', null, baby.position.x, baby.position.z, 0.5);
+  } else if (hall.built) {
+    if (DOG.on && DOG.state !== 'dead') aim('dog', DOG, DOG.x, DOG.z, 0.30, 0.92);
+    for (const n of hall.npcs) if (n.state !== 'down' && n.mesh.visible) aim('npc', n, n.x, n.z, 0.95);
+    const o = DOG.owner;
+    if (o && o.state !== 'gone') aim('owner', o, o.x, o.z, 0.95);
   }
+  let t = null;
+  for (const c of cands) if (!t || c.dot > t.dot) t = c;
+  /* v4.4 乙：黄色弹点 + 曳光当帧铺满全程（hitscan 不变，"0.000001 秒命中"就是开枪那一帧已经判定完）；霰弹撒 8 颗 */
+  const pellets = sg ? 8 : 1;
+  const gx0 = cx + facing.x * 0.55, gz0 = cz + facing.z * 0.55;
+  for (const _k of Array(pellets)) {
+    if (!t) { bulletFire(gx0, 0.42, gz0, cx + facing.x * rng, 0.6, cz + facing.z * rng); continue; }
+    const sp = sg ? (Math.random() - 0.5) * 2 * CFG.ownerSpread : 0;
+    const ddx = t.tx - gx0, ddz = t.tz - gz0, co = Math.cos(sp), si = Math.sin(sp);
+    bulletFire(gx0, 0.42, gz0, gx0 + ddx * co - ddz * si, t.chest, gz0 + ddx * si + ddz * co);
+  }
+  const prevState = G.state;
+  if (!t) {
+    if (inHouse) {
+      toast(sg ? '轰——散弹钉在墙上，奶奶偏身躲过！' : '砰——打空了！奶奶回头瞪了你一眼');
+      if (prevState === 'patrol' || prevState === 'watch' || prevState === 'eat') aggro();
+    } else tone(160, 90, 0.12, 'triangle', 0.1);
+  } else if (t.kind === 'gm') {
+    const dodK = G.anger >= CFG.gmDodgeAngerAt ? CFG.gmDodgeAngry : CFG.gmDodge;   // v4.4 丙（A 档）：2%，满 60 怒升到 4.5%
+    if (Math.random() < dodK) gmDodgeAnim();
+    else {
+      toast(sg ? '轰——！奶奶被霰弹整片掀翻，眼一翻昏了过去！' : type === 'ak' ? '哒哒哒——命中！' : '砰！命中！');
+      knockDownGrandma(prevState, type);
+    }
+  } else if (t.kind === 'baby') babyHit();
+  else if (t.kind === 'npc') bulletHitNpc(t.tgt);
+  else if (t.kind === 'owner') bulletHitOwner(t.tgt);
+  else dogShot();
   if (player.gunAmmo[type] <= 0) startReload();
   refreshGunHud();
+}
+/* ---- v4.4 乙：子弹显形——全局共享一份几何/材质 + 24 条预分配池，FIFO 复用，零泄漏 ---- */
+const BULLETS = [];
+let bulletGeo = null, bulletMat = null, bulletLineMat = null, bulletCursor = 0;
+function bulletFire(x1, y1, z1, x2, y2, z2) {
+  if (!bulletGeo) {
+    bulletGeo = new THREE.BoxGeometry(0.05, 0.05, 0.16);
+    bulletMat = new THREE.MeshBasicMaterial({ color: CFG.bulletColor });
+    bulletLineMat = new THREE.LineBasicMaterial({ color: CFG.bulletColor, transparent: true, opacity: 0.85 });
+  }
+  let b;
+  if (BULLETS.length < CFG.bulletPool) {
+    const grain = new THREE.Mesh(bulletGeo, bulletMat);
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), bulletLineMat);
+    grain.visible = false; line.visible = false;
+    scene.add(grain); scene.add(line);
+    b = { grain, line, t: 0, ttl: 1, a: new THREE.Vector3(), b: new THREE.Vector3() };
+    BULLETS.push(b);
+  } else {
+    b = BULLETS[bulletCursor];
+    bulletCursor = (bulletCursor + 1) % CFG.bulletPool;
+  }
+  b.a.set(x1, y1, z1); b.b.set(x2, y2, z2);
+  b.line.geometry.setFromPoints([b.a, b.b]);
+  b.ttl = CFG.bulletTracer; b.t = CFG.bulletTracer;
+  b.grain.visible = true; b.line.visible = true;
+}
+const GM_D = { t: 0 };
+function gmDodgeAnim() {
+  GM_D.t = 0.45;
+  tone(660, 520, 0.1, 'sine', 0.12);
+  toast('奶奶一歪身子，那颗黄点子擦着花白头发过去了', true);
+}
+function updateBullets(dt) {
+  for (const b of BULLETS) {
+    if (b.t <= 0) continue;
+    b.t -= dt;
+    if (b.t <= 0) { b.grain.visible = false; b.line.visible = false; continue; }
+    const k = 1 - b.t / b.ttl;
+    b.grain.position.set(b.a.x + (b.b.x - b.a.x) * k, b.a.y + (b.b.y - b.a.y) * k, b.a.z + (b.b.z - b.a.z) * k);
+    b.grain.lookAt(b.b); b.grain.scale.setScalar(1 + k * 0.8);
+  }
+  if (GM_D.t > 0) {
+    GM_D.t -= dt;
+    grandma.rotation.z = GM_D.t > 0 ? Math.sin(GM_D.t / 0.45 * Math.PI) * 0.22 : 0;
+    if (GM_D.t <= 0) grandma.rotation.z = 0;
+  }
+}
+/* ---- v4.4 戊：血迹——不进 wet 数组（血不能让地面打滑），上限 8 摊 FIFO ---- */
+const blood = [];
+function spawnBlood(x, z, r) {
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(r, 18),
+    new THREE.MeshBasicMaterial({ color: 0x8a1f16, transparent: true, opacity: 0.85, depthWrite: false }));
+  mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, 0.014, z); scene.add(mesh);
+  blood.push({ mesh, t: CFG.dogBloodLife });
+  while (blood.length > CFG.dogBloodMax) { const q = blood.shift(); scene.remove(q.mesh); q.mesh.material.dispose(); }
+}
+function updateBlood(dt) {
+  for (let i = blood.length - 1; i >= 0; i--) {
+    const q = blood[i]; q.t -= dt;
+    q.mesh.material.opacity = 0.85 * Math.max(0, Math.min(1, q.t / 5));
+    if (q.t <= 0) { scene.remove(q.mesh); q.mesh.material.dispose(); blood.splice(i, 1); }
+  }
 }
 function updateGun(dt) {
   if (player.reloadT > 0) {
@@ -4461,6 +4563,8 @@ const SCORE = {
   mirror: 8, fishBowl: 12, snore: 10, spot: 4, music: 10, vigil: 25, castle: 12, wild: 8, guide: 20,   // v4.1（壬的 pill 14 已删：归还原主只消仇不给分，见设计稿 §四十四 辰 11）
   /* v4.2 子~亥 */
   duct: 16, call: 12, pad: 8, lockout: 22, mimic: 3, reclaim: 15, green: 15, sweater: 9, drink: 6, door: 5, beam: 10,
+  /* v4.4（§四十七 己）：枪打邻居是重罪，近战 npcHit 的两倍多 */
+  npcShot: -60,
 };
 let SC = { score: 0, best: 0, record: false, round: 0 };
 try { const s = JSON.parse(localStorage.getItem('imacat-score') || '{}'); if (typeof s.best === 'number') SC.best = s.best; } catch (e) {}
@@ -5111,6 +5215,11 @@ function twinHome(x0, z0, WW, D, i, wallB) {
   const hc = (u0, v0, u1, v1, top, ex) =>
     colliders.push(Object.assign({ x0: hx(u0), z0: hz(v0), x1: hx(u1), z1: hz(v1), top, stand: true, zone: 'hall' }, ex));
   const add = (mesh, u, y, v) => { mesh.position.set(hx(u), y, hz(v)); mesh.castShadow = true; hall.group.add(mesh); return mesh; };
+  /* v4.4 丑：子件偏移改走世界米——锚点照旧过 hx/hz 缩放，dx/dz 是换算好的米数（不再被 SU/SV 乘一遍）。只挪件，不动 SU/SV、墙与门洞。 */
+  const hp = (w, h, d, m, u, y, v, o, dx, dz) => hbox(w, h, d, m, hx(u) + (dx || 0), y, hz(v) + (dz || 0), o);
+  const hpa = (mesh, u, y, v, dx, dz) => { mesh.position.set(hx(u) + (dx || 0), y, hz(v) + (dz || 0)); mesh.castShadow = true; hall.group.add(mesh); return mesh; };
+  const hcw = (u, v, rx0, rx1, rz0, rz1, top, ex) =>
+    colliders.push(Object.assign({ x0: hx(u) + rx0, z0: hz(v) + rz0, x1: hx(u) + rx1, z1: hz(v) + rz1, top, stand: true, zone: 'hall' }, ex));
   const woodM = M(0x8a6a45, 0.86, 0.05), darkM = M(0x4a3a2c, 0.9, 0.05), whtM = M(0xf2f0ea, 0.6, 0.06);
   const steelM = M(0xcfd6dc, 0.45, 0.35), blkM = M(0x1b1e24, 0.75, 0.15);
   const sofaM = M([0x4d6f96, 0x6b5a7a, 0x55765f, 0x8a5f52][i % 4], 0.92, 0.02);
@@ -5123,20 +5232,20 @@ function twinHome(x0, z0, WW, D, i, wallB) {
   hb(1.7, 0.92, 0.5, M(0x6b4a30, 0.85, 0.04), 12.6, 0.46, 0.6);                       // 鞋柜
   for (let s = 0; s < 3; s++) {
     const sh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.13, 0.15), M(s === 1 ? 0x2f4d6b : 0x3a332c, 0.9, 0.05));
-    sh.position.set(hx(12.0 + s * 0.44), 1.0, hz(0.6)); sh.rotation.y = (s - 1) * 0.32; hall.group.add(sh);
+    sh.position.set(hx(12.6) + (s - 1) * 0.44, 1.0, hz(0.6)); sh.rotation.y = (s - 1) * 0.32; hall.group.add(sh);   // v4.4 丑：三双鞋摆在柜面上（原 ±0.44 被 SU 乘成 ±1.32 m）
   }
   for (const s of [-1, 1]) {
     const sl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.07, 0.12), M(0xb04a4a, 0.95, 0));
-    sl.position.set(hx(9.45 + s * 0.24), 0.04, hz(1.25)); sl.rotation.y = s * 0.6; hall.group.add(sl);
+    sl.position.set(hx(9.45) + s * 0.24, 0.04, hz(1.25)); sl.rotation.y = s * 0.6; hall.group.add(sl);              // v4.4 丑：拖鞋世界米并拢
   }
   const bsU = 7.2, bsV = 1.2;                                                         // 脸盆架
-  for (const [lu, lv] of [[-0.34, -0.28], [0.34, -0.28], [-0.34, 0.28], [0.34, 0.28]])
-    add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.08), M(0x5a4028, 0.9, 0.03)), bsU + lu, 0.39, bsV + lv);
+  for (const [lu, lv] of [[-0.36, -0.29], [0.36, -0.29], [-0.36, 0.29], [0.36, 0.29]])  // v4.4 丑：四条腿收到架面 0.86×0.74 之内
+    hpa(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.08), M(0x5a4028, 0.9, 0.03)), bsU, 0.39, bsV, lu, lv);
   hb(0.86, 0.08, 0.74, M(0x6b4a30, 0.88, 0.03), bsU, 0.82, bsV);                      // 架面
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.22, 0.17, 16), M(0xdfe6ea, 0.45, 0.2)), bsU, 0.94, bsV);   // 搪瓷盆
-  const tw = add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.05), M(0x9fc4b8, 0.95, 0)), bsU + 0.34, 0.68, bsV + 0.28);
+  const tw = hpa(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.05), M(0x9fc4b8, 0.95, 0)), bsU, 0.68, bsV, 0.40, 0.30);   // v4.4 丑：毛巾搭在架缘
   tw.rotation.z = 0.14;                                                               // 搭边的毛巾
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.42, 12), M(0xc9ccd2, 0.45, 0.35)), bsU - 0.66, 0.21, bsV + 0.5);  // 暖瓶
+  hpa(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.42, 12), M(0xc9ccd2, 0.45, 0.35)), bsU, 0.21, bsV, -0.58, 0.42);  // 暖瓶（v4.4 丑：挨着架腿，不再贴空）
 
   /* ---- 卧室（西北角，隔墙 + 门洞，跟奶奶家一样是一间「房中房」）---- */
   hb(4.2 * SU, 2.6, 0.16, wallB, 2.1, 1.3, 8.6);                                      // 隔墙（留门洞）——v3.4 C：长度随户型放大
@@ -5144,10 +5253,10 @@ function twinHome(x0, z0, WW, D, i, wallB) {
   hb(0.16, 2.6, 5.4 * SV, wallB, 5.9, 1.3, 11.3);                                     // 侧隔墙
   hb(1.4, 0.42, 1.9, woodM, 1.7, 0.21, 12.6, { collide: false });                     // 床体
   hc(1.0, 11.65, 2.4, 13.55, 0.5);                                                    // 奶奶家同款：床面可站
-  add(new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.16, 1.84), whtM), 1.7, 0.5, 12.6); // 床垫
-  add(new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.1, 1.2), bedM), 1.7, 0.56, 13.1);  // 被子
-  add(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.14, 0.36), M(0xf5e6c8, 1)), 1.7, 0.62, 11.85);   // 枕头
-  hb(1.4, 1.0, 0.1, darkM, 1.7, 0.5, 13.75, { collide: false });                      // 床头板
+  hpa(new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.16, 1.84), whtM), 1.7, 0.5, 12.6);  // 床垫
+  hpa(new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.1, 1.2), bedM), 1.7, 0.56, 12.6, 0, -0.15);   // 被子（v4.4 丑：压回床面上）
+  hpa(new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.14, 0.36), M(0xf5e6c8, 1)), 1.7, 0.62, 12.6, 0, 0.72);   // 枕头（v4.4 丑：床心 +0.72，回到床头）
+  hp(1.4, 1.0, 0.1, darkM, 1.7, 0.5, 12.6, { collide: false }, 0, 1.0);                // 床头板（v4.4 丑：床尾缘 +0.95+0.05，贴住床体）
   hb(0.8, 1.9, 0.5, darkM, 4.7, 0.95, 13.7);                                          // 衣柜
   hb(0.4, 0.45, 0.4, woodM, 0.62, 0.22, 11.5);                                        // 床头柜
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.4, 8), steelM), 0.62, 0.67, 11.5);   // 台灯座
@@ -5170,7 +5279,7 @@ function twinHome(x0, z0, WW, D, i, wallB) {
     }
     g.position.set(hx(3.4), 0.93, hz(5.4)); hall.group.add(g);
   }
-  hc(4.8, 5.05, 5.6, 5.75, 1.9);                                                      // 冰箱占位（整块挡人）
+  hcw(5.2, 5.4, -0.5, 0.5, -0.55, 0.55, 1.9);                                          // 冰箱占位（v4.4 丑：世界米收身，机身 0.8×0.7 严丝合缝）
   {                                                                                    // v3.2 C2：照奶奶家那台做——外壳 + 铰链门 + 隔板 + 三份食物
     const fg = new THREE.Group(); fg.position.set(hx(5.2), 0, hz(5.4)); fg.rotation.y = Math.PI; hall.group.add(fg);
     const put = (m, p, lx, y, lz) => { m.position.set(lx, y, lz); m.castShadow = true; p.add(m); return m; };
@@ -5205,42 +5314,46 @@ function twinHome(x0, z0, WW, D, i, wallB) {
 
   /* ---- 餐厅（屋子正中）：餐桌 + 两只凳 + 桌上水壶杯子 ---- */
   hb(2.0, 0.08, 0.85, woodM, 9.4, 0.96, 11.0, { collide: false });                      // 桌面
-  for (const [lu, lv] of [[-0.9, -0.3], [0.9, -0.3], [0.9, 0.3], [-0.9, 0.3]])
-    hb(0.1, 0.92, 0.1, darkM, 9.4 + lu, 0.46, 11.0 + lv, { collide: false });
-  hc(8.4, 10.57, 10.4, 11.43, 1.0, { bottom: 0.92, stand: false, noHide: true });        // 奶奶家同款：钻餐桌底下也照打
+  for (const [lu, lv] of [[-0.92, -0.34], [0.92, -0.34], [0.92, 0.34], [-0.92, 0.34]])
+    hp(0.1, 0.92, 0.1, darkM, 9.4, 0.46, 11.0, { collide: false }, lu, lv);             // v4.4 丑：桌腿顶在桌面边缘内侧（原 ±0.9 被 SU 乘成 ±2.7 m）
+  hcw(9.4, 11.0, -1.1, 1.1, -0.525, 0.525, 1.0, { bottom: 0.92, stand: false, noHide: true });   // v4.4 丑：碰撞收进桌身，bottom/noHide 玩法账原样
   hb(0.42, 0.44, 0.42, woodM, 7.7, 0.22, 11.0); hb(0.42, 0.44, 0.42, woodM, 11.1, 0.22, 11.0);   // 两只凳
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.24, 12), M(0xd94f4f, 0.6, 0.2)), 9.0, 1.12, 10.85);  // 热水壶
-  add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 14), whtM), 9.2, 1.01, 11.2);  // 盘子
-  for (const s of [-1, 1]) cup(hx(9.9 + s * 0.12), 1.055, hz(11.1 + s * 0.2));   // 能蹭倒的杯子（跟奶奶家同一套 props）
+  hpa(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.24, 12), M(0xd94f4f, 0.6, 0.2)), 9.4, 1.12, 11.0, -0.4, -0.15);  // 热水壶（v4.4 丑：回桌面）
+  hpa(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 14), whtM), 9.4, 1.01, 11.0, -0.2, 0.2);                     // 盘子
+  for (const s of [-1, 1]) cup(hx(9.4) + s * 0.55, 1.055, hz(11.0) + s * 0.12);   // 能蹭倒的杯子（v4.4 丑：摆进桌面，跟奶奶家同一套 props）
 
   /* ---- 客厅（东侧）：沙发 + 双人沙发 + 茶几 + 地毯 + 电视柜·电视·节目 ---- */
   hb(0.5, 0.5, 2.4, darkM, 19.6, 0.25, 5.4);                                            // 电视柜（贴东墙）
-  hb(0.1, 1.1, 1.9, blkM, 19.4, 1.2, 5.4);                                              // 电视
+  hp(0.1, 1.1, 1.9, blkM, 19.6, 1.05, 5.4, {}, -0.3, 0);                                // 电视（v4.4 丑：柜顶 +0.55 坐在柜上，不再挂西墙半空）
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.0), new THREE.MeshBasicMaterial({ map: tvTex }));
-  scr.rotation.y = -Math.PI / 2; scr.position.set(hx(19.32), 1.2, hz(5.4)); hall.group.add(scr);   // 放的正是奶奶家那档「猫吃猫条」
+  scr.rotation.y = -Math.PI / 2; scr.position.set(hx(19.6) - 0.36, 1.2, hz(5.4)); hall.group.add(scr);   // 放的正是奶奶家那档「猫吃猫条」（v4.4 丑：屏贴着机身面）
   hm.tv = { on: true, glow: scr, backT: 0 };
-  const seat = (su, sv, long) => {                                                      // 沙发：底部留 0.25 净空可钻、坐面 0.7 可跳
-    const w = long ? 0.9 : 2.2, d = long ? 1.9 : 0.9, bw = long ? 0.25 : 2.2, bd = long ? 1.9 : 0.25;
-    hb(w, 0.45, d, sofaM, su, 0.475, sv, { collide: false });
-    hb(bw, 0.65, bd, sofaM, long ? su - 0.45 : su, 1.02, long ? sv : sv + 0.45, { collide: false });
-    if (long) { hb(w, 0.6, 0.25, sofaM, su, 0.82, sv - 0.95, { collide: false }); hb(w, 0.6, 0.25, sofaM, su, 0.82, sv + 0.95, { collide: false }); }
-    else { hb(0.25, 0.6, d, sofaM, su - 1.1, 0.82, sv, { collide: false }); hb(0.25, 0.6, d, sofaM, su + 1.1, 0.82, sv, { collide: false }); }
-    const u0 = long ? su - 0.45 : su - 1.225, u1 = long ? su + 0.45 : su + 1.225;
-    const v0 = long ? sv - 0.95 : sv - 0.45, v1 = long ? sv + 0.95 : sv + 0.45;
-    hc(u0, v0, u1, v1, 0.7, { bottom: 0.25 });
+  const seat = (su, sv, long) => {                                                      // 沙发：底部留 0.25 净空可钻、坐面 0.7 可跳（v4.4 丑：全部子件走世界米）
+    const w = long ? 0.9 : 2.2, d = long ? 1.9 : 0.9;
+    hp(w, 0.45, d, sofaM, su, 0.475, sv, { collide: false });
+    if (long) {
+      hp(0.25, 0.65, d, sofaM, su, 1.02, sv, { collide: false }, -0.575, 0);            // 靠背贴外缘
+      hp(w, 0.6, 0.25, sofaM, su, 0.82, sv, { collide: false }, 0, -0.83); hp(w, 0.6, 0.25, sofaM, su, 0.82, sv, { collide: false }, 0, 0.83);
+      hcw(su, sv, -0.7, 0.45, -0.95, 0.95, 0.7, { bottom: 0.25 });
+    } else {
+      hp(w, 0.65, 0.25, sofaM, su, 1.02, sv, { collide: false }, 0, 0.575);             // 靠背贴外缘
+      hp(0.25, 0.6, d, sofaM, su, 0.82, sv, { collide: false }, -1.075, 0); hp(0.25, 0.6, d, sofaM, su, 0.82, sv, { collide: false }, 1.075, 0);
+      hcw(su, sv, -1.1, 1.1, -0.45, 0.7, 0.7, { bottom: 0.25 });
+    }
   };
   seat(15.4, 5.4, true);                                                                // 单人沙发，面向电视
-  for (const cu of [4.95, 5.85]) hb(0.75, 0.16, 0.9, cushM, 15.42, 0.78, cu, { collide: false });
+  hpa(new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.16, 0.9), cushM), 15.42, 0.78, 5.4, 0, -0.45);
+  hpa(new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.16, 0.9), cushM), 15.42, 0.78, 5.4, 0, 0.45);   // v4.4 丑：坐垫并回坐面（原 ±0.45 被 SV 乘成 ±1.06）
   seat(16.9, 10.4, false);                                                              // 双人沙发（遥控器摆在扶手上）
   hb(0.16, 0.05, 0.34, M(0x2a2d33, 0.6, 0.1), 17.9, 1.14, 10.4, { collide: false });
   const rmt = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 10), M(0xd03030, 0.5, 0.1));
   rmt.position.set(hx(17.9), 1.175, hz(10.32)); hall.group.add(rmt);
   hm.remote = { x: hx(17.9), z: hz(10.4) };
   hb(0.6, 0.06, 1.1, woodM, 17.5, 0.42, 5.4, { collide: false });                        // 茶几（板+四腿，底下可钻）
-  for (const [lu, lv] of [[-0.25, -0.47], [0.25, -0.47], [0.25, 0.47], [-0.25, 0.47]])
-    hb(0.06, 0.39, 0.06, darkM, 17.5 + lu, 0.195, 5.4 + lv, { collide: false });
-  hc(16.95, 4.93, 18.05, 5.87, 0.45, { bottom: 0.36 });
-  for (const s of [-1, 1]) cup(hx(17.5), 0.505, hz(5.4 + s * 0.25));              // 茶几上两只杯子
+  for (const [lu, lv] of [[-0.24, -0.47], [0.24, -0.47], [0.24, 0.47], [-0.24, 0.47]])
+    hp(0.06, 0.39, 0.06, darkM, 17.5, 0.195, 5.4, { collide: false }, lu, lv);           // v4.4 丑：腿收到面板 0.6×1.1 边缘内侧
+  hcw(17.5, 5.4, -0.4, 0.4, -0.75, 0.75, 0.45, { bottom: 0.36 });                        // v4.4 丑：碰撞收身，bottom 可钻账不变
+  for (const s of [-1, 1]) cup(hx(17.5), 0.505, hz(5.4) + s * 0.25);              // 茶几上两只杯子（v4.4 丑：±0.25 米摆在面板上）
   const rg = new THREE.Mesh(new THREE.CircleGeometry(1.8, 24), M(0x9c5b5b, 0.96, 0));
   rg.rotation.x = -Math.PI / 2; rg.position.set(hx(16.6), 0.012, hz(7.6)); hall.group.add(rg);   // 地毯
   const cb = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.14, 16), M(0xd8a05a, 1, 0));   // 猫窝（小毯子，不挡猫）
@@ -5282,14 +5395,14 @@ function twinHome(x0, z0, WW, D, i, wallB) {
 
   /* ---- 书桌 + 电脑 + 椅子（贴北墙）---- */
   hb(1.6, 0.06, 0.8, woodM, 13.5, 0.75, 13.2, { collide: false });
-  hb(0.06, 0.74, 0.7, darkM, 12.7, 0.37, 13.2, { collide: false });
-  hb(0.06, 0.74, 0.7, darkM, 14.3, 0.37, 13.2, { collide: false });
-  hc(12.7, 12.8, 14.3, 13.6, 0.78);
-  hb(0.62, 0.4, 0.05, blkM, 13.5, 1.05, 13.5, { collide: false });                       // 显示器
+  hp(0.06, 0.74, 0.7, darkM, 13.5, 0.37, 13.2, { collide: false }, -0.74, 0);            // v4.4 丑：侧板贴到桌面两端（原 12.7/14.3 被 SU 乘成相距 4.8 m）
+  hp(0.06, 0.74, 0.7, darkM, 13.5, 0.37, 13.2, { collide: false }, 0.74, 0);
+  hcw(13.5, 13.2, -0.9, 0.9, -0.5, 0.5, 0.78);                                          // v4.4 丑：碰撞收进桌身
+  hp(0.62, 0.4, 0.05, blkM, 13.2, 1.05, 13.2, { collide: false }, 0, 0.32);                       // 显示器（v4.4 丑：挪回桌面上）
   const ms = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.34), new THREE.MeshBasicMaterial({ color: 0x2f4a6b }));
-  ms.rotation.y = Math.PI; ms.position.set(hx(13.5), 1.05, hz(13.45)); hall.group.add(ms);
-  hb(0.36, 0.02, 0.14, blkM, 13.5, 0.79, 13.0, { collide: false });                       // 键盘
-  hb(0.4, 0.5, 0.4, woodM, 13.5, 0.25, 12.3);                                            // 椅子
+  ms.rotation.y = Math.PI; ms.position.set(hx(13.2), 1.05, hz(13.2) + 0.28); hall.group.add(ms);
+  hp(0.36, 0.02, 0.14, blkM, 13.2, 0.79, 13.2, { collide: false }, 0, -0.25);                       // 键盘
+  hp(0.4, 0.5, 0.4, woodM, 13.5, 0.25, 13.2, {}, 0, -0.55);                                           // 椅子（v4.4 丑：一角探进桌沿，原来差着一米五）
 
   /* ---- 绿植 / 挂钟 / 两扇窗 / 门口脚垫 ---- */
   add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.3, 12), M(0x8a5a3c, 0.9, 0.02)), 19.2, 0.15, 13.3);
@@ -5594,6 +5707,8 @@ function buildHall() {
     hbox(0.24, 2.7, D + 0.3, wallB, x1 + 0.12, 1.35, zc);
     const rc = new THREE.Mesh(new THREE.PlaneGeometry(WW, D), M(0x5f5a54, 0.98, 0));
     rc.rotation.x = Math.PI / 2; rc.position.set(dx, 2.66, zc); hall.group.add(rc);
+    /* v4.4 庚A：顶/地两块材质实例抬一点自发光（M() 每次新实例，不外溢）——黑顶虚空感压掉一半，且不吃 applyAmbient 的账 */
+    rf.material.emissive.setHex(0x1b1712); rc.material.emissive.setHex(0x1b1712);
     plate('10' + (i + 1), dx, 2.35, H2 + 0.02);                                     // 门牌朝走廊
     twinHome(x0, z0, WW, D, i, wallB);                                     // v3.2 C：奶奶家同款一间屋子
     const lp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.6), new THREE.MeshBasicMaterial({ color: 0xffeac4 }));
@@ -5786,6 +5901,7 @@ function blobStep(b, dt) {
   if (b.chip2) b.chip2.position.set(Math.cos(b.t * 1.1 + 2.1) * 0.58, -0.2 + Math.cos(b.t * 1.9) * 0.16, Math.sin(b.t * 1.1 + 2.1) * 0.58);
 }
 function updateBlob(dt) {
+  probeTick(dt);                    // v4.4 辰：静音账必须每帧算，不能被 zone / night 门禁跳过（原来挂在本函数末尾，回屋后振荡器留响）
   if (!night || player.zone === 'house') {
     if (blob.on || blob2.on) despawnBlob('你离开那条长廊，那团黑没有跟出来');
     return;
@@ -5800,7 +5916,6 @@ function updateBlob(dt) {
     }
     blobStep(blob2, dt);
   } else if (blob2.on || blob2.waitT) { blob2.waitT = 0; despawnBlob(null, true); }
-  probeTick(dt);
 }
 /* v3.6 ③：警报灯底下那阵嗡——不是灯在响，是那团东西离你越来越近
    v3.7 ㉑㉛：数字（k / f / v / dir / pan）每帧无条件算，音频解锁了才往耳朵里搬——suspended 不再是「测不出数值」的借口 */
@@ -5874,6 +5989,7 @@ function goHouse() {
   player.zone = 'house';
   player.pos.set(DOOR_X, 0, 1.5); player.feet = 0; player.vel.set(0, 0, 0);
   despawnBlob('你钻回屋里，那团黑留在门外没有跟进来'); blob2.waitT = 0; hall.vSurv = 0;   // v3.5 L
+  if (probe.live) { try { probe.gain.gain.setTargetAtTime(0, actx.currentTime, 0.05); } catch (e) {} }   // v4.4 辰：进屋兜底静音，以后谁再给 updateBlob 加门禁也不会留响
   dogIntoHouse();   // ㉖：被狗追着回屋，它跟着门缝挤进来
   player.yaw = player.tYaw = 0; applyAmbient(); snd.door();
   /* v3.3.1：账没清就回屋——她接着从门口那处翻起，别指望楼道当免费传送门 */
@@ -5936,9 +6052,9 @@ function poseN(n, dt) {
     return;
   }
   if (n.mesh.rotation.x !== 0) n.mesh.rotation.x += (0 - n.mesh.rotation.x) * Math.min(1, dt * 6);
-  const sw = Math.sin(n.walkT) * (n.state === 'chase' ? 0.62 : 0.4);
+  const sw = Math.sin(n.walkT) * (n.state === 'chase' || n.state === 'attack' ? 0.62 : 0.4);
   n.legs[0].rotation.x = sw; n.legs[1].rotation.x = -sw;
-  if (n.state === 'chase') {                                    // 高举平底锅
+  if (n.state === 'chase' || n.state === 'attack') {      // 高举平底锅（v4.4 卯：遛狗人抄锅走同一条姿势分支）
     n.armR.rotation.x = -2.3 + Math.sin(performance.now() * 0.006) * 0.35;
     n.armL.rotation.x = -0.4 + sw * 0.5;
   } else {
@@ -6170,7 +6286,15 @@ function updateHall(dt) {
       } else poseN(n, dt);
       continue;
     }
-    if (n.state === 'chase') {
+    if (n.state === 'flee') {                                       // v4.4 己：中枪 → 捂着胳膊跑回自己屋，门认主人自己开，玩家贴着她追进去
+      n.fleeT -= dt;
+      walkN(n, n.dx, CFG.hallW / 2 + 1.2, CFG.nFlee, dt);
+      if (n.fleeT <= 0) { n.state = 'home'; toast(n.name + '进屋把门一摔，隔着门缝还在骂', true); }
+      else if (Math.hypot(n.x - n.dx, n.z - (CFG.hallW / 2 + 1.2)) < 0.6) { n.state = 'shout'; n.shoutT = 3; }
+    } else if (n.state === 'shout') {                               // 进屋落点：站定跳脚骂 3 秒，不抄锅——给枪战留活路
+      n.shoutT -= dt;
+      if (out || n.shoutT <= 0) { n.state = 'home'; toast(n.name + '在门口跳着脚骂了半天，回身把帘子拉上了', true); }
+    } else if (n.state === 'chase') {
       n.t -= dt;
       const d = Math.hypot(player.pos.x - n.x, player.pos.z - n.z);
       const along = Math.abs(n.x - n.dx);                        // 沿楼道追出多远
@@ -6278,19 +6402,16 @@ function updateCatsHall(dt) {               // v3.6 ⑮：四只小猫在自己�
   }
 }
 let glowT = 0;
-function updateDoorGlow(dt) {               // v3.6 ⑩：蓝闪＝电视开着，红＝主人抄锅了，黄＝有人在屋里，灭＝没人
+function updateDoorGlow(dt) {               // v3.6 ⑩：黄＝有人在屋里，淡黄＝没人。v4.4 寅：删掉「电视开着发蓝」与「主人抄锅/砸门发红」两档——邻居家不再串蓝光红光，105 绿门照旧
   if (!hall.built) return;
   glowT -= dt; if (glowT > 0) return;
   glowT = 0.25;
   for (const hm of homes) {
     if (!hm.glow) continue;
     if (hm.green) { hm.glow.color.setHex(0x66d08a); hm.glow.opacity = 0.46; continue; }   // v4.2 酉：那扇绿门不看别人家的账
-    if (OUT.red > 0) { hm.glow.color.setHex(0xff2a1e); hm.glow.opacity = 0.6; continue; } // v4.2 卯：她在外面砸门，四户门缝一起转红
-    const n = hm.npc, hot = hm.tv && hm.tv.on;
-    if (n && (n.state === 'chase' || n.state === 'block' || n.state === 'down')) { hm.glow.color.setHex(0xff4a30); hm.glow.opacity = 0.55; }
-    else if (hot) { hm.glow.color.setHex(0x7fb8ff); hm.glow.opacity = 0.26 + 0.16 * Math.abs(Math.sin(performance.now() * 0.004 + hm.i)); }
-    else if (n && n.state !== 'home') { hm.glow.color.setHex(0xffcf8a); hm.glow.opacity = 0.3; }
-    else { hm.glow.color.setHex(0xffcf8a); hm.glow.opacity = 0.1; }
+    const n = hm.npc;
+    hm.glow.color.setHex(0xffcf8a);
+    hm.glow.opacity = n && n.state !== 'home' ? 0.3 : 0.1;
   }
 }
 function petStrayCat(c) {
@@ -6320,6 +6441,27 @@ function neighborHitByCat(n) {
   n.after = n.z > CFG.hallW / 2 + 0.15 ? 'chase' : 'idle';        // v3.2 C2：她在自己屋里（过了门洞）就一定抄锅
   mobBlock(n);   // v3.6 ⑤
   toast(n.after === 'chase' ? n.name + '被你一爪拍得仰面摔倒：「哎哟——」' : n.name + '在走廊上被你拍得一屁股坐下：「哪来的野猫！」', true);
+}
+function bulletHitNpc(n) {                       // v4.4 己：枪打邻居——第一枪吓她跑回屋，屋里再中一枪才撂倒
+  addScore(SCORE.npcShot, '开枪打' + n.name);
+  addAnger(CFG.npcShotAnger);
+  tone(1000, 260, 0.26, 'sawtooth', 0.2); cameraShake(0.05, 0.45);
+  if (n.state === 'flee' || n.state === 'shout') {
+    n.state = 'down'; n.downT = CFG.nGetUp; n.mesh.rotation.x = 0; n.walkT = 0; n.pan.visible = false;
+    n.after = n.z > CFG.hallW / 2 + 0.15 ? 'chase' : 'idle';       // 屋里倒下爬起来照旧抄锅（近战那条账不变）
+    toast(n.name + '背后又中一颗黄点子，一头扑倒在地：「救命——有猫开枪！」', true);
+    return;
+  }
+  n.state = 'flee'; n.fleeT = CFG.nFleeT; n.shoutT = 0; n.pan.visible = false;
+  n.mesh.rotation.x = 0; n.walkT = 0;
+  toast(n.name + '捂着胳膊往屋里跑：「抓猫啊——」', true);
+}
+function bulletHitOwner(o) {                     // v4.4 丁/卯：打到遛狗人 = 惊觉拉满，当场抄锅
+  addScore(SCORE.npcShot, '开枪打遛狗人');
+  addAnger(CFG.npcShotAnger);
+  tone(1000, 260, 0.26, 'sawtooth', 0.2); cameraShake(0.05, 0.45);
+  o.noticeT = CFG.ownerNotice;
+  if (o.state === 'walk') ownerAttackStart(o, '枪声一响，遛狗人捂着胳膊转过身：「谁打我——！」');
 }
 
 /* ---- v3.9：雷雨拆掉之后，炸毛只剩狗会触发，衰减单独挂在这条心跳上 ---- */
@@ -6579,6 +6721,7 @@ function updateV28(dt) {
   if (isTouch && touchHudT <= 0) { touchHudT = 0.25; updateTouchHud(); }
   updateFridge(fridge, dt);
   updateWet(dt);
+  updateBullets(dt); updateBlood(dt);                                // v4.4 乙/戊：曳光弹点与血迹的生命周期
   updateShards(dt);
   updateMice(dt);
   updatePuff(dt);
@@ -7279,6 +7422,10 @@ function spawnDog() {
   DOG.inHouse = false; DOG.scare = 0; DOG.lock = null; DOG.walkT = 0;
   DOG.x = hm.x0 + 2; DOG.z = CFG.hallW / 2 - 0.6; DOG.face = 0;
   DOG.ox = hm.x0 + 3; DOG.oz = CFG.hallW / 2 - 1.1;
+  /* v4.4 卯：给主人补一份最小 npc 记录——有坐标、有状态、有碰撞体，枪才打得着他，walkN/poseN 才用得动 */
+  per.x = DOG.ox; per.z = DOG.oz; per.face = 0; per.walkT = 0; per.state = 'walk'; per.noticeT = 0; per.attackT = 0;
+  per.mesh = per.group;
+  per.col = { x0: per.x - 0.33, x1: per.x + 0.33, z0: per.z - 0.3, z1: per.z + 0.3, top: 1.8, stand: false, dynamic: true, zone: 'hall' };
   per.group.position.set(DOG.ox, 0, DOG.oz);
   toast('楼道那头传来狗链子的哗啦声——<b>有人出来遛狗了</b>', true);
   tone(520, 380, 0.16, 'sawtooth', 0.1);
@@ -7287,9 +7434,25 @@ function despawnDog(msg) {
   if (!DOG.on) return;
   DOG.on = false; DOG.state = ''; DOG.lock = null; DOG.inHouse = false; DOG.scareCd = 0;
   if (DOG.mesh) { scene.remove(DOG.mesh.group); DOG.mesh = null; }
-  if (DOG.owner) { scene.remove(DOG.owner.group); DOG.owner = null; }
+  if (DOG.owner) {
+    if (DOG.owner.col) { const ci = colliders.indexOf(DOG.owner.col); if (ci >= 0) colliders.splice(ci, 1); }   // v4.4 卯：人走了，看不见的实心空气也得摘掉
+    scene.remove(DOG.owner.group); DOG.owner = null;
+  }
   DOG.next = CFG.dogEvery + Math.random() * CFG.dogGap;
   if (msg) toast(msg, true);
+}
+function ownerAttackStart(o, msg) {                        // v4.4 卯：遛狗人从牵狗状态翻脸——锅举起来，碰撞体也活过来
+  o.state = 'attack'; o.attackT = 0; o.pan.visible = true;
+  tone(520, 300, 0.2, 'square', 0.16);
+  toast(msg, true);
+}
+function dogShot() {                                       // v4.4 戊：一枪撂倒，血迹另存不进 wet；不加记仇——奶奶不替别人家狗报仇
+  DOG.state = 'dead'; DOG.t = CFG.dogCarcass;
+  spawnBlood(DOG.x, DOG.z, CFG.dogBloodR);
+  for (let k = 0; k < 3; k++)
+    spawnBlood(DOG.x + (Math.random() - 0.5) * 1.8, DOG.z + (Math.random() - 0.5) * 1.8, 0.16 + Math.random() * 0.12);
+  tone(340, 120, 0.18, 'triangle', 0.22); setTimeout(() => tone(220, 90, 0.3, 'sine', 0.18), 90);
+  toast('汪呜——一声短到没叫完的狗嚎，那条狗腿一软侧倒在地，身下洇开一片暗红', true);
 }
 function dogNosePrint(x, z) {                              // ㉖：半径内挑「最新」的那串爪印，不是整串里最新的那枚
   let best = null, bt = -1;
@@ -7300,7 +7463,7 @@ function dogNosePrint(x, z) {                              // ㉖：半径内挑
   return best;
 }
 function dogBark() { tone(760, 420, 0.14, 'square', 0.2); setTimeout(() => tone(700, 400, 0.12, 'square', 0.18), 150); }
-function dogScare() {                                   // 不咬死，只吓：镜头一晃、炸一身毛、狗链子被拽直
+function dogScare() {                                   // 不咬死，只吓：镜头一晃、炸一身毛、狗链子被拽直（枪能打死，见 §四十七 戊/卯；本条讲的是狗不咬死猫）
   cameraShake(0.06, 0.5); dogBark();
   DOG.scare++;
   addScore(-5, '被狗追得炸毛');
@@ -7331,6 +7494,34 @@ function updateDog(dt) {
   if (!DOG.on) {
     DOG.next -= dt;
     if (DOG.next <= 0 && hall.built && player.zone !== 'house' && !player.dead) spawnDog();
+    return;
+  }
+  if (DOG.state === 'dead') {                              // v4.4 戊/卯：狗倒地等收尸；主人 5 秒惊觉 → 抄锅追 → 追不上就悲
+    DOG.t -= dt;
+    const dm = DOG.mesh, o = DOG.owner;
+    dm.group.position.set(DOG.x, 0.08, DOG.z);
+    dm.group.rotation.x += (Math.PI / 2 - dm.group.rotation.x) * Math.min(1, dt * 6);
+    dm.group.rotation.y += (DOG.face - dm.group.rotation.y) * Math.min(1, dt * 4);
+    if (o) {
+      if (o.state === 'walk') {
+        o.noticeT += dt;
+        if (o.noticeT >= CFG.ownerNotice) ownerAttackStart(o, '遛狗人猛地回头：「我的狗——！你这猫！」');
+      } else if (o.state === 'attack') {
+        o.attackT += dt;
+        const od = Math.hypot(player.pos.x - o.x, player.pos.z - o.z);
+        if (player.zone !== 'hall' || o.attackT >= CFG.ownerAttack || od > 14) {
+          o.state = 'grief'; o.griefT = 3; o.pan.visible = false;
+          toast('追到楼道口她忽然泄了劲，扔下锅跑回狗身边', true);
+        } else if (!player.dead && od < 1.05) {
+          toast('遛狗人一锅拍下来：「打死我狗的猫！」', true); killCat();
+        } else { walkN(o, player.pos.x, player.pos.z, CFG.ownerChase, dt); poseN(o, dt); }
+      } else if (o.state === 'grief') {
+        o.griefT -= dt;
+        walkN(o, DOG.x + 0.55, DOG.z + 0.45, CFG.nSpeed * 2, dt); poseN(o, dt);
+        if (o.griefT <= 0) { despawnDog('遛狗人抱着狗一屁股坐在楼道里，锅都忘了'); return; }
+      }
+    }
+    if (DOG.t <= 0) despawnDog('遛狗人把狗抱回了屋，地上那摊血没冲');
     return;
   }
   DOG.t -= dt;
@@ -9144,6 +9335,7 @@ function buildGreenHome(vx, H2, wallM) {
   hbox(0.24, 2.7, D + 0.3, wallM, x0 + WW + 0.12, 1.35, z0 + D / 2, { zone: 'void' });
   const rc = new THREE.Mesh(new THREE.PlaneGeometry(WW, D), M(0x5f5a54, 0.98, 0));
   rc.rotation.x = Math.PI / 2; rc.position.set(gx, 2.66, z0 + D / 2); hall.group.add(rc);
+  rc.material.emissive.setHex(0x1b1712); rf.material.emissive.setHex(0x1b1712);          // v4.4 庚A：会室这户同款抬顶
   plate('#62', gx, 2.35, H2 + 0.02);
   twinHome(x0, z0, WW, D, 4, wallM);              // 整套户型直接复用：冰箱 / 洗衣机 / 纸箱 / 电视全在，就是没主人
   const hm = homes[homes.length - 1];
@@ -9715,6 +9907,9 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   /* v4.3 语音（§四十六 壬） */
   gmSay, gmQuote, gmTimbre, gmHush, gmPickZhVoice, applyVoiceMode, GM_CLIP, VOICE, voiceSave,
   get voiceOn() { return voiceActive(); }, get gmAudN() { return Object.keys(gmAud).length; },
+  /* v4.4（§四十七）验证入口 */
+  BULLETS, bulletFire, updateBullets, blood, spawnBlood, updateBlood, GM_D, gmDodgeAnim,
+  bulletHitNpc, bulletHitOwner, dogShot, ownerAttackStart, get bulletCursor() { return bulletCursor; },
 
   frame, loop,
   burst: s => { const n = Math.round(s * 60); for (let i = 0; i < n; i++) frame(1 / 60); },
