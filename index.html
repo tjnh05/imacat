@@ -25,7 +25,7 @@
   #helpToggle:hover{background:rgba(255,215,106,.3);}
   #prompt{left:50%;bottom:16%;transform:translateX(-50%);font-size:20px;background:rgba(0,0,0,.55);padding:8px 18px;border-radius:20px;display:none;}
   #prompt b{color:#ffd76a;}
-  #toasts{left:50%;top:12%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;}
+  #toasts{left:50%;top:12%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:27;}   /* 高于商城(25)/作弊面板(26)：交码的成败总得让人看见 */
   .toast{font-size:17px;background:rgba(0,0,0,.6);padding:7px 16px;border-radius:18px;animation:tfade 3.2s forwards;}
   .toast.big{font-size:24px;color:#ffd76a;}
   .toast.bye{animation:tbye .22s forwards;}
@@ -220,13 +220,13 @@
 </div>
 <div id="taskPanel"><div class="box">
   <h2>猫猫商城</h2>
-  <div class="tip">猫猫币余额：<b id="shopCoins">0</b> 🪙（完成任务每个 +30）· <b>购买全部走按键</b>：<b>8</b> 手枪 · <b>9</b> AK47 · <b>J</b> RPG 120🪙 · <b>0</b> 小猫伙伴 · <b>1~7</b> 花色（没解锁时按一次 = 花 60🪙 买下，<b>再按一次才换上</b>）· 买完都不会自动换上 / 自动拿起，枪仍要按 <b>E</b> 去取 · <b>T</b> 关闭<br>🐭 屋里藏了 <b>8 只老鼠玩具</b>：走近 1.6m 才显形，按 E 叼走；集齐送 <b>100🪙</b> + 花色「猎手棕」</div>
+  <div class="tip">猫猫币余额：<b id="shopCoins">0</b> 🪙（完成任务每个 +30）· <b>购买全部走按键</b>：<b>8</b> 手枪 · <b id="akTip"><b>9</b> AK47</b> · <b>J</b> RPG 120🪙 · <b>0</b> 小猫伙伴 · <b>1~7</b> 花色（没解锁时按一次 = 花 60🪙 买下，<b>再按一次才换上</b>）· 买完都不会自动换上 / 自动拿起，枪仍要按 <b>E</b> 去取 · <b>T</b> 关闭<br>🐭 屋里藏了 <b>8 只老鼠玩具</b>：走近 1.6m 才显形，按 E 叼走；集齐送 <b>100🪙</b> + 花色「猎手棕」</div>
   <div id="shopList"></div>
   <div id="furRow"><b>外观</b><span id="furSwatches"></span></div>
 </div></div>
 <div id="cheatPanel"><div class="box">
   <h2>🔐 作弊码</h2>
-  <div class="tip">输三位数码，回车开搞。灵不灵——看命。<b>Esc</b> 关闭</div>
+  <div class="tip">输三位数码，回车开搞。灵不灵——看命。码能一个接一个地交，也能对同一个再交一回。<b>Esc</b> 关闭</div>
   <div style="display:flex;gap:12px;align-items:center;">
     <input id="cheatInput" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="···">
     <button id="cheatGo">开搞</button>
@@ -396,8 +396,12 @@ const CFG = {
   nFlee: 5.6, nFleeT: 9, npcShotAnger: 22, ownerSpread: 0.11,
   ownerNotice: 5, ownerChase: 4.2, ownerAttack: 12,
   /* ---- v4.5：音效开关（甲）+ 作弊码页（乙丙）+ RPG（丁） ---- */
-  cheatCodes: { '111': 0.5, '555': 0.7, '444': 0.99, '000': 1 },   // 乙：数码 → 成功率
+  cheatCodes: { '111': ['win', 0.5], '555': ['win', 0.7], '444': ['win', 0.99], '000': ['win', 1],
+                '777': ['run', 0.6], '222': ['kit', 0.35], '888': ['doors', 0.8] },   // v4.6 甲：数码 → [生效项, 成功率]，可叠
   rpgRange: 26, rpgAimDot: 0.9, rpgFly: 7.4, koRpg: 40, rpgCost: 120,
+  kitGmT: 60,                                        // v4.6 甲 222：奶奶变小猫多少秒
+  smilerSpeed: 5.6, smilerCatch: 1.0, smilerSpawn: 22, smilerFade: 7, smilerLit: 8,   // v4.6 乙：会室笑眼——比走慢、贴到算抓、身后几米出生、灯下站几秒散、贴灯几米算孤岛（留够跑到灯下的窗口）
+  rpgBlast: 2.6, holeCap: 10,                        // v4.6 丙：火箭筒冲击波掀堆物半径 / 墙面弹孔池条数
   koShotgun: 20, shotgunFly: 5.2,      // F：霰弹枪命中 → 打飞 + 晕 20 秒（这 20 秒想干嘛干嘛）；打飞初速 m/s
   shopEvery: 120, shopStay: 46,        // G：每隔 2 分钟出门买菜 / 门外待 46 秒（回家只走到门口）
   shopScratch: 2, shopLitter: 2, shopProp: 2, shopAnger: 55,   // G：回家查家务——抓痕 / 散落垃圾 / 打翻物件各到几样算「一团乱」，以及那一团乱值多少怒气
@@ -1588,8 +1592,9 @@ function setPrompt(html) {
 const SND = { on: true };
 try { const sv = JSON.parse(localStorage.getItem('imacat-sound') || '{}'); if (sv.off === true) SND.on = false; } catch (e) {}
 let cheatOpen = false;                                    // 乙：作弊码面板开着（syncStartOverlay 引用，须在早期声明）
-const CHEAT = { win: false };
-try { const cv = JSON.parse(localStorage.getItem('imacat-cheat') || '{}'); if (cv.win === true) CHEAT.win = true; } catch (e) {}
+const CHEAT = { win: false, run: false, kit: false, doors: false };   // v4.6 甲：一条码一个开关，叠着灵
+try { const cv = JSON.parse(localStorage.getItem('imacat-cheat') || '{}'); for (const k of Object.keys(CHEAT)) if (cv[k] === true) CHEAT[k] = true; } catch (e) {}
+const saveCheat = () => { try { localStorage.setItem('imacat-cheat', JSON.stringify(CHEAT)); } catch (e) {} };
 let actx = null, actxLive = false;   // v3.7 ㉑：自动化标签页 / 未点过页面的浏览器里 AudioContext 是 suspended 的
 /* 统一入口：没解锁就返回 null（这一帧不出声），但**不抛错、不排队**——所有玩法数值照算，声音只是搬运工 */
 function audioCtx() {
@@ -1680,7 +1685,7 @@ function supportHeight(x, z, feetY) {
 
 /* ================= 奶奶 AI ================= */
 const G = {
-  state: 'patrol', t: 0, wp: 0, cd: 0, faceYaw: 0, koT: 0, blockedT: 0, stunT: 0, lastPos: new THREE.Vector3(),
+  state: 'patrol', t: 0, wp: 0, cd: 0, faceYaw: 0, koT: 0, kitT: 0, blockedT: 0, stunT: 0, lastPos: new THREE.Vector3(),   // v4.6 甲：kitT —— 222 变猫倒计时
   tvTimer: 0, watchT: 0, sitting: false, tvSeat: { x: 8*S, z: 6.4*S - 0.1 },   // 看电视行为
   eatT: 0, eatSpot: { x: kitX - 2.0, z: kitZ - 0.9 },                          // 完美烤肉：过来灶台前偷吃
   steps: 0, stepT: 0,                                                // 脚步线索(v1.9)：已发声次数 / 迈步计时
@@ -1877,7 +1882,51 @@ function basketTake() {
 }
 function nearBasket() { return basket.active && basketLeft() > 0 && Math.hypot(player.pos.x - basket.x, player.pos.z - basket.z) < 1.5; }
 
+/* ---- v4.6 甲 222：奶奶缩水成一只灰猫——整机停摆，只有小猫在脚边打转 ---- */
+const GMKIT = { mesh: null, t: 0, yaw: 0 };
+function makeKitCat() {
+  const g = new THREE.Group();
+  const fur = M(0x8f909c, 0.95, 0);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), fur);
+  body.scale.set(1.5, 1, 1); body.position.y = 0.17; body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), fur);
+  head.position.set(0.21, 0.27, 0); head.castShadow = true; g.add(head);
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0x1a1410 });
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.09, 4), fur);
+    ear.position.set(0.21, 0.36, s * 0.055); g.add(ear);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), eyeM);
+    eye.position.set(0.29, 0.29, s * 0.045); g.add(eye);
+  }
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.012, 0.26, 5), fur);
+  tail.rotation.z = 1.1; tail.position.set(-0.26, 0.24, 0); g.add(tail);
+  g.visible = false; scene.add(g);
+  return g;
+}
+function kitStep(dt) {
+  G.kitT -= dt;
+  if (!GMKIT.mesh) GMKIT.mesh = makeKitCat();
+  const m = GMKIT.mesh; m.visible = true;
+  grandma.visible = false;
+  gmParts.handPan.visible = false;
+  if (kitchenPan.carried) kitchenPan.carried = false;   // 锅撂下——小猫端不动
+  GMKIT.t += dt;
+  const tx = player.pos.x + Math.cos(GMKIT.t * 1.4) * 1.35, tz = player.pos.z + Math.sin(GMKIT.t * 1.4) * 1.35;
+  const dx = tx - m.position.x, dz = tz - m.position.z;
+  const k = Math.min(1, dt * 2.4);
+  m.position.x += dx * k; m.position.z += dz * k;
+  m.position.y = Math.abs(Math.sin(GMKIT.t * 6)) * 0.05;
+  if (dx * dx + dz * dz > 0.0004) GMKIT.yaw = Math.atan2(-dz, dx);
+  m.rotation.y = GMKIT.yaw;
+  if (G.kitT <= 0) {
+    G.kitT = 0; m.visible = false; grandma.visible = true;
+    gmBackToPatrol();
+    tone(900, 1400, 0.25, 'sine', 0.2);
+    toast('咪——灰猫抖了抖身子，胀回奶奶。她拎着锅四下张望，一脸茫然，像忘了自己要干什么', true);
+  }
+}
 function updateGrandma(dt) {
+  if (G.kitT > 0) { kitStep(dt); return; }   // v4.6 甲 222：小猫版本不归状态机管
   if (G.state === 'shop') { updateShop(dt); return; }   // v3.4 G：出门买菜这条线单独走
   if (G.calmT > 0) {
     G.calmT -= dt; G.anger = Math.max(0, G.anger - CFG.angerCool * dt * 2);
@@ -2983,6 +3032,27 @@ function gunShot() {
   else if (t.kind === 'npc') bulletHitNpc(t.tgt);
   else if (t.kind === 'owner') bulletHitOwner(t.tgt);
   else dogShot();
+  /* v4.6 丙：落点余波——沿弹道撞碰撞体找真墙：火箭筒留焦孔 + 三团烟 + 冲击波掀堆物；打空的手枪/AK/霰弹留小孔 + 一缕烟 */
+  let wh = null;
+  if (!t) {
+    for (let s = 0.5; s <= rng && !wh; s += 0.3) {
+      const px = cx + facing.x * s, pz = cz + facing.z * s;
+      for (const c of colliders) {
+        if (!(c.top >= 0.5)) continue;   // 矮凳床垫挡不住子弹
+        if (px > c.x0 - 0.03 && px < c.x1 + 0.03 && pz > c.z0 - 0.03 && pz < c.z1 + 0.03) { wh = { x: px, z: pz }; break; }
+      }
+    }
+  }
+  const ix = t ? t.tx : wh ? wh.x - facing.x * 0.05 : cx + facing.x * rng;
+  const iz = t ? t.tz : wh ? wh.z - facing.z * 0.05 : cz + facing.z * rng;
+  if (rp) {
+    if (!t && wh) addHole(ix, 0.6 + Math.random() * 0.35, iz, -facing.x, -facing.z, 0.3);
+    for (let k = 0; k < 3; k++) blastPuff(ix + (Math.random() - 0.5) * 0.7, 0.8 + Math.random() * 0.8, iz + (Math.random() - 0.5) * 0.7, 0xb0a89a);
+    if (hall.built) for (const c of hall.clut) if (c.up && Math.hypot(c.x - ix, c.z - iz) < CFG.rpgBlast) toppleClut(c, true);
+  } else if (!t && wh) {
+    addHole(ix, 0.55 + Math.random() * 0.4, iz, -facing.x, -facing.z, sg ? 0.15 : type === 'ak' ? 0.085 : 0.06);
+    blastPuff(ix, 0.7, iz, 0x8f887d);
+  }
   if (player.gunAmmo[type] <= 0) startReload();
   refreshGunHud();
 }
@@ -3011,6 +3081,33 @@ function bulletFire(x1, y1, z1, x2, y2, z2) {
   b.line.geometry.setFromPoints([b.a, b.b]);
   b.ttl = CFG.bulletTracer; b.t = CFG.bulletTracer;
   b.grain.visible = true; b.line.visible = true;
+}
+/* ---- v4.6 丙：弹孔余波——墙上记号池 holeCap 条，FIFO 复用，零增长；烟走 smokePuffs 同款短命池 ---- */
+const HOLES = [];
+let holeSeq = 0, holeDiscG = null, holeRingG = null, holeDiscM = null, holeRingM = null, puffG = null;
+function addHole(x, y, z, nx, nz, r) {   // nx/nz：墙面法线里「朝人」那侧
+  if (!holeDiscG) {
+    holeDiscG = new THREE.CircleGeometry(1, 14);
+    holeRingG = new THREE.RingGeometry(1.02, 1.55, 16);
+    holeDiscM = new THREE.MeshBasicMaterial({ color: 0x14100b, transparent: true, opacity: 0.92 });
+    holeRingM = new THREE.MeshBasicMaterial({ color: 0x372c20, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+  }
+  let g;
+  if (HOLES.length < CFG.holeCap) {
+    g = new THREE.Group();
+    g.add(new THREE.Mesh(holeDiscG, holeDiscM)); g.add(new THREE.Mesh(holeRingG, holeRingM));
+    g.visible = false; scene.add(g); HOLES.push(g);
+  } else { g = HOLES[holeSeq % HOLES.length]; holeSeq++; }
+  g.position.set(x + nx * 0.025, y, z + nz * 0.025);
+  g.lookAt(x + nx, y, z + nz);
+  g.scale.setScalar(r);
+  g.visible = true;
+}
+function blastPuff(x, y, z, col) {
+  if (!puffG) puffG = new THREE.SphereGeometry(0.05, 6, 6);
+  const s = new THREE.Mesh(puffG, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55 }));
+  s.position.set(x, y, z);
+  scene.add(s); smokePuffs.push({ mesh: s, t: 0 });
 }
 const GM_D = { t: 0 };
 function gmDodgeAnim() {
@@ -3113,6 +3210,10 @@ function renderShop() {
       '" data-f="' + f.id + '" style="background:' + f.css + '" title="' + (i + 1) + ' ' + f.name +
       (locked ? '（完成任务免费解锁，或按 ' + (i + 1) + ' 花 ' + CFG.furCost + '🪙 买下）' : '（按 ' + (i + 1) + ' 换上）') + '"></span>';
   }).join('');
+  const akTip = document.getElementById('akTip');   // v4.5.2：作弊开着 AK 退役，tip 行跟着划掉
+  if (akTip) akTip.innerHTML = CHEAT.win
+    ? '<span style="opacity:.45;text-decoration:line-through"><b>9</b> AK47</span>（已退役 · RPG 接棒）'
+    : '<b>9</b> AK47';
 }
 shopListEl.addEventListener('click', e => {
   const b = e.target.closest('button[data-buy]'); if (!b) return;
@@ -3123,6 +3224,7 @@ furSwatchesEl.addEventListener('click', e => {
   furKey(el.dataset.f);   // v2.8：点色块 = 按数字键（没买时先买，买过才换）
 });
 function openShop() {
+  if (cheatOpen) return;   // 面板互斥：作弊页开着不叠商城
   shopOpen = true; paused = true; renderShop();
   taskPanel.style.display = 'flex';
   syncStartOverlay();
@@ -3161,11 +3263,18 @@ const cheatInput = document.getElementById('cheatInput');
 cheatInput.addEventListener('input', () => { cheatInput.value = cheatInput.value.replace(/\D/g, '').slice(0, 3); });
 function renderCheatState() {
   const el = document.getElementById('cheatState');
-  if (el) el.innerHTML = CHEAT.win
-    ? '<b style="color:#8d8">作弊已生效</b>：RPG 在冰箱里候着，谁的锅都拍不动你了'
+  if (!el) return;
+  const on = [];
+  if (CHEAT.win) on.push('<b style="color:#ffd76a">火箭筒 + 金钟附体</b>');
+  if (CHEAT.run) on.push('<b style="color:#8d8">冲刺永动机</b>');
+  if (CHEAT.kit) on.push('<b style="color:#c9f">奶奶变小猫（可再交续钟）</b>');
+  if (CHEAT.doors) on.push('<b style="color:#9cf">门全自动</b>');
+  el.innerHTML = on.length
+    ? '已生效：' + on.join('　·　') + '<br>码可以反复交：成的叠上叠，输了的什么都不掉'
     : '本局还没成——成了会记在浏览器里，下次打开照样灵';
 }
 function openCheat() {
+  if (shopOpen) return;   // 面板互斥
   cheatOpen = true; paused = true; renderCheatState();
   cheatPanel.style.display = 'flex';
   syncStartOverlay();
@@ -3185,22 +3294,41 @@ function submitCheat() {
   if (!cheatOpen) return;
   const code = (cheatInput.value || '').trim();
   if (code.length !== 3) { toast('三位数码，别省'); return; }
-  const p = CFG.cheatCodes[code];
-  if (p === undefined) { tone(200, 140, 0.18, 'square', 0.15); toast('没这个码。', true); return; }
-  if (Math.random() < p) {
-    CHEAT.win = true;
-    try { localStorage.setItem('imacat-cheat', JSON.stringify({ win: true })); } catch (e) {}
-    coinData.owned.rpg = true; saveCoins();
-    spawnGunItem('rpg');
-    player.gunAmmo.rpg = GUNS.rpg.mag;
-    const retired = retireAk();
-    tone(520, 1040, 0.25, 'sine', 0.3); tone(780, 1560, 0.4, 'sine', 0.22);
-    toast('<b style="color:#ffd76a">成了！</b>RPG 火箭筒塞进冰箱（门开着按 E 拿）' + (retired ? '——AK47 同步退役，这家的重火力由 RPG 接棒' : '') + '，从这秒起，奶奶、邻居、遛狗人的锅抡到你身上都跟挠痒一样', true);
-    renderCheatState();
-  } else {
+  const def = CFG.cheatCodes[code];
+  if (!def) { tone(200, 140, 0.18, 'square', 0.15); toast('没这个码。', true); cheatInput.value = ''; return; }
+  const [flag, p] = def;
+  if (Math.random() >= p) {
     tone(180, 90, 0.35, 'sawtooth', 0.2);
     toast('码是对的……但这次老天没收。什么都没发生', true);
+    cheatInput.value = '';
+    return;
   }
+  const was = CHEAT[flag];
+  CHEAT[flag] = true; saveCheat();
+  tone(520, 1040, 0.25, 'sine', 0.3); tone(780, 1560, 0.4, 'sine', 0.22);
+  const again = was ? '<b style="color:#ffd76a">续上了！</b>' : '<b style="color:#ffd76a">成了！</b>';
+  if (flag === 'win') {
+    if (!was) {
+      coinData.owned.rpg = true; saveCoins();
+      spawnGunItem('rpg');
+      player.gunAmmo.rpg = GUNS.rpg.mag;
+      const retired = retireAk();
+      toast(again + 'RPG 火箭筒塞进冰箱（门开着按 E 拿）' + (retired ? '——AK47 同步退役，这家的重火力由 RPG 接棒' : '') + '，从这秒起，奶奶、邻居、遛狗人的锅抡到你身上都跟挠痒一样', true);
+    } else {
+      if (!gunItems.rpg) spawnGunItem('rpg');
+      player.gunAmmo.rpg = GUNS.rpg.mag;
+      toast(again + '冰箱里那把又满弹了，金钟也擦了擦灰——照样拍不动你', true);
+    }
+  } else if (flag === 'run') {
+    player.sprintLeft = sprintCap(); player.sprintLock = false;
+    toast(again + '从这秒起腿是永动机——冲刺条永远满格，多长的长廊都是一口气的事', true);
+  } else if (flag === 'kit') {
+    G.kitT = CFG.kitGmT;
+    toast(again + '奶奶当场缩水成一只<b style="color:#c9f">灰猫</b>，绕着你脚边打转 ' + CFG.kitGmT + ' 秒——这期间她的锅、她的眼、她的记仇全都不存在', true);
+  } else if (flag === 'doors') {
+    toast(again + '长廊里所有的门都认得你了——人未到门先开，连吱呀声都省了', true);
+  }
+  renderCheatState();
   cheatInput.value = '';
 }
 cheatPanel.addEventListener('click', e => { if (e.target === cheatPanel) closeCheat(); });
@@ -6046,6 +6174,7 @@ function updateBlob(dt) {
   probeTick(dt);                    // v4.4 辰：静音账必须每帧算，不能被 zone / night 门禁跳过（原来挂在本函数末尾，回屋后振荡器留响）
   if (!night || player.zone === 'house') {
     if (blob.on || blob2.on) despawnBlob('你离开那条长廊，那团黑没有跟出来');
+    if (SMILER.on) despawnSmiler('那张笑脸停在门那边——它不进屋');
     return;
   }
   blobStep(blob, dt);
@@ -6058,6 +6187,81 @@ function updateBlob(dt) {
     }
     blobStep(blob2, dt);
   } else if (blob2.on || blob2.waitT) { blob2.waitT = 0; despawnBlob(null, true); }
+  smilerStep(dt);   // v4.6 乙：会室那盏笑
+}
+/* ---- v4.6 乙 笑眼：会室的黑暗里飘着一张发光的笑脸。灯下是孤岛——你站进顶灯的光里，它就在光边上停住，站够几秒自己散。
+   只借读 hall.vLights 的灯位（红线：不往 lamps/lights/vLights 里塞任何东西）；本体是自己 scene.add 的一张脸，跟黑团一个待遇 ---- */
+const SMILER = { on: false, t: 0, x: 0, z: 0, mesh: null, fadeT: 0 };
+function smilerBuild() {
+  const g = new THREE.Group();
+  const glowM = new THREE.MeshBasicMaterial({ color: 0xdfeeff, transparent: true, opacity: 0.94, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  const darkM = new THREE.MeshBasicMaterial({ color: 0x04050a, side: THREE.DoubleSide, depthWrite: false });
+  const halo = new THREE.Mesh(new THREE.CircleGeometry(0.95, 24), new THREE.MeshBasicMaterial({ color: 0x7fa8c8, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.position.z = -0.02; g.add(halo);
+  for (const sx of [-0.27, 0.27]) {   // 两道弯月牙眼：亮圆被暗圆咬掉一角
+    const e = new THREE.Group();
+    e.add(new THREE.Mesh(new THREE.CircleGeometry(0.155, 18), glowM));
+    const bite = new THREE.Mesh(new THREE.CircleGeometry(0.15, 18), darkM);
+    bite.position.set(0.02 * sx, 0.062, 0.002); e.add(bite);
+    e.position.set(sx, 0.26, 0); g.add(e);
+  }
+  const grin = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.042, 6, 26, Math.PI), glowM);
+  grin.rotation.z = Math.PI; grin.position.set(0, -0.1, 0); g.add(grin);
+  for (const sx of [-0.36, 0.36]) {   // 嘴角两头翘起的小钩
+    const tip = new THREE.Mesh(new THREE.CircleGeometry(0.05, 8), glowM);
+    tip.position.set(sx, -0.05, 0); g.add(tip);
+  }
+  g.visible = false; scene.add(g);
+  return g;
+}
+function voidLampNear(x, z) {
+  for (const lp of hall.vLights) if (lp && Math.abs(lp.position.x - x) < CFG.smilerLit && Math.abs(lp.position.z - z) < CFG.smilerLit) return true;
+  return false;
+}
+function despawnSmiler(msg) {
+  SMILER.on = false; SMILER.fadeT = 0;
+  if (SMILER.mesh) SMILER.mesh.visible = false;
+  if (msg) toast(msg, true);
+}
+function smilerStep(dt) {
+  if (player.zone !== 'void') {
+    if (SMILER.on) despawnSmiler('你退回会室门口——那张笑脸没有跟过那道门');
+    return;
+  }
+  if (player.dead) return;
+  if (!SMILER.on) {
+    if (!voidLampNear(player.pos.x, player.pos.z) && night) {
+      SMILER.on = true; SMILER.t = 0; SMILER.fadeT = 0;
+      const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+      SMILER.x = player.pos.x - f.x * CFG.smilerSpawn; SMILER.z = player.pos.z - f.z * CFG.smilerSpawn;
+      if (!SMILER.mesh) SMILER.mesh = smilerBuild();
+      SMILER.mesh.visible = true;
+      tone(660, 540, 0.5, 'sine', 0.06);
+      toast('你背后的黑暗里<b style="color:#cfe6ff">亮起了两道弯月</b>——那张脸在笑。找灯去', true);
+    }
+    return;
+  }
+  const s = SMILER, m = s.mesh;
+  s.t += dt;
+  const dx = player.pos.x - s.x, dz = player.pos.z - s.z, d = Math.hypot(dx, dz);
+  m.position.set(s.x, 1.2 + Math.sin(s.t * 1.7) * 0.06, s.z);
+  m.rotation.y = Math.atan2(dx, dz);
+  if (voidLampNear(player.pos.x, player.pos.z)) {   // 你进了光里：它停在原处看你，看够了就走
+    s.fadeT += dt;
+    m.scale.setScalar(1 + Math.sin(s.t * 2.4) * 0.04);
+    if (s.fadeT > CFG.smilerFade) despawnSmiler('那张笑脸在灯影边上淡了下去——光把它劝走了');
+    return;
+  }
+  s.fadeT = 0;
+  const nx = s.x + dx / (d || 1) * Math.min(d, CFG.smilerSpeed * dt);
+  const nz = s.z + dz / (d || 1) * Math.min(d, CFG.smilerSpeed * dt);
+  if (!voidLampNear(nx, nz)) { s.x = nx; s.z = nz; }   // 它不压进灯光圈：孤岛是真的孤岛
+  if (Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < CFG.smilerCatch) {
+    despawnSmiler(null);
+    toast('那张笑脸贴到了你脸上——它一直在笑，笑的不是你', true);
+    killCat(); return;
+  }
+  m.scale.setScalar(1 + Math.sin(s.t * 2.4) * 0.05);
 }
 /* v3.6 ③：警报灯底下那阵嗡——不是灯在响，是那团东西离你越来越近
    v3.7 ㉑㉛：数字（k / f / v / dir / pan）每帧无条件算，音频解锁了才往耳朵里搬——suspended 不再是「测不出数值」的借口 */
@@ -6365,7 +6569,7 @@ function liftStep(dt) {
   toast('「叮」——门开了一条缝。里面是一堵<b>砖墙</b>，和一股从下往上冒的冷风', true);
 }
 /* 甲10 / ㊺：扶回来（躺平那辆自行车 noFix，谁都扶不起） */
-function toppleClut(c) {
+function toppleClut(c, via) {   // v4.6 丙：via —— 火箭掀的与猫撞的不一个说法
   if (!c.up) return false;
   c.up = false; c.t = c.noFix ? Infinity : CFG.clutBack;
   c.mesh.rotation.z = c.tilt; c.mesh.position.y = c.y1;
@@ -6382,7 +6586,7 @@ function toppleClut(c) {
   } else tone(150 - c.loud * 26, 70, 0.16, 'square', 0.2 * c.loud);
   hallNoise(c.x, c.z, c.loud);
   if (hall.wreck >= 5) unlock('hall_wreck');
-  toast('你一把把<b>' + c.name + '</b>带倒了——整条楼道都听见了', true);
+  toast(via ? '冲击波把<b>' + c.name + '</b>掀翻了——整条楼道都听见了' : '你一把把<b>' + c.name + '</b>带倒了——整条楼道都听见了', true);
   return true;
 }
 function clutStep(dt) {
@@ -8961,19 +9165,20 @@ function updateDoors(dt) {
   if (doorNoiseT > 0) doorNoiseT -= dt;
   for (const d of DOORS) {
     if (d.shutT > 0) d.shutT -= dt;
-    let near = !player.dead && Math.hypot(player.pos.x - d.cx, player.pos.z - d.cz) < CFG.doorOpenDist;
+    let near = CHEAT.doors || (!player.dead && Math.hypot(player.pos.x - d.cx, player.pos.z - d.cz) < CFG.doorOpenDist);   // v4.6 甲 888：全自动
     if (!near && d.hi >= 0 && homes[d.hi] && homes[d.hi].npc) {   // 主人回自家门洞也得给他开——walkM 是真走 resolve 的
       const n = homes[d.hi].npc;
       near = Math.hypot(n.x - d.cx, n.z - d.cz) < CFG.doorOpenDist * 1.35;
     }
     const was = d.open;
     d.open += ((d.shutT > 0 ? 0 : near ? 1 : 0) - d.open) * Math.min(1, dt * 6);
-    if (was < 0.05 && d.open >= 0.05) doorCreak(d);
+    if (was < 0.05 && d.open >= 0.05 && !CHEAT.doors) doorCreak(d);   // 自动门是滑开的，不吱呀
     d.pivot.rotation.y = d.dir * d.open * Math.PI * 0.55;
   }
 }
 function doorCreak(d) {
   snd.door();
+  if (G.kitT > 0) return;   // v4.6 甲：奶奶正当猫呢，没人记账
   if (player.dead || doorNoiseT > 0 || G.state === 'ko' || G.state === 'shop') return;
   const g = grandma.position;
   const dd = Math.hypot(g.x - d.cx, g.z - d.cz);
@@ -9549,6 +9754,9 @@ function v42RoundReset() {
   KITM.t = 0; KITM.pr = null; KITM.n = 0;
   FOUNT.hold = 0; FOUNT.near = false; FOUNT.drank = 0;              // 「喝了几气」和 KITM.n 一样是一局的账，别跨局累加
   GREEN.in = false; GREEN.done = false;          // done 和 SWEAT.done 一样是「一局一次」，不归零第二夜进绿门就没账了
+  G.kitT = 0;                                          // v4.6 甲：下一夜奶奶还是奶奶
+  if (GMKIT.mesh) GMKIT.mesh.visible = false;
+  grandma.visible = true;
   for (const d of DOORS) { d.open = 0; d.shutT = 0; d.pivot.rotation.y = 0; }
   doorNoiseT = 0;
 }
@@ -9801,6 +10009,7 @@ function updatePlayer(dt) {
     const AL = hall.alarm;
     if (AL && !AL.warned) { AL.warned = true; toast('红色警报灯一闪一闪——<b>这地方不许跑</b>', true); }
   }
+  if (CHEAT.run) { player.sprintLeft = sprintCap(); player.sprintLock = false; }   // v4.6 甲 777：扣多少补多少，条子永远满格
   if (sprint && rawLen > 0) {
     player.sprintLeft -= dt;
     if (player.sprintLeft <= 0) { player.sprintLeft = 0; player.sprintLock = true; toast('冲刺用完了，歇口气再冲'); }
@@ -9999,7 +10208,8 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   /* v3.4 验证入口 */
   playMeow, get meowAudio() { return meowAudio; }, gmAway, startShop, updateShop, houseMess,
   spawnShotgun, get shotgunItem() { return shotgunItem; },
-  CHEAT, SND, openCheat, closeCheat, submitCheat, toggleSound, spawnGunItem, cheatPanel,
+  CHEAT, SND, openCheat, closeCheat, submitCheat, toggleSound, spawnGunItem, cheatPanel, saveCheat,
+  SMILER, voidLampNear, GMKIT, HOLES, toppleClut, addHole, get smilerOpen() { return SMILER.on; },
   get cheatOpenNow() { return cheatOpen; }, get soundOn() { return SND.on; },
   movers, requestMovers, spawnMovers, updateMovers, moverHitByCat, fxHaul, fxBuildNew, walkM, poseM,
   /* v3.5 验证入口 */
