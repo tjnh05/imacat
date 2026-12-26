@@ -82,7 +82,7 @@
   #start .more{display:none;}
   #start .more.open{display:block;}
   #startMoreBtn{cursor:pointer;color:#ffd76a;border:1px solid rgba(255,215,106,.55);padding:8px 22px;border-radius:20px;margin-top:6px;font-size:14px;pointer-events:auto;}
-  #touchModeBtn,#voiceModeBtn{cursor:pointer;color:#9fd;border:1px solid rgba(160,230,255,.45);padding:6px 18px;border-radius:20px;margin-top:8px;font-size:12px;opacity:.85;pointer-events:auto;white-space:nowrap;}
+  #touchModeBtn,#voiceModeBtn,#soundModeBtn{cursor:pointer;color:#9fd;border:1px solid rgba(160,230,255,.45);padding:6px 18px;border-radius:20px;margin-top:8px;font-size:12px;opacity:.85;pointer-events:auto;white-space:nowrap;}
   #startMoreBtn:hover{background:rgba(255,215,106,.15);}
   #taskBtn{left:14px;bottom:14px;width:58px;height:58px;border-radius:16px;background:rgba(0,0,0,.55);border:1px solid #ffd76a;display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;z-index:12;}
   #taskBtn:hover{background:rgba(60,45,10,.75);}
@@ -90,6 +90,12 @@
   #taskPanel .box{width:min(560px,92vw);max-height:76vh;background:#241d15;border:1px solid #ffd76a;border-radius:14px;padding:18px 22px;color:#fff;overflow:auto;}
   #taskPanel h2{margin:0 0 4px;color:#ffd76a;font-size:26px;}
   #taskPanel .tip{opacity:.7;font-size:13px;margin:2px 0 12px;}
+  #cheatPanel{position:fixed;inset:0;background:rgba(10,8,6,.9);z-index:26;display:none;align-items:center;justify-content:center;}
+  #cheatPanel .box{width:min(430px,90vw);background:#241d15;border:1px solid #ffd76a;border-radius:14px;padding:18px 22px;color:#fff;}
+  #cheatPanel h2{margin:0 0 4px;color:#ffd76a;font-size:24px;}
+  #cheatPanel .tip{opacity:.7;font-size:13px;margin:2px 0 12px;}
+  #cheatInput{flex:0 0 128px;font-size:28px;letter-spacing:10px;text-align:center;background:#171208;border:1px solid #ffd76a;color:#ffd76a;border-radius:10px;padding:8px 10px;outline:none;}
+  #cheatGo{background:#ffd76a;color:#241d15;border:0;border-radius:10px;padding:10px 22px;font-size:16px;font-weight:700;cursor:pointer;}
   #shopList .gd{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;margin:8px 0;background:rgba(255,255,255,.06);font-size:14px;}
   #shopList .gd b{font-size:16px;}
   #shopList .gd.own{outline:1px solid #8d8;}
@@ -218,6 +224,15 @@
   <div id="shopList"></div>
   <div id="furRow"><b>外观</b><span id="furSwatches"></span></div>
 </div></div>
+<div id="cheatPanel"><div class="box">
+  <h2>🔐 作弊码</h2>
+  <div class="tip">输三位数码，回车开搞。灵不灵——看命。<b>Esc / T</b> 关闭</div>
+  <div style="display:flex;gap:12px;align-items:center;">
+    <input id="cheatInput" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="···">
+    <button id="cheatGo">开搞</button>
+  </div>
+  <div id="cheatState" class="tip" style="margin-top:14px"></div>
+</div></div>
 <div id="touchLayer">
   <div id="joyBase"></div><div id="joyKnob"></div>
   <div class="tbtn" id="tbAttack">攻击<small>F</small></div>
@@ -248,7 +263,7 @@
   <div class="more" id="startMore">
     <p>按 F 可以攻击奶奶——空手就是帅气的猫爪拍。但她会抄起平底锅追你，被拍到 = 立刻在奶奶床上重生。<br>
      厨房有平底锅和菜刀，房间里还有 20% 概率刷出三角洲五级头（能挡一次锅）。<br>
-     <b style="color:#ffd76a">C 键</b>压低身子钻沙发底逃生，<b style="color:#ffd76a">M 键</b>切到午夜模式偷偷靠近打盹的奶奶，<b style="color:#ffd76a">E 键</b>还能把杯子推下桌！<br>
+     <b style="color:#ffd76a">C 键</b>压低身子钻沙发底逃生，<b style="color:#ffd76a">N 键</b>开关全场音效，<b style="color:#ffd76a">E 键</b>还能把杯子推下桌！<br>
      奶奶每隔 40 秒会坐到沙发上看<b style="color:#ffd76a">猫吃猫条</b>的照片轮播——跳上双人沙发按 <b style="color:#ffd76a">F</b> 戳遥控器红色关机键，她就起身走开了。<br>
      沙发后面的灶台上有一口<b style="color:#ffd76a">焊死的平底锅</b>：按 <b style="color:#ffd76a">3</b> 开烤、再按 3 翻面，烤出金黄完美<b style="color:#ffd76a">烤肉</b>当上烤肉达人——香味能让追你的奶奶罢手，烤糊了浓烟会把她引来发火。<br>
      待客：<b style="color:#ffd76a">奶奶会去门口接邻居、把人领到餐桌边聊天</b>（气泡里全是乱码，你听不懂）——她聊天时顾不上你，但<b>拍邻居一爪子</b>她会尖叫逃回家、奶奶当场翻脸（怒气 +35、−20 分）；<br>
@@ -261,6 +276,7 @@
   <div id="startMoreBtn">▸ 展开完整玩法说明</div>
   <div id="touchModeBtn">屏幕按键：自动</div>
   <div id="voiceModeBtn">奶奶语音：自动</div>
+  <div id="soundModeBtn">音效：开</div>
   <div class="go">点击开始（锁定鼠标）</div>
 </div>
 
@@ -379,6 +395,9 @@ const CFG = {
   dogBloodR: 0.7, dogBloodLife: 90, dogBloodMax: 8, dogCarcass: 20,
   nFlee: 5.6, nFleeT: 9, npcShotAnger: 22, ownerSpread: 0.11,
   ownerNotice: 5, ownerChase: 4.2, ownerAttack: 12,
+  /* ---- v4.5：音效开关（甲）+ 作弊码页（乙丙）+ RPG（丁） ---- */
+  cheatCodes: { '111': 0.5, '555': 0.7, '444': 0.99, '000': 1 },   // 乙：数码 → 成功率
+  rpgRange: 26, rpgAimDot: 0.9, rpgFly: 7.4, koRpg: 40,
   koShotgun: 20, shotgunFly: 5.2,      // F：霰弹枪命中 → 打飞 + 晕 20 秒（这 20 秒想干嘛干嘛）；打飞初速 m/s
   shopEvery: 120, shopStay: 46,        // G：每隔 2 分钟出门买菜 / 门外待 46 秒（回家只走到门口）
   shopScratch: 2, shopLitter: 2, shopProp: 2, shopAnger: 55,   // G：回家查家务——抓痕 / 散落垃圾 / 打翻物件各到几样算「一团乱」，以及那一团乱值多少怒气
@@ -1106,6 +1125,16 @@ function makeGun(type) {
     const mag = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.15, 0.08), dark); mag.position.set(0, -0.1, -0.04); mag.rotation.x = 0.55;
     const stock = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.2), M(0x8a5a2b, 0.7)); stock.position.set(0, -0.005, 0.32);
     g.add(body, barrel, mag, stock);
+  } else if (type === 'rpg') {   // v4.5 丁：绿管子 + 橙弹头，一眼就知道不是善茬
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, 0.72, 12), M(0x3f4a3b, 0.5, 0.5));
+    tube.rotation.x = Math.PI / 2; tube.position.set(0, 0, -0.04);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.17, 12), M(0xb04a2a, 0.5, 0.4));
+    cone.rotation.x = -Math.PI / 2; cone.position.set(0, 0.012, -0.49);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.13, 0.07), M(0x4a3524, 0.8));
+    grip.position.set(0, -0.1, 0.1); grip.rotation.x = 0.25;
+    const sight = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.062, 0.15), M(0x2b2f36, 0.4, 0.7));
+    sight.position.set(0, 0.075, -0.08);
+    g.add(tube, cone, grip, sight);
   } else {
     const stock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.3), M(0x6b4a30, 0.75, 0.05)); stock.position.set(0, -0.02, 0.26); stock.rotation.x = 0.08;
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.085, 0.3), M(0x33383f, 0.45, 0.6)); body.position.set(0, 0, -0.02);
@@ -1350,6 +1379,7 @@ function setHeld(type) {
   if (type === 'pan') { heldMesh = makePan(1.1); heldMesh.rotation.set(-0.4, 0.5, 0.2); }
   if (type === 'cleaver') { heldMesh = makeCleaver(); heldMesh.rotation.set(0.3, -0.6, 0); }
   if (type === 'shotgun') { heldMesh = makeGun('shotgun'); heldMesh.rotation.set(0.02, 0.24, 0); heldMesh.scale.setScalar(0.9); }   // v3.4 F
+  if (type === 'rpg') { heldMesh = makeGun('rpg'); heldMesh.rotation.set(0.04, 0.2, 0); heldMesh.scale.setScalar(0.8); }   // v4.5 丁
   else if (type === 'pistol') { heldMesh = makeGun('pistol'); heldMesh.rotation.set(-0.12, 0.12, 0); }
   if (type === 'ak') { heldMesh = makeGun('ak'); heldMesh.rotation.set(-0.08, 0.06, 0); heldMesh.position.set(-0.04, 0, -0.12); }
   if (type === 'mop') { heldMesh = makeMop(); heldMesh.scale.setScalar(0.85); heldMesh.rotation.set(-0.55, 0.25, 0.12); }
@@ -1399,7 +1429,7 @@ addEventListener('mousemove', e => {
 const startEl = document.getElementById('start');
 startEl.addEventListener('click', () => { if (!isTouch) renderer.domElement.requestPointerLock(); });
 function syncStartOverlay() {   // v2.1：商城开着时，掉锁不弹开始页（否则开始页盖住商城导致按钮点不到）
-  startEl.style.display = (locked || (isTouch && started) || shopOpen) ? 'none' : 'flex';
+  startEl.style.display = (locked || (isTouch && started) || shopOpen || cheatOpen) ? 'none' : 'flex';
 }
 document.addEventListener('pointerlockchange', () => {
   locked = !!document.pointerLockElement;
@@ -1554,9 +1584,16 @@ function setPrompt(html) {
   if (html) { promptEl.innerHTML = html; promptEl.style.display = 'block'; }
   else promptEl.style.display = 'none';
 }
+/* ---- v4.5 甲：音效开关——audioCtx / 内嵌录音 / 语音 / 系统嗓一刀全哑，imacat-sound 记住选择 ---- */
+const SND = { on: true };
+try { const sv = JSON.parse(localStorage.getItem('imacat-sound') || '{}'); if (sv.off === true) SND.on = false; } catch (e) {}
+let cheatOpen = false;                                    // 乙：作弊码面板开着（syncStartOverlay 引用，须在早期声明）
+const CHEAT = { win: false };
+try { const cv = JSON.parse(localStorage.getItem('imacat-cheat') || '{}'); if (cv.win === true) CHEAT.win = true; } catch (e) {}
 let actx = null, actxLive = false;   // v3.7 ㉑：自动化标签页 / 未点过页面的浏览器里 AudioContext 是 suspended 的
 /* 统一入口：没解锁就返回 null（这一帧不出声），但**不抛错、不排队**——所有玩法数值照算，声音只是搬运工 */
 function audioCtx() {
+  if (!SND.on) { actxLive = false; return null; }   // v4.5 甲：关了音效，所有走上下文的声音（含长廊嗡鸣探针）都不出声
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state !== 'running') {
@@ -2182,6 +2219,11 @@ function fishShielded() {
 }
 function panHit() {
   if (player.dead || player.invulnT > 0) return;
+  if (CHEAT.win) {   // v4.5 乙：作弊生效——她照样抡锅，就是抡不动你
+    tone(300, 280, 0.09, 'triangle', 0.08); cameraShake(0.02, 0.2);
+    toast('锅结结实实拍在你脑门上——纹丝不动。奶奶举着锅愣在当场', true);
+    return;
+  }
   if (fishShielded()) return;   // v3.5 I
   if (player.pdT > 0) return;   // ㉘：她已经信了你躺平，这一锅抡不下去
   if (hiddenUnder()) { toast('奶奶够不着你！'); return; }   // v2.5：钻家具底下拍空
@@ -2275,11 +2317,13 @@ function catAttack() {
 }
 function knockDownGrandma(prevState, weapon) {
   const sg = weapon === 'shotgun';                                  // v3.4 F：一枪轰飞、晕 20 秒，这 20 秒屋里全是你的
-  G.state = 'ko'; G.koT = sg ? CFG.koShotgun : 2.5; G.everKO = true; G.koShot = sg;
-  if (sg) {
+  const rp = weapon === 'rpg';                                      // v4.5 丁：RPG 更狠——飞得更远，昏到你想不起打她第几枪
+  G.state = 'ko'; G.koT = rp ? CFG.koRpg : sg ? CFG.koShotgun : 2.5; G.everKO = true; G.koShot = sg || rp;
+  if (sg || rp) {
     const ddx = grandma.position.x - player.pos.x, ddz = grandma.position.z - player.pos.z;
     const dd = Math.max(0.01, Math.hypot(ddx, ddz));
-    G.flyT = 0.7; G.flyX = ddx / dd * CFG.shotgunFly * 3.4; G.flyZ = ddz / dd * CFG.shotgunFly * 3.4;
+    const fly = (rp ? CFG.rpgFly : CFG.shotgunFly) * 3.4;
+    G.flyT = rp ? 1 : 0.7; G.flyX = ddx / dd * fly; G.flyZ = ddz / dd * fly;
   }
   addAnger(CFG.angerGain);   // v2.8：打她也是惹她，爬起来追得更久更快
   addGrudge(CFG.grudgeHit);  // v3.3：拍一记跑不掉
@@ -2423,7 +2467,7 @@ function takePickable(best) {
     }
     setHeld(best.type); snd.pickup();
     if (isGun(best.type)) {
-      toast(best.type === 'shotgun' ? '端起霰弹枪！瞄着奶奶按 F——一枪把她轰晕 20 秒' : '端起' + GUNS[best.type].name + '！瞄着奶奶按 F 开枪，R 换弹');
+      toast(best.type === 'shotgun' ? '端起霰弹枪！瞄着奶奶按 F——一枪把她轰晕 20 秒' : best.type === 'rpg' ? '端起 RPG！这玩意儿一筒一发——轰谁谁上天' : '端起' + GUNS[best.type].name + '！瞄着奶奶按 F 开枪，R 换弹');
     } else if (best.type === 'cleaver') toast('叼起菜刀（一次性，用完就没了）');
     else if (best.type === 'mop') toast('叼走拖把！比爪子长，拍奶奶也好用');
     else if (best.type === 'fish') { G.fishT = CFG.fishGuard; G.fishWarned = false; toast('叼起那尾鱼！她盯着鱼干不敢下锅——' + CFG.fishGuard + ' 秒内走到奶奶跟前按 E 放到她脚边，能压掉一大截仇'); }
@@ -2502,7 +2546,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') catAttack();
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyC') toggleCrouch();
-  if (e.code === 'KeyM') toggleNight();
+  if (e.code === 'KeyM') openCheat();   // v4.5 乙：午夜模式按键让位给作弊码面板
+  if (e.code === 'KeyN') toggleSound(); // v4.5 甲：音效开关
   if (e.code === 'Digit3' && nearStove() && !shopOpen) bbqFlip();
 });
 
@@ -2563,8 +2608,9 @@ function respawn() {
   // 拥有的枪重置回货架并补满备弹
   if (coinData.owned.pistol) spawnGunItem('pistol');
   if (coinData.owned.ak) spawnGunItem('ak');
+  if (CHEAT.win) spawnGunItem('rpg');                                 // v4.5 丁：作弊成的，重生照样回冰箱候着
   spawnShotgun();                                                    // v3.4 F：死了也回第二卧室床脚躺着，永远刷得出
-  player.gunAmmo.pistol = 0; player.gunAmmo.ak = 0; player.gunAmmo.shotgun = 0; player.reloadT = 0;
+  player.gunAmmo.pistol = 0; player.gunAmmo.ak = 0; player.gunAmmo.shotgun = 0; player.gunAmmo.rpg = 0; player.reloadT = 0;
   setHeld(null); player.held = null;
   player.soupT = 0; if (soupBadgeEl) soupBadgeEl.style.display = 'none';   // v3.2 A：重生不带 buff
   player.grabT = 0;                                                        // v3.3：兜底（被拎着时不会死）
@@ -2799,10 +2845,13 @@ const GUNS = {
   /* v3.4 F：这把不卖——每局百分百刷在「第二卧室」床脚，一枪把奶奶轰飞、晕足足 20 秒 */
   shotgun: { name: '霰弹枪', cost: 0, mag: CFG.shotgunMag, reload: CFG.shotgunReload, shopHidden: true,
             spot: [55.55, 0.16, 2.95], rot: 1.15, desc: '双管霰弹 · 2 发 · 轰飞奶奶，她晕 20 秒任你折腾' },
+  /* v4.5 丁：RPG 不走商店——作弊码成了才塞进冰箱，一发把人轰上天 */
+  rpg: { name: 'RPG 火箭筒', cost: 0, mag: 1, reload: 3.5, shopHidden: true,
+         spot: [fridgeX - 0.32, 0.13, kitZ + 0.26], rot: -0.5, desc: '一发 · 换弹 3.5s · 轰中谁谁上天' },
 };
-const isGun = t => t === 'pistol' || t === 'ak' || t === 'shotgun';   // v3.4 F
+const isGun = t => t === 'pistol' || t === 'ak' || t === 'shotgun' || t === 'rpg';   // v3.4 F · v4.5 丁
 const gunItems = {};                 // type -> pickable
-player.gunAmmo = { pistol: 0, ak: 0, shotgun: 0 };
+player.gunAmmo = { pistol: 0, ak: 0, shotgun: 0, rpg: 0 };
 player.reloadT = 0;
 function spawnGunItem(type) {
   const g = GUNS[type];
@@ -2824,7 +2873,7 @@ function spawnGunItem(type) {
 function gunInFridge(type) { const it = gunItems[type]; return !!it && it.inFridge && it.enabled; }
 function nearestFridgeGun() {
   let best = null, bd = 1.9;
-  for (const t of ['pistol', 'ak']) {
+  for (const t of ['pistol', 'ak', 'rpg']) {
     const it = gunItems[t];
     if (!it || !it.inFridge || !it.enabled) continue;
     const d = Math.hypot(player.pos.x - it.mesh.position.x, player.pos.z - it.mesh.position.z);
@@ -2866,12 +2915,14 @@ function gunShot() {
   const inHouse = player.zone === 'house';
   if (inHouse && G.state === 'ko') { toast('奶奶已经躺了，别浪费子弹'); return; }   // v4.4：长廊开枪与躺着的奶奶无关
   const sg = type === 'shotgun';                                   // v3.4 F：霰弹枪——射程短、散布大、动静最响
-  const rng = sg ? CFG.shotgunRange : CFG.gunRange;
-  const adot = sg ? CFG.shotgunAimDot : CFG.gunAimDot;
+  const rp = type === 'rpg';                                       // v4.5 丁：作弊码产物——射程最远，动静之最
+  const rng = rp ? CFG.rpgRange : sg ? CFG.shotgunRange : CFG.gunRange;
+  const adot = rp ? CFG.rpgAimDot : sg ? CFG.shotgunAimDot : CFG.gunAimDot;
   player.gunAmmo[type]--;
-  if (sg) { tone(900, 45, 0.3, 'square', 0.5); tone(180, 45, 0.5, 'sawtooth', 0.34); }
+  if (rp) { tone(120, 28, 0.75, 'sawtooth', 0.6); tone(950, 40, 0.4, 'square', 0.42); }
+  else if (sg) { tone(900, 45, 0.3, 'square', 0.5); tone(180, 45, 0.5, 'sawtooth', 0.34); }
   else { tone(1400, 80, 0.13, 'square', 0.4); tone(320, 60, 0.22, 'sawtooth', 0.25); }
-  cameraShake(sg ? 0.05 : 0.02, sg ? 0.3 : 0.12);
+  cameraShake(rp ? 0.08 : sg ? 0.05 : 0.02, rp ? 0.45 : sg ? 0.3 : 0.12);
   const cx = player.pos.x, cz = player.pos.z;
   const facing = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   /* v4.4 丁：目标表——屋里是奶奶/宝宝，长廊是主人/遛狗人/狗；取点积最大的那一个，一枪撂倒一个 */
@@ -2905,14 +2956,14 @@ function gunShot() {
   const prevState = G.state;
   if (!t) {
     if (inHouse) {
-      toast(sg ? '轰——散弹钉在墙上，奶奶偏身躲过！' : '砰——打空了！奶奶回头瞪了你一眼');
+      toast(rp ? '呼——一道火光贴着奶奶的头皮钉进墙里，烫得她抱头蹲下！' : sg ? '轰——散弹钉在墙上，奶奶偏身躲过！' : '砰——打空了！奶奶回头瞪了你一眼');
       if (prevState === 'patrol' || prevState === 'watch' || prevState === 'eat') aggro();
     } else tone(160, 90, 0.12, 'triangle', 0.1);
   } else if (t.kind === 'gm') {
     const dodK = G.anger >= CFG.gmDodgeAngerAt ? CFG.gmDodgeAngry : CFG.gmDodge;   // v4.4 丙（A 档）：2%，满 60 怒升到 4.5%
     if (Math.random() < dodK) gmDodgeAnim();
     else {
-      toast(sg ? '轰——！奶奶被霰弹整片掀翻，眼一翻昏了过去！' : type === 'ak' ? '哒哒哒——命中！' : '砰！命中！');
+      toast(rp ? '轰隆——！！火箭筒糊在奶奶脸上，整个人被掀飞撞进墙里，眼一翻没气了！' : sg ? '轰——！奶奶被霰弹整片掀翻，眼一翻昏了过去！' : type === 'ak' ? '哒哒哒——命中！' : '砰！命中！');
       knockDownGrandma(prevState, type);
     }
   } else if (t.kind === 'baby') babyHit();
@@ -3074,6 +3125,7 @@ function closeShop() {
 document.getElementById('taskBtn').addEventListener('click', e => { e.stopPropagation(); openShop(); });
 taskPanel.addEventListener('click', e => { if (e.target === taskPanel) closeShop(); });
 addEventListener('keydown', e => {
+  if (cheatOpen) return;   // v4.5 乙：作弊码面板开着时，商城按键不串台
   if (e.code === 'KeyT') { shopOpen ? closeShop() : openShop(); return; }
   if (!shopOpen) return;
   const d = /^Digit([0-9])$/.exec(e.code);   // v3.0 B6：1~7 花色（买/换）、8 手枪、9 AK47、0 小猫伙伴
@@ -3088,9 +3140,64 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP') buyPad();    // v4.2 寅：抓板同样不占数字位
   if (e.code === 'Escape') closeShop();
 });
+
+/* ---- v4.5 乙：作弊码面板（M 键，接替原午夜开关）——码不印在任何说明里 ---- */
+const cheatPanel = document.getElementById('cheatPanel');
+const cheatInput = document.getElementById('cheatInput');
+cheatInput.addEventListener('input', () => { cheatInput.value = cheatInput.value.replace(/\D/g, '').slice(0, 3); });
+function renderCheatState() {
+  const el = document.getElementById('cheatState');
+  if (el) el.innerHTML = CHEAT.win
+    ? '<b style="color:#8d8">作弊已生效</b>：RPG 在冰箱里候着，谁的锅都拍不动你了'
+    : '本局还没成——成了会记在浏览器里，下次打开照样灵';
+}
+function openCheat() {
+  cheatOpen = true; paused = true; renderCheatState();
+  cheatPanel.style.display = 'flex';
+  syncStartOverlay();
+  if (document.pointerLockElement) document.exitPointerLock();
+  cheatInput.value = '';
+  setTimeout(() => cheatInput.focus(), 40);
+}
+function closeCheat() {
+  cheatOpen = false; paused = false; cheatPanel.style.display = 'none';
+  if (document.activeElement === cheatInput) cheatInput.blur();
+  if (!isTouch && started && !document.pointerLockElement) {   // 照商城的样子：关掉就尝试直接回锁
+    try { const p = renderer.domElement.requestPointerLock(); if (p && p.catch) p.catch(syncStartOverlay); } catch (e) {}
+  }
+  setTimeout(syncStartOverlay, 120);
+}
+function submitCheat() {
+  if (!cheatOpen) return;
+  const code = (cheatInput.value || '').trim();
+  if (code.length !== 3) { toast('三位数码，别省'); return; }
+  const p = CFG.cheatCodes[code];
+  if (p === undefined) { tone(200, 140, 0.18, 'square', 0.15); toast('没这个码。', true); return; }
+  if (Math.random() < p) {
+    CHEAT.win = true;
+    try { localStorage.setItem('imacat-cheat', JSON.stringify({ win: true })); } catch (e) {}
+    spawnGunItem('rpg');
+    player.gunAmmo.rpg = GUNS.rpg.mag;
+    tone(520, 1040, 0.25, 'sine', 0.3); tone(780, 1560, 0.4, 'sine', 0.22);
+    toast('<b style="color:#ffd76a">成了！</b>RPG 火箭筒塞进冰箱（门开着按 E 拿）——从这秒起，奶奶、邻居、遛狗人的锅抡到你身上都跟挠痒一样', true);
+    renderCheatState();
+  } else {
+    tone(180, 90, 0.35, 'sawtooth', 0.2);
+    toast('码是对的……但这次老天没收。什么都没发生', true);
+  }
+  cheatInput.value = '';
+}
+cheatPanel.addEventListener('click', e => { if (e.target === cheatPanel) closeCheat(); });
+document.getElementById('cheatGo').addEventListener('click', submitCheat);
+addEventListener('keydown', e => {
+  if (!cheatOpen) return;
+  if (e.code === 'Enter') submitCheat();
+  if (e.code === 'Escape' || e.code === 'KeyT') closeCheat();
+});
 applyFur(furSave.sel);
 renderTopPanel();
 for (const t of ['pistol', 'ak']) if (coinData.owned[t]) spawnGunItem(t);
+if (CHEAT.win) spawnGunItem('rpg');   // v4.5 丁：作弊成过的，RPG 每局都在冰箱
 /* v3.4 F：霰弹枪不走商店——每局百分百摆在第二卧室床脚，进门就能看见 */
 let shotgunItem = null;
 function spawnShotgun() {
@@ -3250,12 +3357,14 @@ const BABY_CRY_B64 = 'SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYyLjMuMTAwAAAAAAAAAAAAAA
 const CAT_MEOW_B64 = 'SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYyLjMuMTAwAAAAAAAAAAAAAAD/83DAAAAAAAAAAAAASW5mbwAAAA8AAAAgAAARCQASEhIaGhohISEpKSkxMTE4ODhAQEBISEhPT09PV1dXX19fZmZmbm5udXV1fX19hYWFjY2NjZSUlJycnKSkpKurq7Ozs7u7u8LCwsrKysrS0tLZ2dnh4eHp6enw8PD4+Pj///8AAAAATGF2YzYyLjExAAAAAAAAAAAAAAAAJAKrAAAAAAAAEQmTygHrAAAAAAAAAAAAAAAAAP/zUMQAF2i6ZAdJMAAFQAgGCRi0aNukaNHPaUQIBWK0aNGjFYrJwggQIECBAhF2eTJkyZNNAEAQBAEAfB8Hwf4IAgD4Pg+D4OAgCAIO4nAgIAgGL4nB8CO4Pg+H9Rzwff/y7//8oc+GMEDKL+I6km9Ek+HWEcFYO8yQTi6RxGTCB9j/81LEFx0BsoQBj3gA8lYoVQn2Ko6oGWN9DZmRcIW+cXFwtEkj7nVDfveZvDktT5xlzf619/d951fNYfs4ePHk3S/+vrP/t801jPjUpmPHIDRXkmFJxopmgmFjCZ51nd1eFxAcS6CH///oHQiqnsYjF7IgKIBq3OlFXdQmP288UxdQG//zUsQZH7JqkAGYaABBbRYGCykPc1KZRDnDCmC2ZM2EtKBHEuQTOsikyA/j0JUexFUpB1MpTpk0olIkjM0Lqq1oKq9ckiefLpkcPni6tdTPV/5gX0jE4gbImKBuXjv3/+9X5gxsYhoDCQBC5n//wqARVCqAToYVMb2kNbB0BlKRwFsP//NQxBAeMVJ8D89gAXSw7UuDFPMuivanbm3wLRnpySzm8DZhW0dwnQYzyF+tOrr9rrn5u1/TBOTf77fbXcmZysW0zn7fA9wBaI5AZ3/1qHsPL7wk/3dv9/EUcGx/6M15x+LHHKcAKgb1/e9JR1rOzundtt3b9sfC0kpbM0u5aItAZP/zUsQMHSHSpNZLBpYJHgwgEZw0ufOT0rF1GYBIIh+tJJgqPS0aDmRBzAmLyoebbp3/u7Czc62WhUDZMr0/9zOKOWfwhCAwToDP8I4SyX1wbi4jigGWVQdwxYckHpWUCJ95RQgDKws6t4Yb8GKKLZ1Rfu7XpoqDGYcOfNX1c1/bBa23//NSxA0cSpKoKmPFMV29p2a8ufAkAwSFFqTn2eaBsaRGUUoHB5///lidGWXwnA9CMf21I98RiYzoEnUSj2nIu4EW+4LSqFe50eSx/bWvitqYAAAl/yKf2///yKeRzrMVEGAFdEIxEHYSrYtXkxpX2/3VYAgQoBgyQPjruDm6uFQSTRb/81DEERx6qrmUW8Vpnq4//SJweQdn//2xoojymNg7Dk/+atJSeM0QAFWegsakcd/woZyocX5bIKQYeBP0soIUPfgxXr2A4uThDZ4+/86lur0Qn0qjkV7/6zo05z81UFiAhT0R33W5RwiATzrtqo0gIzQOEBCFMmuUmiXwfiaamQjV//NSxBQZqdK6TFvLZBh/uZp/O46DQgXMYqknX/qDcKx1n/q/n6hSn6MIUsTRY+s///1XRbhChCwzx/z0b1I4iwBB0Din/4qLBwUdxKwVHh/U9Rk4Q2CUNCNqc8Ig6EidttNhxKIpTdJAaPTtkDmEymV1lSclLIm4Gai3nuMULge+amr/81DEIxlCqsZuS0T803OmRLHSwTM/f/qcaQpSXNP/WXYUQXcZbf/qJUe5v/+pMuO//4UABi2/+YCKBnf/4UQBnAx/YHXfqLs+pBz86FgfqUsAIWk5ZrJViMGYtUZirEHMts5P8xnb/9WFYhfbrV0CoAtjVI0f1OaEsaGozArwCeTS//NSxDMZ+7bBlkBaxm/+kTRFP/+tQ7VLQaq30VEkMQPBqzWS/UkmQCGtv6+mSInBapv/5i///b//qN3/+tGopv/WlbRkScZxqUuoGULWKkIMauVBtDUfuuVDaahmNtdDLM2kwWoIVJV6P+dCJSdFut1lVBZKhtiCm3/+bgtpCf/60Dr/81LEQRmDutJWMprqJKXj7M/9GYEkESYJWS/6BkJ8kr/8wclm//6X////+tX//TMP67i0NgISgXQMjQk1wnk5ZDToiiKa6G9h9/QEwf3a61uyKhiAUUeL7VNeqkTwArwdR9tTbU0pmTgpQC2IbdX9ZcAECZ//44JiRetGV/MEQAQFoP/zUMRRGXKmuk4zTvjqYrp/0U3/+PlyJ3//U3+CYK/jCTq6VwKgVFW+gSSchwqkNpuvlRW6x5Brj5QFUXPckAsuOTiQegHEH//mgeDNv/TxNAlhzL/+kYBIx0f/9Mvhfk3ZJ6H6kBhg5poySv/QNf/86O84slUms9J1qZUcQiBoP3H/81LEYBmK3sm2MdruhQkb/K/1Vf+ZScJ7curMPHeDN2YaubOK8megpEbhFf5EF/8lhlmRw2Lw7xjrE3b/briEBlf/+gEyUYmj/+mEQSBQSX9vXCeFNNH/6TBkb/+gPY0f/9Q+kgyC29fVTGv//rKb//0zAt//5r//qM2V9hjAoDsOaf/zUMRvGdPmzbYaWja5PczF2Fj2jcXEjhEWEKipI1a+PhH/TYtEpHsZlMbTELYv/v1CBC0P/+pNxcBCTzf/w6GJdbXb2rMAQY5mS1/nMATCl1Z+35b//lfW/7RLG3//H6f/5pMd//pOe3+hg/GrKnGwZAoJaTr1aU/HyicxiPmi2/D/81LEfBoL5sG2Q1T+5YyhhsTqN0/SZmh/F4OJakbucL54qKJMhgkZGB0po/+pnSRAfxYTZf/W5sNYLjltFSD/88I3LzVq/6iNDeivMf9KkQCJv/9RkJn/+eLuu36niSN//9R4rUf/yxN/L/ytlLQpCYAUAdl1PBzAJeE9eZn7+pYC2P/zUsSJHKtevlZ8VP5Eyama9TO9lPQC/QqBuhmij6aKLGJkL8GgBXyaTrrQqc6nOC0AX0iZ5PqddVEmSbBvAAzxsTyKX/MEA2FS+ktVrVjoDpBYkKP/xoBY5//4+W//njci21XfzygLAfEk//nkX//qPO//540O//mEDkVgIRGAYLNa//NQxIwhA96mXmSO/M/7OG5ckEZBkKYg+ZXp/qiVKqpSwItbRK6wx1wZJr5yjnZt3ojjR2KetTS1W8GTBINN0/8t6/XfytcjoqEDCbbWeb/UyJoLsDUmh+Pf/xflVI2Pdd0qSkQyEUy21H/zQUsbf/zoujKv/2RHyX29/W7mY6BO5P/zUsR9IwPamlZ+qPBBn7W182//9//+eb/+ozdtQCoQASCneLWHSAhRB24CI8j/bS54QwQGVH3qWyP+u0gACBVOPqvoh7ukGFmrkEMAMvXLpua62rTN5mRoChol2qde1SzAshZ8DRDQ+psddv9Q5AgiTq2X/dcwGUIk//9yCmv/6ZmT//NSxGcf+xaeVmPo6Mz//rKLf93Y6Xxlywa//oIGP9IJfqDP6jTWVvZ4hra2X4WF5tjsEdMbkbq3mViKjYOlSMivefO7//JQH6TR/qsF2+37hiwQae/+gwz4YiK1X/qUJwKjyLPTQ9AsiMwG0QJ10aaCN1smOsTteq+13zwBwlbt/ZT/81DEXR1jRt5efE82ajZ//1JhK//6hGUO//Qc//0HA1/f/BL+6pXCLRgUdOjP9SPkjJshslY8bSGEaRGYe6sI8rx1CfxVnkzApE8YZsySRGgEqgbrj0tL/mbC0gsAKn/7FkWkgjMrmKb7wEg5PP//HSJN/fmrmiZL2pN4md+JQ9+V//NSxFwZUga2Xk0O9A/+WOfpDH6/5WrrRMQAiWQqlWy9xgFNjhj7Dh2rpddQ1eUxkhxMdcwNSr6SRRHUCrG3/1IFMQMaf/0BzD2a0n9aKBQEcFZ1GoxerTUPJhEgREx90fpqiC0dRNl9EiccqHP/RFFg0Z+d/W/+z//EAZqNtFMQFO3/81DEbBlijsG+NJT6rlAwp1yBQAK5IeJMFodvPkExx/ID7BhyYtSf4+hvL/+tgYzc1/s150J8NilIuW/x8AoHJh6aKpXMQwFgTHsq2veymBAdVV1Tu+j//zzW//nXf/se4CyLN/6nqaYn/nqXBpEyIxgiH93hS81tIph1s3sr64g1//NSxHsZw4LOXkNPLzeu90UpyX0iaHglkhyjuMimaJ0VLY8HLCrCLZ6X+ViZiNFrf/UTx4t6/yAJfttdFBBS3LOlmTQYBEtt7aux3are/A2M9PT///VEDCv/kifyYSDtQEBRQXNY1b8rvr8sQN3CGJGstNPTh2cL9ztvdrGzhqCCJkn/81LEihmrOrJeS0T06T1pVllxbTDZiEQFPQNvu2N518+wY4Trkybr/vvSCgum592qqxwDQitL4GE4lMxbsb+XAInJo6nxvYS7ueoVft/vMAkDSconcDwLy6eAH84PVqs6fQkSGRPjhcgt2NRCfhlPmbVJHUkXY2SGYRTEpupCyS3pAf/zUMSZGUF6jNTDzwyCMC67q8ugLM7PZFq7nAhViAjCLQ+tC7MO1d5ClrDmIXVdQJG7U0cVMpoCLnyrlT4okABdy0FQ0XHyFJoAyrb69xcI5aLFFMXy5+O0sZgJknpJ01GVSJsiYuRBSNx40NL1oGYTo2dFXq772oqUkOi6jv7kbwT/81LEqRk5fpF2Y0TwRHrl9rX7fXR+zXsbR1X09dDjmexhJqiUJBo2i5+7qDnzaVNuAToKNtrIQTRQKXqWJAVwrHVc0eemZyo5gkbUpWuTSNi84kGotVE+eXWHAiX/dpToFNm7VaSFbTV7uQAKKFrOtgheCR2IA4HSSVFSjGaNIWBUaP/zUMS6GPqukVZjSvAknGGQnciCBMY9tJ4XGij0DHdKkTJ96OyW3AiQ8VuVaLMxE6+UoajUyH5mpuRfkvz5K7gnUfsCb+qq3ttr7A6FA8k01F9owg9oisgws0KmZz/n2aCnPqmn8+b5Ul86/Zn99c5EKffM8+TQh40+6JxTa1ZOENr/81LEyxoprpzWYUVGQUtTxhBRympB6bolte7ZdYLrFxEcVyrRhIW8ap7xdVteNIHSoZTK6YOYXQ7sdkXSpkVkQqvdpFI9qKRLuaYqserZte5kM+23/af/6pMRy0YxFp0u7XLMU+p1r1rdtOr1c6YylATEPe7rUgbbk/kTABC1JYutOP/zUsTYGlKWxj5Jx2JJAECthTTSql04AIwUJmCIjQhAU3EGjSao04FJQIHDgoQsl6SE4KlQujSPUOI9zPCMk5GI/LiUROk8jKE2LCXo+BupxCmJigI9Al3FtL8l+cyHOTa6OZ1MpHFDUfHsQZLzLluw1KpqewUNrO5zqluT00ZPMbcs//NQxOQZexaUr08oATTDjp6NAhNd3jMnmY/qyRWRmfphkurmJp08yqo6Zc8qpriq5SRW7F4W109unYSuj3iWpGVsDT9nfVkviaHBbfXV8Z1j7xBtJu261+f86xutfnOc23ibkE+o6OV/jgJQCAgIBAIAIEc88VvKgPeC4XjX8RSA2//zUsTzNsM6cZeaeADxGLmr/mDpo8X/8eUocpT//zR1BSrHHf//uxxojCMeUx0amf///4pHTFShzjxylM3/////HUFJrLzo8PKUzR1B1UxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NQxI4WI240P4o4AFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
 let meowAudio = null;
 function playMeow() {
+  if (!SND.on) return;   // v4.5 甲
   if (!meowAudio) { meowAudio = new Audio('data:audio/mpeg;base64,' + CAT_MEOW_B64); meowAudio.volume = 0.85; }
   meowAudio.playbackRate = 0.9 + Math.random() * 0.22;   // 每次喵的调子略有不同
   try { meowAudio.currentTime = 0; const q = meowAudio.play(); if (q && q.catch) q.catch(() => tone(720, 470, 0.3, 'sine', 0.2)); } catch (e) { tone(720, 470, 0.3, 'sine', 0.2); }
 }
 let cryAudio = null;
 function babyCryStart() {
+  if (!SND.on) return;   // v4.5 甲：静音时哭声照样计时，只是不出声
   if (!cryAudio) { cryAudio = new Audio('data:audio/mpeg;base64,' + BABY_CRY_B64); cryAudio.loop = true; cryAudio.volume = 0.9; }
   cryAudio.playbackRate = 0.94 + Math.random() * 0.12;   // 每次哭略微变调，避免机械重复
   try { cryAudio.currentTime = 0; const p = cryAudio.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
@@ -3669,7 +3778,7 @@ const VOICE = { n: 0, sp: 0, busy: null, cool: {}, zh: null, last: null };   // 
 const gmAud = {};
 let voiceSave = { mode: 'auto' };
 try { const vs = JSON.parse(localStorage.getItem('imacat-voice') || '{}'); if (vs && (vs.mode === 'on' || vs.mode === 'off')) voiceSave.mode = vs.mode; } catch (e) {}
-function voiceActive() { return voiceSave.mode !== 'off' && started; }   // 「关」= 一句都不播，只留原来的 tone()
+function voiceActive() { return SND.on && voiceSave.mode !== 'off' && started; }   // v4.5 甲：音效总开关在更前面 · 「关」= 一句都不播，只留原来的 tone()
 function gmQuote(s) {   // 从叙述文案里抠出「」中那句：弹字归 toast，嘴归 gmSay
   if (!s) return '';
   const a = s.indexOf('「'); if (a < 0) return '';
@@ -3746,6 +3855,23 @@ document.getElementById('voiceModeBtn').addEventListener('click', e => {
   gmHush(); applyVoiceMode();
 });
 applyVoiceMode();
+
+/* ---- v4.5 甲：音效开关（N 键 / 开始页按钮，imacat-sound 持久化） ---- */
+function applySoundBtn() { const el = document.getElementById('soundModeBtn'); if (el) el.textContent = '音效：' + (SND.on ? '开' : '关'); }
+function muteStreams() {   // 切到「关」的瞬间，把正在响的几条掐掉
+  try { if (meowAudio) meowAudio.pause(); } catch (e) {}
+  try { if (cryAudio) cryAudio.pause(); } catch (e) {}
+  gmHush();
+}
+function toggleSound() {
+  SND.on = !SND.on;
+  try { localStorage.setItem('imacat-sound', JSON.stringify({ off: !SND.on })); } catch (e) {}
+  applySoundBtn();
+  if (!SND.on) muteStreams();
+  toast(SND.on ? '音效开了——全屋的声音回来了' : '音效关了：锅声、喵声、她骂人，全没了', true);
+}
+document.getElementById('soundModeBtn').addEventListener('click', e => { e.stopPropagation(); toggleSound(); });
+applySoundBtn();
 
 const SHOUT_CHASE = ['站住！', '你给我回来！', '别跑别跑！'];
 const TEETH_GARBLED = ['呜哇呜哇！', '呜哇——唔！', '（她嘴里漏风，骂的是半句人话）'];   // v4.0 G
@@ -3863,7 +3989,7 @@ function updateRummageFx(dt) {                                                  
   }
 }
 function grabCat() {                                                                  // 50~79：不拍死，拎后颈皮丢回猫窝，账一笔勾销
-  if (player.dead || player.invulnT > 0 || catUnreachable()) { panHit(); return; }
+  if (player.dead || player.invulnT > 0 || catUnreachable() || CHEAT.win) { panHit(); return; }   // v4.5 乙：作弊生效连拎都拎不走，走 panHit 的「愣住」台词
   if (fishShielded()) return;   // v3.5 I：拎回猫窝也算下狠手，鱼干一并挡着
   player.grabT = CFG.grabT;
   if (player.held) dropHeld(true);
@@ -4098,7 +4224,7 @@ function updateFridge(fr, dt) {
   for (const f of fr.food) if (!f.mesh.visible) { f.respawnT -= dt; if (f.respawnT <= 0) { f.mesh.visible = true; f.fatDone = 0; } }   // v4.0 D：补货回来的那一份才重新算一口
   if (!fr.hall) {                                                      // v2.9：枪只刷在奶奶家那台冰箱里
     const show = fr.open;
-    for (const t of ['pistol', 'ak']) { const it = gunItems[t]; if (it && it.inFridge && it.enabled) it.mesh.visible = show; }
+    for (const t of ['pistol', 'ak', 'rpg']) { const it = gunItems[t]; if (it && it.inFridge && it.enabled) it.mesh.visible = show; }
   }
 }
 
@@ -6311,8 +6437,9 @@ function updateHall(dt) {
         } else if (Math.hypot(fx - n.x, fz - n.z) > 1.2) walkN(n, fx, fz, CFG.nChase * 0.7, dt);
         else walkN(n, n.x + (n.i % 2 ? 0.9 : -0.9), n.z + 0.8, CFG.nSpeed * 0.75, dt);   // 到跟前绕着箱子转
       } else if (!player.dead && d < 1.05) {
-        toast(n.name + '一锅拍下来：「敢打我！」', true);
-        n.state = 'home'; n.pan.visible = false; n.findT = 0; killCat();
+        n.state = 'home'; n.pan.visible = false; n.findT = 0;
+        if (CHEAT.win) toast(n.name + '一锅抡在你头上——锅都砸瘪了你没动，她揉着手腕吓退了半步', true);   // v4.5 乙
+        else { toast(n.name + '一锅拍下来：「敢打我！」', true); killCat(); }
       } else { n.findT = 0; walkN(n, player.pos.x, player.pos.z, CFG.nChase, dt); }
     } else if (n.state === 'answer') {                              // v3.8 ㊼：按了门铃 / 被响声吵出来查看
       const tz = CFG.hallW / 2 + 0.34, atDoor = Math.hypot(n.dx - n.x, tz - n.z) <= 0.55;
@@ -6823,7 +6950,7 @@ function v28Hint(it) {   // v3.5 N：提示段算过 interactTarget() 就传进�
     case 'reclaim': return '踩着灯板够到了——按 <b>E</b> 把<b>' + HIGH_NAME[t.it.kind] + '</b>拖回原处（记仇 −' + CFG.reclaimCalm + '）';
     case 'fountain': return '<b>长按 E</b> 就着<b>饮水机</b>喝一气（体力回得快一档，脚下一直漏水，水声盖过你）';
     default: {
-      if (!fridge.open) return '按 <b>E</b> 扒开<b>冰箱门</b>偷吃' + (gunInFridge('pistol') || gunInFridge('ak') ? ' / 取枪' : '');
+      if (!fridge.open) return '按 <b>E</b> 扒开<b>冰箱门</b>偷吃' + (gunInFridge('pistol') || gunInFridge('ak') || gunInFridge('rpg') ? ' / 取枪' : '');
       const f = nearestFood(fridge);
       if (f) return '按 <b>E</b> 吃掉<b>' + (f.type === 'fish' ? '鱼（冲刺体力回满）' : '牛奶（+' + CFG.milkCoins + ' 🪙）') + '</b>';
       return '冰箱被你掏空了，按 <b>E</b> 关上门（' + Math.ceil(Math.max(0, fridgeFood[0].respawnT)) + 's 后补货）';
@@ -7049,7 +7176,7 @@ function hourEvent() {
   if (DAY.h === 9 && G.state !== 'ko') { G.shopT = 0; toast('上午了——奶奶拎起菜篮子出门买菜'); }
   if (DAY.h === 13 && !guest.active) { guest.t = CFG.guestEvery; toast('下午一点，门铃响了'); }
   if (DAY.h === 21 && G.state === 'patrol') { G.tvTimer = 0; }
-  if (DAY.h === 23 && !night) { toggleNight(); toast('<b>夜里十一点</b>，灯自己灭了——不是你按的 M', true); }
+  if (DAY.h === 23 && !night) { toggleNight(); toast('<b>夜里十一点</b>，灯自己灭了——午夜模式自己开上了', true); }
 }
 function dawnWin() {
   LOCK.done = false;                                                    // v4.1 己：昨天守的那一夜，今天耳朵就补回来了
@@ -7513,7 +7640,8 @@ function updateDog(dt) {
           o.state = 'grief'; o.griefT = 3; o.pan.visible = false;
           toast('追到楼道口她忽然泄了劲，扔下锅跑回狗身边', true);
         } else if (!player.dead && od < 1.05) {
-          toast('遛狗人一锅拍下来：「打死我狗的猫！」', true); killCat();
+          if (CHEAT.win) toast('遛狗人一锅拍在你天灵盖上——锅凹了，猫没事。她脸都白了', true);   // v4.5 乙
+          else { toast('遛狗人一锅拍下来：「打死我狗的猫！」', true); killCat(); }
         } else { walkN(o, player.pos.x, player.pos.z, CFG.ownerChase, dt); poseN(o, dt); }
       } else if (o.state === 'grief') {
         o.griefT -= dt;
@@ -9855,6 +9983,8 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   /* v3.4 验证入口 */
   playMeow, get meowAudio() { return meowAudio; }, gmAway, startShop, updateShop, houseMess,
   spawnShotgun, get shotgunItem() { return shotgunItem; },
+  CHEAT, SND, openCheat, closeCheat, submitCheat, toggleSound, spawnGunItem, cheatPanel,
+  get cheatOpenNow() { return cheatOpen; }, get soundOn() { return SND.on; },
   movers, requestMovers, spawnMovers, updateMovers, moverHitByCat, fxHaul, fxBuildNew, walkM, poseM,
   /* v3.5 验证入口 */
   nearestPickable, fishShielded, blob, spawnBlob, despawnBlob, updateBlob, updateAlarm,
