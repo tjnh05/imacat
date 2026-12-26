@@ -220,13 +220,13 @@
 </div>
 <div id="taskPanel"><div class="box">
   <h2>猫猫商城</h2>
-  <div class="tip">猫猫币余额：<b id="shopCoins">0</b> 🪙（完成任务每个 +30）· <b>购买全部走按键</b>：<b>8</b> 手枪 · <b>9</b> AK47 · <b>0</b> 小猫伙伴 · <b>1~7</b> 花色（没解锁时按一次 = 花 60🪙 买下，<b>再按一次才换上</b>）· 买完都不会自动换上 / 自动拿起，枪仍要按 <b>E</b> 去取 · <b>T</b> 关闭<br>🐭 屋里藏了 <b>8 只老鼠玩具</b>：走近 1.6m 才显形，按 E 叼走；集齐送 <b>100🪙</b> + 花色「猎手棕」</div>
+  <div class="tip">猫猫币余额：<b id="shopCoins">0</b> 🪙（完成任务每个 +30）· <b>购买全部走按键</b>：<b>8</b> 手枪 · <b>9</b> AK47 · <b>J</b> RPG 120🪙 · <b>0</b> 小猫伙伴 · <b>1~7</b> 花色（没解锁时按一次 = 花 60🪙 买下，<b>再按一次才换上</b>）· 买完都不会自动换上 / 自动拿起，枪仍要按 <b>E</b> 去取 · <b>T</b> 关闭<br>🐭 屋里藏了 <b>8 只老鼠玩具</b>：走近 1.6m 才显形，按 E 叼走；集齐送 <b>100🪙</b> + 花色「猎手棕」</div>
   <div id="shopList"></div>
   <div id="furRow"><b>外观</b><span id="furSwatches"></span></div>
 </div></div>
 <div id="cheatPanel"><div class="box">
   <h2>🔐 作弊码</h2>
-  <div class="tip">输三位数码，回车开搞。灵不灵——看命。<b>Esc / T</b> 关闭</div>
+  <div class="tip">输三位数码，回车开搞。灵不灵——看命。<b>Esc</b> 关闭</div>
   <div style="display:flex;gap:12px;align-items:center;">
     <input id="cheatInput" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="···">
     <button id="cheatGo">开搞</button>
@@ -397,7 +397,7 @@ const CFG = {
   ownerNotice: 5, ownerChase: 4.2, ownerAttack: 12,
   /* ---- v4.5：音效开关（甲）+ 作弊码页（乙丙）+ RPG（丁） ---- */
   cheatCodes: { '111': 0.5, '555': 0.7, '444': 0.99, '000': 1 },   // 乙：数码 → 成功率
-  rpgRange: 26, rpgAimDot: 0.9, rpgFly: 7.4, koRpg: 40,
+  rpgRange: 26, rpgAimDot: 0.9, rpgFly: 7.4, koRpg: 40, rpgCost: 120,
   koShotgun: 20, shotgunFly: 5.2,      // F：霰弹枪命中 → 打飞 + 晕 20 秒（这 20 秒想干嘛干嘛）；打飞初速 m/s
   shopEvery: 120, shopStay: 46,        // G：每隔 2 分钟出门买菜 / 门外待 46 秒（回家只走到门口）
   shopScratch: 2, shopLitter: 2, shopProp: 2, shopAnger: 55,   // G：回家查家务——抓痕 / 散落垃圾 / 打翻物件各到几样算「一团乱」，以及那一团乱值多少怒气
@@ -2845,8 +2845,8 @@ const GUNS = {
   /* v3.4 F：这把不卖——每局百分百刷在「第二卧室」床脚，一枪把奶奶轰飞、晕足足 20 秒 */
   shotgun: { name: '霰弹枪', cost: 0, mag: CFG.shotgunMag, reload: CFG.shotgunReload, shopHidden: true,
             spot: [55.55, 0.16, 2.95], rot: 1.15, desc: '双管霰弹 · 2 发 · 轰飞奶奶，她晕 20 秒任你折腾' },
-  /* v4.5 丁：RPG 不走商店——作弊码成了才塞进冰箱，一发把人轰上天 */
-  rpg: { name: 'RPG 火箭筒', cost: 0, mag: 1, reload: 3.5, shopHidden: true,
+  /* v4.5 丁：RPG——作弊码成了白送；没开作弊 120🪙 也能买一支（v4.5.1 戊） */
+  rpg: { name: 'RPG 火箭筒', cost: CFG.rpgCost, mag: 1, reload: 3.5,
          spot: [fridgeX - 0.32, 0.13, kitZ + 0.26], rot: -0.5, desc: '一发 · 换弹 3.5s · 轰中谁谁上天' },
 };
 const isGun = t => t === 'pistol' || t === 'ak' || t === 'shotgun' || t === 'rpg';   // v3.4 F · v4.5 丁
@@ -2871,6 +2871,18 @@ function spawnGunItem(type) {
   return it;
 }
 function gunInFridge(type) { const it = gunItems[type]; return !!it && it.inFridge && it.enabled; }
+function retireAk() {   // v4.5.1 戊：作弊一开，AK47 退役——商店下架、冰箱回收、手里的交出来，火力由 RPG 接棒
+  let had = !!coinData.owned.ak;
+  coinData.owned.ak = false; saveCoins();
+  const it = gunItems.ak;
+  if (it) {
+    if (it.enabled) had = true;
+    it.enabled = false; it.inFridge = false; it.mesh.visible = false;
+    const i = pickables.indexOf(it); if (i >= 0) pickables.splice(i, 1);
+  }
+  if (player.held === 'ak') dropHeld(true);   // 已从 pickables 摘除，dropHeld 找不到本体，等于干净上交
+  return had;
+}
 function nearestFridgeGun() {
   let best = null, bd = 1.9;
   for (const t of ['pistol', 'ak', 'rpg']) {
@@ -2883,6 +2895,7 @@ function nearestFridgeGun() {
 }
 function buyGun(type) {
   const g = GUNS[type]; if (!g) return;
+  if (type === 'ak' && CHEAT.win) { toast('AK47 已经退役了——冰箱里那把 RPG 不香吗'); return; }   // v4.5.1 戊
   if (coinData.owned[type]) { toast('已经买过啦，去冰箱里取（门要开着）'); return; }
   if (coinData.coins < g.cost) { toast('猫猫币不够：还差 ' + (g.cost - coinData.coins) + ' 🪙'); return; }
   coinData.coins -= g.cost; coinData.owned[type] = true; saveCoins();
@@ -3071,13 +3084,13 @@ const shopListEl = document.getElementById('shopList');
 const furSwatchesEl = document.getElementById('furSwatches');
 function renderShop() {
   document.getElementById('shopCoins').textContent = coinData.coins;
-  shopListEl.innerHTML = Object.entries(GUNS).filter(([, g]) => !g.shopHidden).map(([type, g]) => {
+  shopListEl.innerHTML = Object.entries(GUNS).filter(([type, g]) => !g.shopHidden && !(type === 'ak' && CHEAT.win)).map(([type, g]) => {
     const own = !!coinData.owned[type];
     const can = coinData.coins >= g.cost;
     return '<div class="gd' + (own ? ' own' : '') + '"><span><b>' + g.name + '</b> 🪙' + g.cost +
       '<br><span style="font-size:12px;opacity:.8">' + g.desc + '</span></span>' +
         (own ? '<span class="price">已拥有 · 在冰箱里，扒开门按 E 拿</span>'
-           : '<button data-buy="' + type + '"' + (can ? '' : ' disabled') + '>' + (can ? '购买（' + (type === 'pistol' ? 8 : 9) + '）' : '差 ' + (g.cost - coinData.coins)) + '</button>') +
+           : '<button data-buy="' + type + '"' + (can ? '' : ' disabled') + '>' + (can ? '购买（' + (type === 'pistol' ? 8 : type === 'rpg' ? 'J' : 9) + '）' : '差 ' + (g.cost - coinData.coins)) + '</button>') +
       '</div>';
   }).join('') + '<div class="gd' + (coinData.owned.kitten ? ' own' : '') + '"><span><b>小猫伙伴</b> 🪙' + CFG.kittenCost +
     '<br><span style="font-size:12px;opacity:.8">买完趴在猫窝旁（不会自动干活）：靠近按 E 逗它，奶奶改追小猫 ' + CFG.kittenLure + ' 秒</span></span>' +
@@ -3138,6 +3151,7 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'KeyB') buyFlap();   // v4.0 E：猫洞占一个格，键位用 B（数字位已经排满）
   if (e.code === 'KeyP') buyPad();    // v4.2 寅：抓板同样不占数字位
+  if (e.code === 'KeyJ') buyGun('rpg');   // v4.5.1 戊：RPG 也走按键购买
   if (e.code === 'Escape') closeShop();
 });
 
@@ -3176,10 +3190,12 @@ function submitCheat() {
   if (Math.random() < p) {
     CHEAT.win = true;
     try { localStorage.setItem('imacat-cheat', JSON.stringify({ win: true })); } catch (e) {}
+    coinData.owned.rpg = true; saveCoins();
     spawnGunItem('rpg');
     player.gunAmmo.rpg = GUNS.rpg.mag;
+    const retired = retireAk();
     tone(520, 1040, 0.25, 'sine', 0.3); tone(780, 1560, 0.4, 'sine', 0.22);
-    toast('<b style="color:#ffd76a">成了！</b>RPG 火箭筒塞进冰箱（门开着按 E 拿）——从这秒起，奶奶、邻居、遛狗人的锅抡到你身上都跟挠痒一样', true);
+    toast('<b style="color:#ffd76a">成了！</b>RPG 火箭筒塞进冰箱（门开着按 E 拿）' + (retired ? '——AK47 同步退役，这家的重火力由 RPG 接棒' : '') + '，从这秒起，奶奶、邻居、遛狗人的锅抡到你身上都跟挠痒一样', true);
     renderCheatState();
   } else {
     tone(180, 90, 0.35, 'sawtooth', 0.2);
@@ -3192,12 +3208,12 @@ document.getElementById('cheatGo').addEventListener('click', submitCheat);
 addEventListener('keydown', e => {
   if (!cheatOpen) return;
   if (e.code === 'Enter') submitCheat();
-  if (e.code === 'Escape' || e.code === 'KeyT') closeCheat();
+  if (e.code === 'Escape') closeCheat();   // T 还给商城，面板不跟它抢（Esc / 点遮罩 / M 关）
 });
 applyFur(furSave.sel);
 renderTopPanel();
 for (const t of ['pistol', 'ak']) if (coinData.owned[t]) spawnGunItem(t);
-if (CHEAT.win) spawnGunItem('rpg');   // v4.5 丁：作弊成过的，RPG 每局都在冰箱
+if (CHEAT.win) { retireAk(); spawnGunItem('rpg'); }   // v4.5.1 戊：作弊开过的，AK 每局都不回来，RPG 常驻冰箱
 /* v3.4 F：霰弹枪不走商店——每局百分百摆在第二卧室床脚，进门就能看见 */
 let shotgunItem = null;
 function spawnShotgun() {
