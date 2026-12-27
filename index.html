@@ -226,7 +226,7 @@
 </div></div>
 <div id="cheatPanel"><div class="box">
   <h2>🔐 作弊码</h2>
-  <div class="tip">输三位数码，回车开搞。灵不灵——看命。码能一个接一个地交，也能对同一个再交一回。<b>Esc</b> 关闭</div>
+  <div class="tip">输三位数码，回车开搞。灵不灵——看命。码能一个接一个地交，也能对同一个再交一回。<b>1</b> / <b>Esc</b> 关闭</div>
   <div style="display:flex;gap:12px;align-items:center;">
     <input id="cheatInput" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="···">
     <button id="cheatGo">开搞</button>
@@ -320,6 +320,7 @@ const CFG = {
   throwV: 7.5,         // Q 扔锅初速
   doorGap: [1.0, 2.05],           // 卧室门洞 x 范围（z=3 墙）
   doorOpenDist: 2.0,              // 碰近即开门
+  bathSec: 60, brushSec: 10, bedBigP: 0.25,   // v4.8 ①：洗澡锁门秒数（=游戏一小时）/ 刷牙秒数 / 睡大床概率
   crawlEye: 0.16, crawlSpeed: 0.55, crawlClear: 0.22,  // 钻底：视线高度/速度系数/可通过净空
   pushRange: 1.2,                 // E 主动推落物件距离
   grandmaStun: 2,                 // 杯子落地后奶奶停顿
@@ -396,7 +397,7 @@ const CFG = {
   nFlee: 5.6, nFleeT: 9, npcShotAnger: 22, ownerSpread: 0.11,
   ownerNotice: 5, ownerChase: 4.2, ownerAttack: 12,
   /* ---- v4.5：音效开关（甲）+ 作弊码页（乙丙）+ RPG（丁） ---- */
-  cheatCodes: { '111': ['win', 0.5], '555': ['win', 0.7], '444': ['win', 0.99], '000': ['win', 1],
+  cheatCodes: { '123': ['win', 0.5], '555': ['win', 0.7], '444': ['win', 0.99], '000': ['win', 1],   // v4.7.1：111→123，1 让给面板关闭键
                 '777': ['run', 0.6], '222': ['kit', 0.35], '888': ['doors', 0.8] },   // v4.6 甲：数码 → [生效项, 成功率]，可叠
   rpgRange: 26, rpgAimDot: 0.9, rpgFly: 7.4, koRpg: 40, rpgCost: 120,
   kitGmT: 60,                                        // v4.6 甲 222：奶奶变小猫多少秒
@@ -1106,6 +1107,49 @@ const gmParts = {};
 }
 grandma.position.set(13*S, 0, 3.2*S); scene.add(grandma);
 
+/* ================= v4.8 ①：卡通睡衣 / 牙刷 / 浴沫 =================
+   睡衣是叠在红外套外面的独立材质件——mat.red 是全机共享材质，一个字不碰。 */
+const GM_PJ = [];                                   // 睡衣网格集合，换装 = 整组 visible 翻转
+{
+  const pjTop = M(0x7ea8de, 0.9, 0), pjTrim = M(0xf2f7ff, 0.95, 0.05), pjPant = M(0x6b8fd0, 0.92, 0);
+  const pjStar = M(0xf7d95c, 0.9, 0.05), pjCap = M(0xf2a0b8, 0.9, 0);
+  const pj = (mesh, parent) => { mesh.castShadow = true; parent.add(mesh); GM_PJ.push(mesh); mesh.visible = false; return mesh; };
+  const torso = gmParts.torso;
+  pj(new THREE.Mesh(new THREE.CapsuleGeometry(0.225, 0.4, 4, 10), pjTop), torso).position.y = 0.24;          // 睡衣上衣：整块罩住胸腰
+  pj(new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 6, 14), pjTrim), torso).position.set(0, 0.53, 0);   // 圆领滚边
+  const star = pj(new THREE.Mesh(new THREE.CircleGeometry(0.07, 5), pjStar), torso);                          // 胸口一颗歪五角星
+  star.position.set(0.02, 0.34, 0.205); star.rotation.z = 0.4;
+  for (const s of [-1, 1]) pj(new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), pjTrim), torso).position.set(0.0, 0.2 + s * 0.09, 0.22);   // 两颗扣子
+  for (const arm of [gmParts.armL, gmParts.armR]) {                       // 两只袖筒 + 翻边袖口
+    pj(new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.42, 4, 8), pjTop), arm).position.y = -0.19;
+    pj(new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.018, 6, 12), pjTrim), arm).position.y = -0.4;
+  }
+  for (const hip of [gmParts.legL, gmParts.legR])                         // 睡裤：大腿一截
+    pj(new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.3, 4, 8), pjPant), hip).position.y = -0.17;
+  for (const knee of [gmParts.kneeL, gmParts.kneeR]) {                    // 小腿一截 + 拖鞋色翻边
+    pj(new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.26, 4, 8), pjPant), knee).position.y = -0.15;
+    pj(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 6, 12), pjTrim), knee).position.y = -0.3;
+  }
+  const cap = pj(new THREE.Mesh(new THREE.SphereGeometry(0.175, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), pjCap), gmParts.head);   // 卡通浴帽，把发髻整个扣住
+  cap.position.set(0, 0.02, -0.01); cap.scale.set(1, 0.92, 1.04);
+  pj(new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), pjCap), gmParts.head).position.set(0, 0.16, -0.05);                        // 浴帽顶上一颗小揪揪
+}
+const gmBrush = new THREE.Group();                  // 牙刷：刷牙那 10 秒握在右手
+{
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.19), M(0x3fa8a0, 0.8, 0.1));
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.07), M(0x3fa8a0, 0.8, 0.1)); head.position.z = -0.12;
+  const bris = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.035, 0.06), M(0xf5f8ff, 0.95, 0)); bris.position.set(0, 0.028, -0.12);
+  for (const m of [handle, head, bris]) { m.castShadow = true; gmBrush.add(m); }
+  gmBrush.position.set(0, -0.27, 0.16); gmBrush.rotation.x = 0.4; gmBrush.visible = false;
+  gmParts.armR.add(gmBrush);
+}
+const GM_FOAM = [];                                 // 刷牙沫：全接在洗手盆里（51.6, 0.9, 8.2），一小堆不泛滥
+for (let i = 0; i < 7; i++) {
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.035 + (i % 3) * 0.014, 8, 6), M(0xf6fbff, 0.85, 0));
+  b.position.set(51.6 + (i - 3) * 0.055, 0.9 + (i % 2) * 0.03, 8.2 + ((i % 3) - 1) * 0.05);
+  b.visible = false; scene.add(b); GM_FOAM.push(b);
+}
+
 function makePan(scale = 1) {
   const g = new THREE.Group();
   const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.17*scale, 0.15*scale, 0.05*scale, 20), mat.metal);
@@ -1634,6 +1678,8 @@ const snd = {
 };
 
 /* ================= 碰撞 ================= */
+/* v4.8 ⑦：负一层（楼下）的 x 起点——避开无尽回廊尽头（约 1602） */
+const DOWN_X = CFG.hallX + CFG.hallLen + CFG.voidLen + 80;
 function resolve(pos, radius, fromY, stepH, crouch, inHall) {
   const zone = typeof inHall === 'string' ? inHall : (inHall ? 'hall' : 'house');
   const out = zone !== 'house';
@@ -1664,6 +1710,9 @@ function resolve(pos, radius, fromY, stepH, crouch, inHall) {
     if (zone === 'void') {                            // v3.6 ①：东头那扇门后面还有一段
       const vx = hx + hl + 1.5;
       pos.x = Math.max(vx - 1.2, Math.min(vx + CFG.voidLen + 1.2, pos.x));
+    } else if (zone === 'down') {                     // v4.8 ⑦：负一层自成一段，走不出那口电梯厅
+      pos.x = Math.max(DOWN_X - 0.9, Math.min(DOWN_X + 22.6, pos.x));
+      pos.z = Math.max(-2.9, Math.min(2.9, pos.z));
     } else {
       pos.x = Math.max(hx - 1.2, Math.min(hx + hl + 1.9, pos.x));
     }
@@ -1701,6 +1750,7 @@ const G = {
   calmT: CFG.openCalm,                          // v3.4 A：开局这段时间她压根不生气（加怒 / 发火 / 寻仇全按住）
   shopT: CFG.shopEvery, shopPhase: '', shopBack: 0, shopLift: null, shopKnock: false,   // v3.4 G：每隔 2 分钟出门买菜 / v4.7 丁：出门走楼道、搭电梯
   flyT: 0, flyX: 0, flyZ: 0, koShot: false,     // v3.4 F：被霰弹枪轰飞的剩余秒与方向 / 这一觉是不是枪打出来的
+  restPhase: '', restT: 0, restBed: '', cupStreak: 0, pigM: null,   // v4.8 ①：午夜洗漱流程（toBath→bath→toSink→brush→toBed）/ 阶段计时 / 睡在哪张床；②杯塔连碎 / ③扒搬家箱
   fishT: 0, fishWarned: false,                  // v3.5 I：叼着鱼干的护身剩余秒 / 这一轮是否已经提示过「她的锅拐了个弯」
   patrolPts: [ [13*S, 4*S], [10.5*S, 5.8*S], [8*S, 4.2*S], [5*S, 5.5*S], [4.5*S, 2.5*S], [8*S, 8.6*S], [13*S, 8.6*S], [14.5*S, 6.0*S] ],   // v3.4 E：最后一站从 (49.5,15) 挪到 (43.5,18)，那儿新盖了三间房
 };
@@ -1853,6 +1903,7 @@ function updateShop(dt) {
     else if (G.shopPhase === 'board') {
       if (G.shopBack > 0.6 && G.shopBack < 1.4) grandma.position.z -= 0.9 * dt;   // 侧身挪进轿厢
       if (G.shopBack > 1.7) {
+        if (L && player.zone === 'hall' && !player.dead && Math.hypot(player.pos.x - L.x, player.pos.z - L.z) < 1.7) playerRideDown();   // v4.8 ⑥：贴在她轿厢边上——门合上前你挤了进去
         grandma.visible = false;
         G.shopPhase = 'gone'; G.shopT = CFG.shopStay;
         toast('门合上了——奶奶下楼买菜 ' + CFG.shopStay + ' 秒，这层楼现在你说了算', true);
@@ -1889,6 +1940,11 @@ function updateShop(dt) {
   G.shopT = CFG.shopEvery; G.shopBack = 0; G.shopPhase = ''; G.shopLift = null;
   G.wp = Math.floor(Math.random() * G.patrolPts.length);
   spawnBasket();   // v3.6 ④：她进门顺手把菜篮子搁在门边——里面四样，全是你的机会
+  let restocked = 0;
+  for (const f of fridge.food) if (!f.mesh.visible) {          // v4.8 ①：买菜闭环——出去一趟，冰箱空的都填回来
+    f.mesh.visible = true; f.fatDone = 0; f.respawnT = CFG.fridgeRestock; restocked++;
+  }
+  if (restocked) toast('她把塑料袋塞进冰箱——空掉的 ' + restocked + ' 格又满了，别指望半夜还有剩菜缺口');
   if (m.n) {
     G.calmT = 0;                                                                     // 她亲眼看见了，开局那份好脾气到此为止
     G.state = 'patrol';
@@ -2074,6 +2130,12 @@ function updateGrandma(dt) {
       grandma.rotation.x = 0; grandma.position.y = 0; G.flyT = 0;
       gmParts.head.rotation.y = 0; gmParts.head.rotation.x = -0.12; G.sitting = false;
       // 定稿修改：爬起来不巡逻，抄锅报仇追击
+      if (night) {                                        // v4.8 ④：午夜安定点——醒过来也不追，径直去洗漱
+        G.koShot = false;
+        toast('奶奶从地上爬起来，冷哼一声：「……我先去洗澡。」', true);
+        startRest();
+        return;
+      }
       G.state = 'chase'; G.t = chaseTime();   // v2.8：怒气越高，报仇追得越久
       snd.grandmaUp();
       toast(G.koShot ? '奶奶在地上躺了整整二十秒，爬起来脸都是黑的：「小猫咪，你今天死定了！」' : '奶奶爬起来抄起平底锅追你了！', true);
@@ -2081,6 +2143,7 @@ function updateGrandma(dt) {
     }
     return;
   }
+  if (G.state === 'rest') { updateRest(dt); return; }   // v4.8 ①：午夜洗漱流程单独走
   if (G.state === 'sleep') {
     gmParts.handPan.visible = false;
     const d = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
@@ -2093,11 +2156,20 @@ function updateGrandma(dt) {
           G.huntAt = { x: player.pos.x, z: player.pos.z };
           toast('她眼皮动了一下，没起来……<b>你是不是刚才弄出过动静？</b>', true);
           tone(140, 110, 0.5, 'sine', 0.08);
+        } else if (night) {
+          /* v4.8 ④：午夜是唯一安定点——这一宿她睡实了，惊动多半只算翻个身；偶尔摸起手筒扫一圈 */
+          G.snooze = true;
+          if (Math.random() < 0.3 && player.zone === 'house' && d > CFG.wakeDist * 0.7) {
+            beamStart('她被动静闹得<b>半睁开眼</b>，摸起手筒在被窝里朝屋里扫了一圈，人没起');
+          } else if (Math.random() < 0.5) {
+            toast('床上的奶奶翻了个身，把被子往上拽了拽：「……大半夜的，别捣鼓。」', true);
+          }
         } else {
-          G.snooze = false; G.state = 'patrol';
+          G.snooze = false;
+          if (G.inBed) { standUp(); grandma.rotation.x = 0; }
+          G.state = 'patrol';
           toast('奶奶被你惊醒了！「小猫咪别跑！」');
           tone(300, 500, 0.2, 'sine', 0.2);
-          if (night) beamStart();   // v4.2 辰：夜里这一醒不是直接扑过来，先摸起手筒低头扫一圈
         }
       } else if (d < CFG.sneakDist) {
         unlock('midnight_sneak');
@@ -2278,6 +2350,7 @@ function updateWatch(dt) {
 }
 function standUp() {
   G.sitting = false; grandma.position.y = 0;
+  grandma.rotation.x = 0;                             // v4.8 ①：从床上爬起来时先把躺姿掰直
   gmParts.torso.rotation.x = 0.14; gmParts.head.rotation.y = 0;
 }
 function updateEat(dt) {
@@ -2306,8 +2379,118 @@ function updateEat(dt) {
   }
   grandma.rotation.y += (() => { let d = G.faceYaw - grandma.rotation.y; while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI; return d * Math.min(1, dt*8); })();
 }
+/* ---- v4.8 ①：午夜洗漱流程 —— 洗澡（锁门 60 秒）→ 换睡衣 → 洗手台刷牙 → 回卧室睡 ---- */
+function bathDoor() { return DOORS.find(d => d.tag === 'bath'); }
+function startRest() {
+  if (G.state === 'watch' || G.sitting) standUp();
+  G.state = 'rest'; G.restPhase = 'toBath'; G.restT = 0; G.restBed = ''; G.inBed = '';
+  G.snooze = false; grandma.rotation.x = 0; grandma.position.y = 0;
+  gmParts.handPan.visible = false; gmParts.broom.visible = false; gmParts.ladle.visible = false;
+  const p = player.pos;
+  if (p.x > 52.9 && p.z > RM.zM && p.z < RM.z1 + 1.6) {   // 玩家赖在洗澡间里 → 拎到门外
+    p.set(55.75, 0, RM.z1 + 1.5); player.feet = 0; player.vel.set(0, 0, 0);
+    toast('她把你从浴缸边拎出来搁到了门外：「我要洗澡了——不许闯进来」', true);
+  }
+}
+function endRest() {
+  const bd = bathDoor(); if (bd) bd.locked = false;
+  for (const m of GM_PJ) m.visible = false;
+  gmBrush.visible = false; for (const b of GM_FOAM) b.visible = false;
+  G.restPhase = ''; G.restBed = ''; G.inBed = '';
+  if (G.state === 'rest' || G.state === 'sleep') {
+    if (G.sitting || G.inBed) standUp();
+    grandma.rotation.x = 0;
+    G.state = 'patrol'; G.tvTimer = 0;
+    G.wp = Math.floor(Math.random() * G.patrolPts.length);
+  }
+}
+function gmLieDown(bed) {
+  const c = bed === 'b2' ? { x: 57.7, z: 2.1 } : { x: 1.5, z: 1.9 };
+  grandma.position.set(c.x, 0.52, c.z);
+  grandma.rotation.x = -Math.PI / 2 + 0.1;             // 头朝枕头（-z 那侧）躺平
+  gmParts.armL.rotation.x = 0.05; gmParts.armR.rotation.x = 0.05; gmParts.armRel.rotation.x = -0.15;
+  gmParts.legL.rotation.x = 0; gmParts.legR.rotation.x = 0;
+  gmParts.kneeL.rotation.x = 0; gmParts.kneeR.rotation.x = 0;
+  gmParts.torso.rotation.x = 0.06;
+  G.inBed = bed; G.sitting = true; G.state = 'sleep'; G.restPhase = 'settle';
+  tone(180, 130, 0.4, 'sine', 0.1);
+}
+function updateRest(dt) {
+  const rp = G.restPhase;
+  if (rp === 'toBath') {
+    const tx = 55.75, tz = RM.z1 + 0.75;
+    const dx = tx - grandma.position.x, dz = tz - grandma.position.z, dist = Math.hypot(dx, dz);
+    if (dist < 0.9 || G.restT > 14) {
+      const bd = bathDoor(); if (bd) { bd.locked = true; shutDoor(bd); }
+      grandma.position.set(56.6, 0, 11.6); G.faceYaw = Math.PI;   // 闪进洗澡间，背对门面朝浴缸
+      G.restPhase = 'bath'; G.restT = CFG.bathSec;
+      tone(320, 210, 0.2, 'square', 0.14);
+      toast('洗澡间的门「咔哒」反锁了——<b>这一小时她是奶奶的</b>，水声哗哗的', true);
+    } else { gmWalk(dx, dz, dist, CFG.grandmaPatrol * 1.15, dt); G.restT += dt; }
+    return;
+  }
+  if (rp === 'bath') {
+    G.restT -= dt;
+    if (Math.random() < dt * 0.7) tone(900 + Math.random() * 500, 700, 0.05, 'sine', 0.03);   // 水花声
+    if (G.restT <= 0) {
+      const bd = bathDoor(); if (bd) bd.locked = false;
+      for (const m of GM_PJ) m.visible = true;
+      grandma.position.set(55.75, 0, RM.z1 + 0.8); grandma.rotation.x = 0; G.faceYaw = Math.PI;
+      G.restPhase = 'toSink'; G.restT = 0;
+      toast('水声停了。她套上一身印着小星星的<b>睡衣</b>，还戴了顶浴帽，出来往洗手台去', true);
+    }
+    return;
+  }
+  if (rp === 'toSink') {
+    G.restT += dt;
+    const dx = 51.6 - grandma.position.x, dz = 9.4 - grandma.position.z, dist = Math.hypot(dx, dz);
+    if (dist < 0.9 || G.restT > 6) {
+      grandma.position.set(51.55, 0, 9.35); G.faceYaw = Math.PI;   // 隔墙抄近道：她熟门熟路
+      gmBrush.visible = true; G.restPhase = 'brush'; G.restT = 0;
+      toast('她站在洗手台前挤好牙膏，牙刷伸进嘴里');
+    } else gmWalk(dx, dz, dist, CFG.grandmaPatrol * 1.2, dt);
+    return;
+  }
+  if (rp === 'brush') {
+    G.restT += dt;
+    const sw = Math.sin(G.restT * 7);
+    gmParts.torso.rotation.x = 0.28; gmParts.head.rotation.x = -0.3;
+    gmParts.armR.rotation.x = -1.15 + sw * 0.22; gmParts.armRel.rotation.x = -1.25;   // 手肘抵着脸颊刷
+    for (let i = 0; i < GM_FOAM.length; i++) {
+      const b = GM_FOAM[i];
+      b.visible = 1 + i * 1.1 < G.restT && G.restT < CFG.brushSec - 0.4;               // 泡沫一颗颗冒出来，全接在盆里
+      if (b.visible) b.position.y = 0.9 + Math.sin(performance.now() * 0.004 + i) * 0.012;
+    }
+    if (Math.random() < dt * 1.2) tone(500 + Math.random() * 300, 420, 0.04, 'sine', 0.02);
+    if (G.restT >= CFG.brushSec) {
+      gmBrush.visible = false; for (const b of GM_FOAM) b.visible = false;
+      gmParts.torso.rotation.x = 0.14; gmParts.head.rotation.x = -0.12;
+      gmParts.armR.rotation.x = 0.12; gmParts.armRel.rotation.x = -0.25;
+      G.restBed = Math.random() < CFG.bedBigP ? 'b2' : 'b1';
+      G.restPhase = 'toBed'; G.restT = 0;
+      toast(G.restBed === 'b2' ? '她漱了口，吹干牙刷——今晚<b>睡那张大床</b>，你捡漏的机会小'
+        : '她漱了口，把牙刷挂回杯子上，趿拉着往小卧室去了');
+    }
+    return;
+  }
+  if (rp === 'toBed') {
+    G.restT += dt;
+    const tx = G.restBed === 'b2' ? 57.7 : 1.5;
+    const tz = G.restBed === 'b2' ? 3.6 : 3.2;
+    const lim = G.restBed === 'b2' ? 2 : 12;
+    const dx = tx - grandma.position.x, dz = tz - grandma.position.z, dist = Math.hypot(dx, dz);
+    if (dist < 1.1 || G.restT > lim) {
+      grandma.position.y = 0; grandma.rotation.x = 0;
+      gmLieDown(G.restBed);
+      toast('她掀开被角躺平，被子一拉到下巴：「……灯灭了。」', true);
+    } else gmWalk(dx, dz, dist, CFG.grandmaPatrol * 1.35, dt);
+    return;
+  }
+  G.state = 'patrol'; G.restPhase = '';
+}
 function aggro() {
-  if (G.state === 'ko' || G.state === 'shop') return;
+  if (night) return;                       // v4.8 ④：午夜是唯一的安定点——这一宿她的锅抡不下来
+  if (G.state === 'ko' || G.state === 'shop' || G.state === 'rest') return;
   if (G.calmT > 0) { G.anger = 0; return; }          // v3.4 A：开局不生气
   if (G.sitting) standUp();                 // v2.8：看电视被惹毛先起身
   G.state = 'chase'; G.t = chaseTime();     // v2.8：怒气越高追得越久（怒气 0 时仍是 chaseGiveUp）
@@ -2545,7 +2728,7 @@ function updateBBQ(dt) {
   }
 }
 function grandmaCameToEat() {
-  if (G.state === 'ko' || G.state === 'sleep' || G.state === 'eat' || player.dead) return;
+  if (G.state === 'ko' || G.state === 'sleep' || G.state === 'eat' || G.state === 'rest' || night || player.dead) return;
   if (G.state === 'chase') {                              // 香味降仇恨：放下锅不追了
     G.state = 'patrol'; G.tvTimer = 0;
     toast('奶奶放下平底锅吸了吸鼻子："好香…这次先不追你。"');
@@ -2562,6 +2745,11 @@ function grandmaSmelledSmoke() {
   if (G.state === 'watch') standUp();
   if (G.state === 'eat') { gmParts.head.rotation.x = -0.12; G.eatT = 0; }
   addAnger(CFG.angerGain);                  // v2.8：烤糊惹毛她，怒气叠加后再算追击时长
+  if (night) {                              // v4.8 ④：午夜不攻击——账记下，人不动
+    G.grudge = Math.max(G.grudge, CFG.grudgeHit * 0.5);
+    toast('糊烟飘到奶奶鼻子底下——她隔着洗澡间门骂了一句，没出来追你', true);
+    return;
+  }
   G.state = 'chase'; G.t = chaseTime();
   toast('糊烟飘到奶奶鼻子底下：「把厨房烤成这样？！」', true);
   tone(400, 200, 0.3, 'square', 0.2);
@@ -2714,7 +2902,11 @@ function respawn() {
   despawnBlob();   // v3.5 L：重生回来，那团黑跟到这儿为止
   if (player.zone !== 'house') { player.zone = 'house'; applyAmbient(); }   // v3.2 C：死在楼道，醒来还是在奶奶床上
   player.pos.set(1.5, 0.62, 1.15);  // 奶奶的床上
-  player.feet = 0.58; player.vel.set(0, 0, 0);
+  player.feet = 0.58;
+  if (night && (G.state === 'sleep' || G.state === 'rest') && G.inBed === 'b1') {   // v4.8 ①：她睡在这张床上，别把猫叠上去
+    player.pos.set(2.9, 0, 2.8); player.feet = 0;
+  }
+  player.vel.set(0, 0, 0);
   player.yaw = 0; player.pitch = 0; player.tYaw = 0; player.tPitch = 0;
   player.dead = false;
   if (player.duct) { player.duct = false; DUCT.on = false; }   // v4.2 子：重生是在奶奶床上，管子里不能留猫
@@ -2747,8 +2939,8 @@ function respawn() {
   player.soupT = 0; if (soupBadgeEl) soupBadgeEl.style.display = 'none';   // v3.2 A：重生不带 buff
   player.grabT = 0;                                                        // v3.3：兜底（被拎着时不会死）
   if (G.grudge >= CFG.grudgeCamp) G.campT = CFG.campT;                      // v3.3：死仇 → 她到卧室门口等你（只守这段时间）
-  // 奶奶若还在卧室附近，送回客厅
-  if (grandma.position.x < 4 && grandma.position.z < 4) {
+  // 奶奶若还在卧室附近，送回客厅（v4.8 ①：午夜洗漱/睡在床上不动她）
+  if (G.state !== 'rest' && G.state !== 'sleep' && grandma.position.x < 4 && grandma.position.z < 4) {
     grandma.position.set(8*S, 0, 4.5*S);
   }
   if (G.state === 'ko') { G.koT = 0; G.flyT = 0; }
@@ -2804,6 +2996,11 @@ const ACH = {
   hall_wreck:     '楼道破坏王：在长廊里撞倒五样东西',
   bell_dash:      '按了就跑：按响门铃再溜出十二米',
   no_lift:        '此路不通：真把那部永远不来的电梯等开过',
+  piggy_back:     '免费搬运：趴在搬家师傅的箱子上蹭到楼道',
+  cup_tower:      '拆迁猫：一局连碎 5 只杯子',
+  lift_ride:      '蹭电梯：跟着奶奶的电梯门一块儿上下',
+  rat_hunter:     '捕鼠专员：半夜按住那只老鼠',
+  pillow_toss:    '枕头判官：把老鼠放到奶奶枕头边',
   crouch_line:    '猫腰穿楼：压低身子从晾衣绳底下过',
   /* v4.0 A~L */
   night_snack:    '月光食堂：夜里就着冰箱那束光偷吃一顿',
@@ -3430,7 +3627,8 @@ document.getElementById('cheatGo').addEventListener('click', submitCheat);
 addEventListener('keydown', e => {
   if (!cheatOpen) return;
   if (e.code === 'Enter') submitCheat();
-  if (e.code === 'Escape') closeCheat();   // T 还给商城，面板不跟它抢（Esc / 点遮罩 / M 关）
+  if (e.code === 'Escape') closeCheat();   // T 还给商城，面板不跟它抢（Esc / 点遮罩 / 1 关）
+  if ((e.code === 'Digit1' || e.code === 'Numpad1') && !cheatInput.value) { e.preventDefault(); closeCheat(); }   // v4.7.1：空框按 1 即关（原 111 挪成 123）
 });
 applyFur(furSave.sel);
 renderTopPanel();
@@ -3468,6 +3666,14 @@ function onPropLanded(pr) {
   addScore(pr.kind === 'glass' ? SCORE.glass : SCORE.cup, pr.kind === 'glass' ? '碎酒杯' : '碎杯子');   // v3.0 B4
   spawnShards(pos.x, pos.y, pos.z, 3);                                                                  // v3.0 B5：溅碎片
   if (cupsFallen >= 3) unlock('cup_chaos');
+  G.cupStreak++;                                                    // v4.8 ②：杯塔周——一局连碎 5 只算「拆迁猫」
+  weekHit('cupTower');
+  if (G.cupStreak === 5) {
+    unlock('cup_tower'); addCoins(30, '连碎五杯');
+    albumPush('cup', '一局之内砸出一条杯子的玻璃碴路');
+    toast('第五只杯子应声而碎——你在碎瓷片上踱步，像一位验收工程的<b>拆迁猫</b>（+30 币）', true);
+    tone(90, 60, 0.35, 'square', 0.2);
+  }
   const shot = pr.shot; pr.shot = 0;   // v4.7 乙：枪打的杯子——碎渣账照走，另请搬家公司来换家具
   if (shot) { let pool = scratchTargets.filter(t => t.tag !== 'tree'); if (padUp()) pool = pool.filter(t => !/沙发/.test(t.name)); if (pool.length) requestMovers(pool[Math.floor(Math.random() * pool.length)], 'cup'); }   // v4.7 乙：碎一只杯 → 搬家公司顺带换一件家具（猫爬架不在换货目录；抓板立着不换沙发）
   if (G.state === 'patrol' || G.state === 'chase') {
@@ -3882,7 +4088,8 @@ function gmActLabel() {   // 罗盘上直接写她在干嘛
   if (G.state === 'shop') return { toDoor: '奶奶·去门口', toHall: '奶奶·楼道里', wait: '奶奶·等电梯', board: '奶奶·进电梯', gone: '奶奶·买菜中', ride: '奶奶·上楼中', toHome: '奶奶·回家路上' }[G.shopPhase] || '奶奶·回家查岗';
   if (G.state === 'chase') return '奶奶·追你';
   if (G.state === 'ko') return '奶奶·倒地';
-  if (G.state === 'sleep') return '奶奶·打盹';
+  if (G.state === 'sleep') return G.inBed ? '奶奶·睡熟了' : '奶奶·打盹';
+  if (G.state === 'rest') return { toBath: '奶奶·去洗澡', bath: '奶奶·洗澡(锁门)', toSink: '奶奶·换睡衣', brush: '奶奶·刷牙', toBed: '奶奶·回卧室', settle: '奶奶·熄灯' }[G.restPhase] || '奶奶·洗漱中';
   if (G.state === 'watch') return WILD.ch ? '奶奶·看动物世界' : '奶奶·看猫片';   // v4.1 辛
   if (G.state === 'eat') return '奶奶·偷吃';
   if (G.state === 'sweep') return '奶奶·扫地';
@@ -4157,7 +4364,7 @@ function gmFace(dt) {
 }
 /* ---- v3.3：hunt 寻仇（追完不收锅，挨个地方翻）/ 掀窝 / 拎猫认罚 / 上供鱼 ---- */
 function startHunt(loud) {
-  if (G.calmT > 0 || G.state === 'shop' || G.state === 'ko') return;
+  if (night || G.calmT > 0 || G.state === 'shop' || G.state === 'ko' || G.state === 'rest') return;   // v4.8 ④：午夜不寻仇
   if (G.state === 'watch' && WILD.ch) { G.huntPend = 1; return; }   // v4.1 辛：动物世界没放完，她赖在沙发上不起来      // v3.4 A / G / F：被打晕那 20 秒她寻不了仇
   if (PHONE.on) { G.huntPend = 1; return; }                          // v4.2 丑：这一阵她一只手占着，翻不了你的窝——账挂到电话挂了以后
   G.state = 'hunt'; G.huntT = CFG.huntT; G.huntI = 0; G.huntHold = 0;
@@ -4290,9 +4497,9 @@ function gmBackToPatrol() {
 function catUnreachable() { return !!player.hideBox || !!player.curtain || player.inWasher > 0 || player.duct; }   // v2.8 纸箱·洗衣机 / v3.0 窗帘 / v4.2 子 通风管道
 function gmAway() { return G.state === 'shop' && G.shopPhase !== 'toDoor'; }   // v3.4 G：她人已不在屋里——看不见、打不着、也不来查
 function grandmaLook(x, z, why, hurtless) {   // 没亲眼看见 → 只是走过来看看；hurtless = 这趟是去办别的事，不是来抓猫
-  if (G.state === 'ko' || G.state === 'sleep' || G.state === 'chase' || G.state === 'shop') return false;   // v3.4 G：出门买菜的路上不拐弯看
+  if (G.state === 'ko' || G.state === 'sleep' || G.state === 'rest' || G.state === 'chase' || G.state === 'shop') return false;   // v3.4 G：出门买菜的路上不拐弯看
   if (G.state === 'watch') standUp();
-  G.state = 'look'; G.lookAt = { x, z }; G.lookT = 0; G.lookHurtless = !!hurtless;
+  G.state = 'look'; G.lookAt = { x, z }; G.lookT = 0; G.lookHurtless = !!hurtless; G.lookRum = 0;
   if (why) toast(why);
   return true;
 }
@@ -4315,14 +4522,39 @@ function updateLook(dt) {
         G.lookT = Math.min(G.lookT + dt, CFG.lookTime - 0.6);
         gmFace(dt); return;
       }
+      if (night) { addGrudge(2, '她借着夜里的动静凑到跟前，把你认了个正着'); toast('奶奶凑到跟前把你认了认——半夜里她懒得掏锅，哼一声转身回床', true); G.lookT = Math.min(G.lookT + dt, CFG.lookTime - 0.6); gmFace(dt); return; }
       toast('奶奶一眼看到了你！', true); aggro(); return;
     }
-    if (G.lookT >= CFG.lookTime) { gmBackToPatrol(); toast('奶奶没发现什么，嘀咕着走开了'); }
+    if (G.lookRum > 0) {                                        // v4.8 ⑤：查到现场、账没清 → 就地翻找一通
+      G.lookRum += dt;
+      gmParts.head.rotation.x = -0.5;
+      gmParts.armR.rotation.x = -1.0 + Math.sin(performance.now() * 0.01) * 0.5;
+      gmParts.armRel.rotation.x = -1.1;
+      if (Math.random() < dt * 2) tone(600 + Math.random() * 400, 400, 0.05, 'triangle', 0.08);
+      if (G.lookRum > 2.6) {
+        G.lookRum = 0;
+        const hb = (player.hideBox && !player.hideBox.hall) ? player.hideBox : null;
+        gmBackToPatrol();
+        if (hb && Math.hypot(hb.x - G.lookAt.x, hb.z - G.lookAt.z) < 2.2) {
+          tone(140, 90, 0.18, 'square', 0.15);
+          addGrudge(4, '她翻找你时顺脚踹了一脚纸箱');
+          toast('她把手伸到你那只纸箱上<b>晃了两下</b>——你屏住呼吸，箱子吱呀一声又立住了', true);
+        } else toast('她把现场那几样翻来覆去查了一遍，没查出名堂，嘀咕着走了');
+      }
+      gmFace(dt); return;
+    }
+    if (G.lookT >= CFG.lookTime) {
+      if (!G.lookHurtless && (G.anger > 0 || G.grudge > 0) && Math.random() < 0.5) {   // v4.8 ⑤：有账在身，白看一眼不算完
+        G.lookRum = 0.01;
+        toast('奶奶蹲下身，就着那声响的地方<b>一件一件翻</b>', true);
+        gmParts.head.rotation.x = -0.5;
+      } else { gmBackToPatrol(); toast('奶奶没发现什么，嘀咕着走开了'); }
+    }
   }
   gmFace(dt);
 }
 function startSearch(x, z) {   // 猫当着她的面消失 → 到跟前找
-  if (G.state === 'ko' || G.state === 'sleep' || G.state === 'shop') return;
+  if (G.state === 'ko' || G.state === 'sleep' || G.state === 'rest' || G.state === 'shop') return;
   if (G.state === 'watch') standUp();
   G.state = 'search'; G.searchAt = { x, z }; G.searchT = 0;
   toast('奶奶：「猫呢？明明跑这儿来了…」');
@@ -4665,12 +4897,16 @@ function updateMovers(dt) {
       m.t -= dt; poseM(m, dt, 0);
       if (m.t <= 0) m.state = 'leave';
     } else if (m.state === 'leave') {
-      m.pack.visible = false;
+      if (G.pigM !== m) m.pack.visible = false;          // v4.8 ③：箱上趴着猫，箱子就别凭空消失
       if (walkM(m, DOOR_X, 0.7, 2.8, dt) < 0.9) {
         m.state = 'gone'; m.mesh.visible = false;
         const ci = colliders.indexOf(m.col); if (ci >= 0) colliders.splice(ci, 1);
+        if (G.pigM === m) piggyOff(true);                // v4.8 ③：师傅进电梯，箱上的猫被一并带下楼
       } else poseM(m, dt, 0);
     } else poseM(m, dt, 0);
+    /* v4.8 ③：落地歇脚的箱子离手近——猫自己蹭上去 */
+    if (!G.pigM && m.state === 'out' && m.pack.visible && !player.dead && !player.riding &&
+        player.feet < 1.2 && !catUnreachable() && Math.hypot(player.pos.x - m.x, player.pos.z - m.z) < 1.35) piggyOn(m);
   }
   if (movers.phase === 'work' && movers.crew.every(m => m.state === 'idle')) {
     movers.phase = 'carry';
@@ -4689,6 +4925,37 @@ function updateMovers(dt) {
     tone(880, 1320, 0.16, 'sine', 0.18);
   }
   if (movers.phase === 'carry' && movers.crew.every(m => m.state === 'out' || m.state === 'leave' || m.state === 'gone')) movers.phase = 'leave';
+}
+/* ---- v4.8 ③：扒搬家箱——师傅抬箱子进电梯那一路，猫趴在箱顶蹭下楼 ---- */
+const _pigv = new THREE.Vector3();
+function piggyOn(m) {
+  if (player.held) dropHeld(true);
+  G.pigM = m;
+  tone(520, 800, 0.12, 'triangle', 0.12);
+  addScore(SCORE.piggy, '扒上搬家箱');
+  unlock('piggy_back');
+  toast('你悄悄趴上那只捆好的大纸箱——<b>师傅浑然不觉</b>，还得抬好一阵呢', true);
+}
+function piggyFollow(dt) {
+  const m = G.pigM;
+  if (!m || !m.mesh.visible || m.state === 'gone') { piggyOff(true); return; }
+  if (m.state === 'chase') { piggyOff(false); toast('师傅抡着撬棍回头赶人，你从他箱子上跳了下来', true); return; }
+  const v = m.pack.getWorldPosition(_pigv);
+  player.pos.x = v.x; player.pos.z = v.z;
+  player.feet = v.y + 0.5; player.vel.set(0, 0, 0);
+}
+function piggyOff(carried) {
+  const m = G.pigM; G.pigM = null;
+  player.feet = 0; player.vel.set(0, 0, 0);
+  if (carried === true) {
+    if (m) m.pack.visible = false;
+    if (player.zone === 'house') goHall();
+    toast('师傅抬着箱子进了电梯——<b>你被一并带下楼</b>，楼道里凉飕飕的', true);
+    addScore(SCORE.liftRide, '扒箱蹭到楼道');
+  } else if (m) {
+    player.pos.set(m.x + 0.6, 0, m.z + 0.6);
+    resolve(player.pos, CFG.catRadius, 0, 0.35);
+  }
 }
 
 /* ---- 垃圾桶：撞翻后奶奶过来扫 5 秒 ---- */
@@ -4832,12 +5099,12 @@ function updateRobot(dt) {
 }
 
 /* ---- 纸箱：钻进去奶奶找不到 ---- */
-const hideBoxes = [ { name: '卧室纸箱', x: 2.55, z: 2.5, mesh: box1, col: box1Col }, { name: '客厅纸箱', x: 15.2*S, z: 9.6*S, mesh: box2, col: box2Col } ];
+const hideBoxes = [ { name: '卧室纸箱', x: 2.55, z: 2.5, mesh: box1, col: box1Col, noEnter: true }, { name: '客厅纸箱', x: 15.2*S, z: 9.6*S, mesh: box2, col: box2Col } ];   // v4.8 ③：卧室那只顶着五级头的取件位，不再能钻
 for (const b of hideBoxes) b.home = { x: b.x, z: b.z };   // v4.1 庚：拱纸箱要记得原位置
 function nearBox() {
   if (player.dead || catUnreachable() || player.riding) return null;
   const hm = player.zone === 'hall' ? currentHome() : null;            // v3.2 C2：门外只认自己这一户的两只纸箱
-  for (const b of (hm ? hm.boxes : hideBoxes)) if (Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < 1.3) return b;
+  for (const b of (hm ? hm.boxes : hideBoxes)) if (!b.noEnter && Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < 1.3) return b;
   if (player.zone === 'hall')                                              // v3.8 甲10：三座纸箱塔的塔根也钻得进
     for (const b of hall.boxes) if (Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < 1.3) return b;
   return null;
@@ -4864,7 +5131,7 @@ function exitBox() {
       nc.t = Math.max(nc.t, 4); nc.findT = 0;
       toast(nc.name + '：「在这儿呢！」又举起了平底锅', true); break;
     }
-  } else if (G.state === 'search') { G.state = 'chase'; G.t = Math.max(G.t, 4); toast('奶奶：「在这儿呢！」又举起了平底锅'); }
+  } else if (G.state === 'search') { if (night) { G.state = 'look'; G.lookAt = { x: player.pos.x, z: player.pos.z }; G.lookT = 0; toast('奶奶：「在这儿呢！」——半夜里她只是蹲下来多看了你两眼'); } else { G.state = 'chase'; G.t = Math.max(G.t, 4); toast('奶奶：「在这儿呢！」又举起了平底锅'); } }
 }
 
 /* ---- 小猫伙伴（商城按 9 买）：逗一下就把奶奶引开 ---- */
@@ -4935,6 +5202,8 @@ const SCORE = {
   duct: 16, call: 12, pad: 8, lockout: 22, mimic: 3, reclaim: 15, green: 15, sweater: 9, drink: 6, door: 5, beam: 10,
   /* v4.4（§四十七 己）：枪打邻居是重罪，近战 npcHit 的两倍多 */
   npcShot: -60,
+  /* v4.8 */
+  piggy: 14, rat: 12, liftRide: 8,
 };
 let SC = { score: 0, best: 0, record: false, round: 0 };
 try { const s = JSON.parse(localStorage.getItem('imacat-score') || '{}'); if (typeof s.best === 'number') SC.best = s.best; } catch (e) {}
@@ -5248,7 +5517,7 @@ function updateGuest(dt) {
   const m = guest.mesh;
   /* v3.2 B：奶奶主动到门口接人，再往餐桌那边领（她在追 / 倒 / 睡觉就先不管，缓过来还来得及就去） */
   if (!guest.hosted && guest.doorT >= 1 && (guest.phase === 'in' || (guest.phase === 'toTable' && guest.x < 20)) &&
-      G.state !== 'ko' && G.state !== 'sleep' && G.state !== 'chase') {
+      G.state !== 'ko' && G.state !== 'sleep' && G.state !== 'chase' && G.state !== 'rest' && !night) {   // v4.8 ①：午夜不待客
     guest.hosted = true;
     if (G.state === 'watch') standUp();
     G.state = 'guest'; G.hostPhase = guest.phase === 'in' ? 'toDoor' : 'toTable';
@@ -6456,6 +6725,71 @@ function onZoneToHall() {
   if (blob2.on) despawnBlob('你退回那条 400 米的长廊，第二团黑没有跟过来', true);
   blob2.waitT = 0; hall.vSurv = 0;
 }
+/* ---- v4.8 ⑦：负一层「楼下」背景区 + 蹭电梯 ---- */
+const DOWN = { built: false, tube: null, flick: 0, n: 0 };
+function buildDown() {
+  if (DOWN.built) return;
+  DOWN.built = true;
+  const g = new THREE.Group(); scene.add(g);
+  const conc = M(0x57524b, 0.95, 0.05), wall = M(0x6a6459, 0.9, 0.05), steel = M(0x9aa1a8, 0.35, 0.6);
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(24, 8), conc);
+  fl.rotation.x = -Math.PI / 2; fl.position.set(DOWN_X + 11, 0.001, 0); g.add(fl);
+  const ce = new THREE.Mesh(new THREE.PlaneGeometry(24, 8), wall);
+  ce.rotation.x = Math.PI / 2; ce.position.set(DOWN_X + 11, 2.7, 0); g.add(ce);
+  const dbox = (sx, sy, sz, x, y, z, mat) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat || wall);
+    m.position.set(x, y, z); g.add(m); return m;
+  };
+  dbox(24, 2.7, 0.24, DOWN_X + 11, 1.35, 3.2); dbox(24, 2.7, 0.24, DOWN_X + 11, 1.35, -3.2);
+  dbox(0.24, 2.7, 6.6, DOWN_X + 23, 1.35, 0); dbox(0.24, 2.7, 6.6, DOWN_X - 0.1, 1.35, 0, M(0x4f4a44, 0.9, 0.05));
+  const wc = (x0, x1, z0, z1) => colliders.push({ x0, x1, z0, z1, top: 2.7, zone: 'down' });
+  wc(DOWN_X, DOWN_X + 23, 3.1, 3.4); wc(DOWN_X, DOWN_X + 23, -3.4, -3.1);
+  wc(DOWN_X + 22.9, DOWN_X + 23.2, -3.2, 3.2); wc(DOWN_X - 0.3, DOWN_X - 0.02, -3.2, 3.2);
+  // 电梯门（不锈钢对开）+ 门框 + 呼叫钮
+  dbox(0.05, 2.15, 1.0, DOWN_X + 0.08, 1.08, -0.55, steel); dbox(0.05, 2.15, 1.0, DOWN_X + 0.08, 1.08, 0.55, steel);
+  dbox(0.1, 2.4, 0.16, DOWN_X + 0.1, 1.2, -1.18, M(0x3d3a36, 0.8, 0.2)); dbox(0.1, 2.4, 0.16, DOWN_X + 0.1, 1.2, 1.18, M(0x3d3a36, 0.8, 0.2));
+  dbox(0.06, 0.1, 0.08, DOWN_X + 0.16, 1.3, -1.5, M(0xd8543f, 0.5, 0.4));   // 呼叫钮
+  // 屋顶管线 + 两只堆在墙根的杂物箱 + 一盏会闪的灯管
+  for (let i = 0; i < 3; i++) {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.07 + i * 0.02, 0.07 + i * 0.02, 22, 8), M(0x6b4a3a, 0.85, 0.3));
+    pipe.rotation.z = Math.PI / 2; pipe.position.set(DOWN_X + 11, 2.42 - i * 0.09, -1.6 + i * 1.5); g.add(pipe);
+  }
+  dbox(1.1, 0.9, 1.1, DOWN_X + 19.6, 0.45, 2.2, M(0x8a7a5c, 0.9, 0.1));
+  dbox(0.9, 0.7, 0.9, DOWN_X + 18.2, 0.35, -2.3, M(0x74624a, 0.9, 0.1));
+  const tube = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.16), new THREE.MeshBasicMaterial({ color: 0xfff2cf, transparent: true, opacity: 0.85 }));
+  tube.position.set(DOWN_X + 8, 2.58, 0); g.add(tube); DOWN.tube = tube;
+  const lt = new THREE.PointLight(0xffe9c4, 0.85, 14, 1.8); lt.position.set(DOWN_X + 6, 2.4, 0); g.add(lt);
+  const lt2 = new THREE.PointLight(0xc46b4f, 0.35, 10, 2); lt2.position.set(DOWN_X + 17, 2.2, 0); g.add(lt2);
+}
+function downTick(dt) {
+  if (!DOWN.built || !DOWN.tube) return;
+  DOWN.flick -= dt;
+  if (DOWN.flick <= 0) { DOWN.flick = 0.06 + Math.random() * 0.5; DOWN.tube.material.opacity = 0.15 + Math.random() * 0.75; }
+}
+function downTarget() {
+  if (Math.hypot(player.pos.x - (DOWN_X + 0.8), player.pos.z) < 2.4) return { kind: 'goUp', d: 0 };
+  return null;
+}
+function playerRideDown() {
+  buildDown(); DOWN.n++;
+  player.zone = 'down';
+  player.pos.set(DOWN_X + 2.4, 0, 0); player.feet = 0; player.vel.set(0, 0, 0);
+  player.yaw = player.tYaw = -Math.PI / 2; player.pitch = player.tPitch = 0;
+  applyAmbient();
+  tone(340, 180, 0.5, 'sine', 0.14);
+  unlock('lift_ride'); addScore(SCORE.liftRide, '蹭着奶奶的电梯下了楼');
+  albumPush('lift', '头一回跟着那部电梯下了负一层');
+  toast('你贴着轿厢门缝溜了进去——门一合，<b>这楼还真有负一层</b>：灯管在闪，一股子潮湿味', true);
+}
+function goUp() {
+  if (G.shopPhase === 'gone') { toast('你跳起来够那粒呼叫钮——<b>电梯还在楼下</b>，红灯纹丝不动', true); tone(160, 120, 0.15, 'square', 0.1); return false; }
+  player.zone = 'hall';
+  player.pos.set(CFG.hallX + 14, 0, -0.6); player.feet = 0; player.vel.set(0, 0, 0);
+  player.yaw = player.tYaw = Math.PI / 2; player.pitch = player.tPitch = 0;
+  applyAmbient(); snd.door(); tone(700, 1000, 0.22, 'sine', 0.12);
+  toast('「叮」——你回到了 4 楼走廊，身后的电梯门慢慢合上，负一层那盏闪灯跟你没关系了', true);
+  return true;
+}
 function voidTick(dt) {                        // v3.6 ①：在会室里多活 60 秒，就有人给你记一笔
   if (player.zone !== 'void' || !night || player.dead) return;
   hall.vSurv += dt;
@@ -6945,7 +7279,7 @@ function exitCurtain(broken) {
   player.pos.set(c.x, 0, HD - 1.15); player.feet = 0; player.vel.set(0, 0, 0);
   resolve(player.pos, CFG.catRadius, 0, 0.35);
   if (broken) { addAnger(6); tone(180, 120, 0.2, 'square', 0.14); }
-  if (G.state === 'search') { G.state = 'chase'; G.t = Math.max(G.t, 4); toast('奶奶一把掀开窗帘：「在这儿呢！」'); }
+  if (G.state === 'search') { if (night) { G.state = 'look'; G.lookAt = { x: c.x, z: c.z }; G.lookT = 0; toast('奶奶掀开窗帘一角，打了个哈欠：「……猫都不睡觉的吗。」'); } else { G.state = 'chase'; G.t = Math.max(G.t, 4); toast('奶奶一把掀开窗帘：「在这儿呢！」'); } }
 }
 function updateCurtain(dt) {
   for (const c of curtains) {
@@ -7023,6 +7357,8 @@ function hallTarget() {                                                   // v3.
 function interactTarget() {   // 提示与执行共用，避免「提示一个、按下去是另一个」
   if (player.dead) return null;
   if (player.riding) return { kind: 'dismount', d: 0 };
+  if (player.zone === 'down') return downTarget();       // v4.8 ⑦：楼下只有一件事可干——上楼
+  if (G.pigM) return { kind: 'pigOff', d: 0 };                // v4.8 ③：箱上想下来就按 E
   if (player.curtain) return { kind: 'uncurtain', d: 0 };   // v3.0 C9
   if (player.hideBox) return { kind: 'unbox', d: 0, box: player.hideBox };
   if (player.inWasher > 0) return { kind: 'inwasher', d: 0 };
@@ -7071,6 +7407,8 @@ function interactTarget() {   // 提示与执行共用，避免「提示一个�
   if (rc) cand.push({ kind: 'reclaim', it: rc, d: -0.06 });
   if (fountainNear()) cand.push({ kind: 'fountain', d: 0.2 });
   if (BIRD.on && birdNear()) cand.push({ kind: 'bird', d: -0.2 });  // v4.0 F：窗台上那只——扑过去是撞玻璃，不是抓到。d 取负：它只有 birdLife 几秒，不能让同一扇窗的窗帘老鼠抢走这一按
+  if (ratPillowNear()) cand.push({ kind: 'ratPillow', d: -0.3 });   // v4.8 ⑥：叼着老鼠凑到枕头边，优先级压过一切
+  else if (ratNear()) cand.push({ kind: 'rat', d: -0.2 });
   if (player.held === 'fish' && bribeFish && G.grudge > 0 && G.state !== 'ko' && G.state !== 'sleep') {
     const dg = Math.hypot(player.pos.x - grandma.position.x, player.pos.z - grandma.position.z);
     if (dg < 2.4) cand.push({ kind: 'bribe', d: dg });   // v3.3：把鱼放到她脚边
@@ -7088,6 +7426,7 @@ function interact() {
   if (!t) return false;
   switch (t.kind) {
     case 'dismount': endRide(); return true;
+    case 'pigOff': piggyOff(false); toast('你从箱顶出溜下来，落地时还装作路过的样子'); return true;
     case 'unbox': exitBox(); return true;
     case 'inwasher': return true;
     case 'kitten': petKitten(); return true;
@@ -7124,6 +7463,9 @@ function interact() {
     case 'music': return musicNear();                               // v4.1 戊：E 由 digMusic 长按消化，这里只占住按键
     case 'pull': return lampPull(t.lamp);                                 // v4.0 B
     case 'bird': return birdPounce();                                     // v4.0 F
+    case 'rat': return ratCatch();                                        // v4.8 ⑥
+    case 'ratPillow': return ratPillow();                                  // v4.8 ⑥
+    case 'goUp': return goUp();                                            // v4.8 ⑦
     case 'ductIn': return ductEnter(t.gr);                                // v4.2 子
     case 'ductOut': return ductDropDo(t.gr);                              // v4.2 子
     case 'doorShut': return shutDoor(t.door);                             // v4.2 戊贰
@@ -7182,6 +7524,7 @@ function updateV28(dt) {
   updateAlarm(dt);                                                           // v3.5 K：午夜长廊的 EXIT 警报灯
   updateBlob(dt);                                                            // v3.5 L：跟着你的那团黑
   voidTick(dt);                                                              // v3.6 ①：会室生还计时
+  downTick(dt);                                                              // v4.8 ⑦：负一层那盏灯管
   dayTick(dt);                                                               // v3.6 ⑪：从早到晚的钟 + 今日搞事
   updatePaws(dt);                                                            // v3.6 ⑨：爪印淡出
   updateDoorGlow(dt); updateBasket(dt);                                      // v3.6 ⑩④：门缝透光 / 菜篮子摆一会儿收走
@@ -7221,6 +7564,7 @@ function v28Hint(it) {   // v3.5 N：提示段算过 interactTarget() 就传进�
   }
   switch (t.kind) {
     case 'dismount': return '按 <b>E</b> 从<b>扫地机器人</b>上跳下来';
+    case 'pigOff': return '按 <b>E</b> 从<b>搬家箱</b>上出溜下来（不按就一路跟到电梯口）';
     case 'unbox': return '按 <b>E</b>（或方向键）从<b>' + t.box.name + '</b>里钻出来';
     case 'inwasher': return '滚筒哗哗转…' + Math.ceil(player.inWasher) + ' 秒';
     case 'kitten': return '按 <b>E</b> 逗<b>小猫伙伴</b>窜出去，引开奶奶 ' + CFG.kittenLure + ' 秒';
@@ -7262,6 +7606,9 @@ function v28Hint(it) {   // v3.5 N：提示段算过 interactTarget() 就传进�
     case 'fishbed': return '按 <b>E</b> 把鱼按在<b>猫窝毯子</b>当中学猫埋起来';
     case 'music': return '<b>长按 E</b> ' + CFG.musicHold + ' 秒拆掉<b>八音盒的发条</b>' + (CFG.musicEvery + ' 秒自己响一回 · 响了' + MUSIC.n + '回');
     case 'bird': return '窗外有只<b>鸟</b>——按 <b>E</b> 扑过去（<b>会一头撞玻璃</b>，抓不到，但那一声算打猎）';
+    case 'rat': return '灶台脚边有只<b>活老鼠</b>——按 <b>E</b> 按住它（六成把握，按不住它就窜）';
+    case 'ratPillow': return '按 <b>E</b> 把老鼠<b>搁上奶奶的枕头</b>——成不成，看天';
+    case 'goUp': return '按 <b>E</b> 摁<b>电梯</b>上楼——今晚第二次，它真来了';
     case 'ductIn': return '检修板开着——按 <b>E</b> 钻<b>通风管道</b>（' + CFG.ductSpd.toFixed(1) + ' 米/秒，她够不着你，但你在里面每一声都听得清）';
     case 'ductOut': return t.gr ? '按 <b>E</b> 从<b>' + (t.gr.home >= 0 ? homeTag(t.gr.x) + '玄关顶上' : '检修口') + '</b>掉下去'
                                 : '管道里黑漆漆的——身下这块板是<b>实心</b>的，得摸到格栅口才出得去';
@@ -7450,16 +7797,18 @@ function toggleNight() {
   applyAmbient();
   if (night) {
     if (G.state !== 'ko') {
-      if (G.state === 'watch') standUp();
-      grandma.position.set(5.2*S, 0, 6.8*S - 0.95);   // 双人沙发旁打盹
-      G.state = 'sleep';
+      startRest();                                       // v4.8 ①：不再沙发上打盹——洗澡、刷牙、回卧室，一整套
+      toast('午夜了。奶奶拎着睡衣往洗澡间走：「都几点了！我洗澡了——」', true);
+      if (RAT) RAT.pending = true;                       // v4.8 ⑥：深夜厨房的老鼠访客
+    } else {
+      toast('午夜了……奶奶今宿在沙发上睡死过去，没人给你演示洗漱流程', true);
     }
-    toast('午夜了，奶奶在沙发边打盹……轻手轻脚', true);
     if (player.zone !== 'house') spawnBlob();   // v3.5.1：人已经在长廊里按 M 开午夜，那团黑同样跟上来（原来只在 goHall 生成）
   if (player.zone === 'void') blob2.waitT = CFG.blob2Delay;
   } else {
-    if (G.state === 'sleep') { G.state = 'patrol'; G.tvTimer = 0; }
+    if (G.state === 'rest' || G.state === 'sleep') endRest();   // v4.8 ①：天亮收流程，门也解锁
     despawnBlob('天一亮，那团黑就散了'); blob2.waitT = 0;   // v3.5 L
+    if (RAT) ratOff('天一亮，老鼠从踢脚线缝里溜了');
     toast('天亮了，奶奶又开始巡逻');
   }
 }
@@ -8194,7 +8543,7 @@ function stealPur(it) {
     it.returned = false; teethGone = true;
     tone(1600, 900, 0.12, 'triangle', 0.1);
     unlock('dentist'); albumPush('thief', '趁她打盹叼走那副假牙');
-    if (G.state !== 'sleep' && grandmaSees(player.pos.x, player.pos.z)) addGrudge(16, '她当着你的面张了张嘴，只挤出「呜哇」');
+    if (G.state !== 'sleep' && G.state !== 'rest' && grandmaSees(player.pos.x, player.pos.z)) addGrudge(16, '她当着你的面张了张嘴，只挤出「呜哇」');
     toast('你叼起<b>一副假牙</b>——塑料牙托还带着她的口水味。待会儿她骂人就只有「<b>呜哇呜哇</b>」了', true);
   } else {
     toast('你叼起<b>' + it.name + '</b>——她马上要开始翻整个屋子了', true);
@@ -8353,6 +8702,7 @@ const WEEK_RULES = [
   { key: 'propFall', name: '推杯子周', need: 2, tip: '每天推落 2 件桌上的东西' },
   { key: 'petN', name: '撩猫周', need: 1, tip: '每天摸一把别人家的猫' },
   { key: 'dawn', name: '熬鹰周', need: 1, tip: '每天活到早上 6 点' },
+  { key: 'cupTower', name: '拆迁周', need: 5, tip: '一局连碎 5 只杯子（不必同一天）' },
 ];
 const WEEK = { wk: 0, rule: 0, days: 0, best: 0, day: 0, n: 0, marked: 0 };
 function weekNo() { return Math.floor((Date.now() + 4 * 86400000) / 604800000); }
@@ -8592,6 +8942,130 @@ function birdPounce() {
   return true;
 }
 
+/* ---- v4.8 ⑥：深夜厨房的老鼠访客 ---- */
+const RAT = { on: false, pending: false, cd: 0, x: 0, z: 0, tx: 0, tz: 0, t: 0, scurryT: 0, carried: false, n: 0, mesh: null };
+const RAT_SPOTS = [
+  { x: kitX - 5.2, z: kitZ + 1.1 }, { x: kitX - 3.4, z: kitZ - 1.9 },
+  { x: 4.9 * S, z: 6.4 * S }, { x: kitX + 1.5, z: kitZ + 1.6 },
+];
+const _ratv = new THREE.Vector3();
+function ratMesh() {
+  if (RAT.mesh) return RAT.mesh;
+  const g = new THREE.Group();
+  const bd = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 7), M(0x67656e, 0.9, 0.15));
+  bd.scale.set(1.0, 0.9, 1.8); g.add(bd);
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), M(0x77757f, 0.9, 0.15));
+  hd.position.set(0, 0.015, 0.15); g.add(hd);
+  for (const s of [1, -1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 5), M(0xd9a6ad, 0.8, 0.2));
+    ear.position.set(s * 0.045, 0.06, 0.1); g.add(ear);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.011, 5, 4), M(0x121014, 0.4, 0.6));
+    eye.position.set(s * 0.024, 0.03, 0.185); g.add(eye);
+  }
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.016, 0.3, 5), M(0xc99aa2, 0.8, 0.2));
+  tail.rotation.x = Math.PI / 2 - 0.25; tail.position.set(0, 0.02, -0.28); g.add(tail);
+  g.visible = false; scene.add(g); RAT.mesh = g; return g;
+}
+function ratSpawn() {
+  const s = RAT_SPOTS[Math.floor(Math.random() * RAT_SPOTS.length)];
+  RAT.on = true; RAT.carried = false; RAT.n++;
+  RAT.x = s.x; RAT.z = s.z; RAT.scurryT = 0; ratPick();
+  ratMesh().visible = true;
+  tone(1250, 900, 0.05, 'triangle', 0.05);
+  if (Math.hypot(player.pos.x - RAT.x, player.pos.z - RAT.z) < CFG.shoutHear)
+    toast('墙角传来一阵极轻的「窸窣」——<b>厨房里有活物</b>', true);
+}
+function ratOff(msg) {
+  RAT.on = false; RAT.carried = false; RAT.pending = false; RAT.cd = undefined;
+  if (RAT.mesh) RAT.mesh.visible = false;
+  if (msg) toast(msg);
+}
+function ratPick() {
+  const s = RAT_SPOTS[Math.floor(Math.random() * RAT_SPOTS.length)];
+  RAT.tx = s.x + (Math.random() - 0.5) * 1.6; RAT.tz = s.z + (Math.random() - 0.5) * 1.6;
+  RAT.t = 1.2 + Math.random() * 2.2;
+}
+function ratTick(dt) {
+  if (!night || player.zone !== 'house') { if (RAT.on) ratOff(); return; }
+  if (!RAT.on) {
+    if (!RAT.pending) return;
+    RAT.cd = (RAT.cd === undefined ? 6 : RAT.cd) - dt;
+    if (RAT.cd > 0) return;
+    ratSpawn();
+    return;
+  }
+  const m = ratMesh(); m.visible = true;
+  if (RAT.carried) {                                        // 叼着：挂在镜头前晃
+    camera.getWorldDirection(_ratv);
+    m.position.copy(camera.position).addScaledVector(_ratv, 0.5); m.position.y -= 0.14;
+    m.rotation.set(Math.sin(performance.now() * 0.011) * 0.3, Math.PI + Math.sin(performance.now() * 0.007) * 0.4, 0);
+    return;
+  }
+  RAT.t -= dt;
+  const dx = RAT.tx - RAT.x, dz = RAT.tz - RAT.z, d = Math.hypot(dx, dz);
+  if (d > 0.15) {
+    const sp = 1.7 * (0.6 + 0.4 * Math.abs(Math.sin(performance.now() * 0.004)));   // 窜两步停一步
+    RAT.x += dx / d * sp * dt; RAT.z += dz / d * sp * dt;
+    m.rotation.y = Math.atan2(dx, dz);
+    if (Math.random() < dt * 1.6) { tone(1400 + Math.random() * 400, 1000, 0.03, 'triangle', 0.03); RAT.scurryT = 0.18; }   // 爪子刮地板
+  } else if (Math.random() < dt * 0.5) ratPick();
+  if (RAT.t <= 0) ratPick();
+  if (RAT.scurryT > 0) RAT.scurryT -= dt;
+  m.position.set(RAT.x, 0.06 + Math.abs(Math.sin(performance.now() * 0.02)) * 0.015, RAT.z);
+  const pd = Math.hypot(player.pos.x - RAT.x, player.pos.z - RAT.z);
+  if (pd < 0.75 && player.feet < 0.7) ratFlee();            // 脚边一压它就窜
+  if (!player.dead && RAT.scurryT > 0 && Math.hypot(grandma.position.x - RAT.x, grandma.position.z - RAT.z) < CFG.stepHear * hearK()) {
+    if (G.state !== 'rest' && G.state !== 'sleep') grandmaLook(RAT.x, RAT.z, '奶奶：「吱吱吱的……哪儿来的老鼠？」', true);
+  }
+}
+function ratFlee() {
+  const a = Math.random() * Math.PI * 2;
+  RAT.x = THREE.MathUtils.clamp(RAT.x + Math.sin(a) * 1.2, 1.2, HW - 1.5);
+  RAT.z = THREE.MathUtils.clamp(RAT.z + Math.cos(a) * 1.2, 1.2, HD - 1.5);
+  ratPick(); RAT.t = 2.2; RAT.scurryT = 0.3;
+  tone(900, 500, 0.08, 'triangle', 0.1);
+}
+function ratNear() {
+  return RAT.on && !RAT.carried && Math.hypot(player.pos.x - RAT.x, player.pos.z - RAT.z) < 1.1 && player.feet < 0.9;
+}
+function ratCatch() {
+  if (!ratNear()) return false;
+  RAT.scurryT = 0;
+  if (Math.random() < 0.65) {
+    RAT.carried = true;
+    unlock('rat_hunter');
+    tone(700, 1150, 0.1, 'triangle', 0.1);
+    toast('<b>按住了！</b>那只老鼠被你整只叼起来，尾巴还在你嘴边甩——该干点正事了', true);
+  } else {
+    ratFlee();
+    toast('它从你肚皮底下一溜烟走了……钻进了踢脚线缝');
+  }
+  return true;
+}
+function ratPillow() {                                       // 深夜的枕头判官：掷一次硬币
+  if (!RAT.carried) return false;
+  const pc = G.inBed === 'b2' ? { x: 57.7, z: 0.9 } : { x: 1.5, z: 0.65 };
+  RAT.carried = false;
+  if (Math.random() < 0.55) {
+    addScore(SCORE.rat, '把老鼠塞进奶奶枕头'); addCoins(12, '枕头判官');
+    unlock('pillow_toss'); albumPush('rat', '把午夜的老鼠放上了奶奶的枕头');
+    G.snooze = true;
+    tone(220, 140, 0.22, 'square', 0.14);
+    toast('「<b>吱——！</b>」奶奶一把把被子蒙过头顶，从被窝里挤出一句：「恶心死了……明天就收拾你！」<b>但她没起来</b>', true);
+    ratOff();
+  } else {
+    tone(1600, 1100, 0.06, 'triangle', 0.06);
+    toast('老鼠在枕头上拱了两下——奶奶只是翻了个身含混骂了句梦话，它趁机蹿进了床底的灰里');
+    ratFlee();
+  }
+  return true;
+}
+function ratPillowNear() {
+  if (!RAT.carried || G.state !== 'sleep' || !G.inBed || player.dead) return false;
+  const pc = G.inBed === 'b2' ? { x: 57.7, z: 0.9 } : { x: 1.5, z: 0.65 };
+  return Math.hypot(player.pos.x - pc.x, player.pos.z - pc.z) < 1.5;
+}
+
 /* ---- H 吸尘器：机器声盖住脚步，但贴太近当场被吸住 ---- */
 function vacRunning() {
   return G.state === 'patrol' && G.actPhase === 'stay' && curAct().id === 'vac' && !player.dead;
@@ -8774,7 +9248,7 @@ function howlOut() {
       addAnger(CFG.angerGain * 0.35);
       const d = Math.hypot(grandma.position.x - player.pos.x, grandma.position.z - player.pos.z);
       if (d < CFG.stepHear * hearK()) grandmaLook(player.pos.x, player.pos.z, '奶奶被你的嚎声闹醒：「嚎丧啊！」');
-      else if (G.state === 'sleep') { G.state = 'patrol'; toast('隔壁一通敲墙把奶奶从沙发上闹起来了', true); }
+      else if (G.state === 'sleep') { standUp(); G.inBed = ''; G.state = 'patrol'; toast('隔壁一通敲墙把奶奶从被窝里闹起来了', true); }
     }
   } else hallNoise(player.pos.x, player.pos.z, 1.6);                        // 门外：这一嗓子比门铃还响
 }
@@ -8829,7 +9303,7 @@ function mirrorSmash() {
   unlock('mirror_dare');
   /* 室内最响的一记（mirrorLoud 压过 1.5 的暖瓶）：她一定过来，打盹也得起 */
   const dd = Math.hypot(grandma.position.x - MIRROR_AT.x, grandma.position.z - MIRROR_AT.z);
-  if (G.state === 'sleep') { G.state = 'patrol'; G.tvTimer = 0; }
+  if (G.state === 'sleep') { standUp(); G.inBed = ''; G.state = 'patrol'; G.tvTimer = 0; }
   if (dd < CFG.stepHear * CFG.mirrorLoud * hearK()) {
     if (!grandmaLook(MIRROR_AT.x, MIRROR_AT.z + 1.0, '奶奶：「哗啦——！」她三步跨过来')) aggro();
   }
@@ -8849,7 +9323,7 @@ function bowlSpill(pr) {
   FISH.on = true; FISH.t = CFG.fishLife; FISH.slap = 0; FISH.x = x; FISH.z = z; FISH.stored = false;
   if (FISH.mesh) { FISH.mesh.visible = true; FISH.mesh.position.set(x, 0.07, z); }
   if (player.dead || G.state === 'ko') return;
-  if (G.state === 'sleep') { G.state = 'patrol'; G.tvTimer = 0; }
+  if (G.state === 'sleep') { standUp(); G.inBed = ''; G.state = 'patrol'; G.tvTimer = 0; }
   if (grandmaSees(x, z)) { addAnger(CFG.angerGain * 0.5); addGrudge(CFG.fishGrudge, '奶奶看着满地水和玻璃碴：「我的鱼！」'); aggro(); }
   else addGrudge(CFG.fishGrudge, '奶奶听见那一声响：「我的鱼！」');
   grandmaLook(x, z, '奶奶：「哗啦——什么碎了？」她快步往这边来');
@@ -8901,6 +9375,11 @@ function snoreTick() {
 function snoreWake(msg) {                                               // 贴着她动手：呼噜不一定盖得住
   if (!SNORE.near || player.dead || G.state !== 'sleep') return false;
   if (Math.random() >= CFG.snoreWake) return false;
+  if (night) {                                       // v4.8 ④：午夜惊醒≅翻身——动静记账，锅不动
+    addGrudge(CFG.snoreGrudge * 0.5, '你贴着她的耳朵捣鼓，她在被窝里哼了一声');
+    toast('奶奶含混地哼了一句，把被子蒙过头顶……你心跳到嗓子眼', true);
+    return true;
+  }
   G.state = 'patrol'; G.tvTimer = 0; G.sitting = false;
   addGrudge(CFG.snoreGrudge, msg || '你在她耳朵边上弄出的动静把她从打盹里拱醒了');
   toast('奶奶一个激灵睁开眼：<b>「你在这儿干什么！」</b>', true);
@@ -9266,6 +9745,7 @@ function updateDoors(dt) {
   for (const d of DOORS) {
     if (d.shutT > 0) d.shutT -= dt;
     let near = CHEAT.doors || (!player.dead && Math.hypot(player.pos.x - d.cx, player.pos.z - d.cz) < CFG.doorOpenDist);   // v4.6 甲 888：全自动
+    if (d.locked) near = false;             // v4.8 ①：洗澡间反锁——谁靠近都不好使
     if (!near && d.hi >= 0 && homes[d.hi] && homes[d.hi].npc) {   // 主人回自家门洞也得给他开——walkM 是真走 resolve 的
       const n = homes[d.hi].npc;
       near = Math.hypot(n.x - d.cx, n.z - d.cz) < CFG.doorOpenDist * 1.35;
@@ -9610,6 +10090,11 @@ function beamTick(dt) {
   if (d < 2.0) BEAM.dodge = BEAM.dodge + dt;            // 贴不贴得住脸是一回事，她手筒亮着的时候你敢不敢在她脚边爬过去是另一回事
   if (hit && !player.duct && BEAM.cd <= 0) {
     BEAM.cd = CFG.beamCd;
+    if (night) {                                        // v4.8 ④：午夜扫到你也就扫到——她不起夜抓猫
+      addGrudge(CFG.grudgeHit * 0.3, '她手筒的光在你身上停了两秒，她眯着眼认了认又躺平');
+      toast('那束光<b>正正打在你身上</b>——她哼了一声：「……睡你的觉去。」灯一关，人没起', true);
+      return;
+    }
     G.huntAt = { x: player.pos.x, z: player.pos.z };
     if (G.state === 'sleep') { G.state = 'patrol'; G.snooze = false; }
     if (G.state !== 'chase') {
@@ -9856,9 +10341,12 @@ function v42RoundReset() {
   GREEN.in = false; GREEN.done = false;          // done 和 SWEAT.done 一样是「一局一次」，不归零第二夜进绿门就没账了
   G.kitT = 0;                                          // v4.6 甲：下一夜奶奶还是奶奶
   endShopTrip();                                       // v4.7 丁：买菜买半截开的局——电梯门复原、人拎篮回屋
+  endRest();                                           // v4.8 ①：洗漱到一半开的局——脱睡衣、解锁、躺姿掰直
+  G.cupStreak = 0; G.pigM = null;                      // v4.8 ②③：连碎账、扒箱账按局清
+  ratOff();                                            // v4.8 ⑥：老鼠是午夜的客，换局请它退场
   if (GMKIT.mesh) GMKIT.mesh.visible = false;
   grandma.visible = true;
-  for (const d of DOORS) { d.open = 0; d.shutT = 0; d.pivot.rotation.y = 0; }
+  for (const d of DOORS) { d.open = 0; d.shutT = 0; d.pivot.rotation.y = 0; d.locked = false; }
   doorNoiseT = 0;
 }
 
@@ -9878,6 +10366,7 @@ function updateV40(dt) {
   yogurtTick(dt);
   fatTick(dt);
   birdTick(dt);
+  ratTick(dt);   // v4.8 ⑥：只有午夜厨房才有的活老鼠
   vacTick(dt);
   napTick(dt);
   treeTick(dt);
@@ -10075,6 +10564,7 @@ function updatePlayer(dt) {
   // v2.8：骑扫地机 / 钻洗衣机 / 躲纸箱时不走自己的路
   if (player.grabT > 0) { grabbedFollow(dt); return; }   // v3.3：被拎着，四肢乱蹬也动不了
   if (player.riding) { rideFollow(dt); return; }
+  if (G.pigM) { piggyFollow(dt); return; }                 // v4.8 ③：趴在搬家师傅的箱子上，路是他的
   if (player.inWasher > 0) { player.vel.set(0, 0, 0); updateSprintBar(); return; }
   if (player.duct) { ductTick(dt); updateSprintBar(); return; }              // v4.2 子：管道里只有前后两个方向
   if (player.hideBox) {
@@ -10313,6 +10803,11 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   SMILER, voidLampNear, GMKIT, HOLES, toppleClut, addHole, get smilerOpen() { return SMILER.on; },
   get cheatOpenNow() { return cheatOpen; }, get soundOn() { return SND.on; },
   movers, requestMovers, spawnMovers, updateMovers, moverHitByCat, fxHaul, fxBuildNew, walkM, poseM,
+  /* v4.8 验证入口 */
+  bathDoor, startRest, endRest, updateRest, gmLieDown, GM_PJ, gmBrush, GM_FOAM,
+  RAT, ratSpawn, ratOff, ratTick, ratCatch, ratPillow, ratNear, ratPillowNear,
+  DOWN, DOWN_X, buildDown, downTarget, playerRideDown, goUp,
+  piggyOn, piggyFollow, piggyOff,
   /* v3.5 验证入口 */
   nearestPickable, fishShielded, blob, spawnBlob, despawnBlob, updateBlob, updateAlarm,
   /* v3.6 验证入口 */
