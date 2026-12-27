@@ -1699,7 +1699,7 @@ const G = {
   slipT: 0, slipCD: 0,                        // v3.0 B5：踩碎片打滑剩余秒 / 冷却
   guestChatT: 0, hostPhase: '',                // v3.0 C7：奶奶陪客人聊天的剩余秒（期间不追不打）；v3.2 B 待客走到哪一步了
   calmT: CFG.openCalm,                          // v3.4 A：开局这段时间她压根不生气（加怒 / 发火 / 寻仇全按住）
-  shopT: CFG.shopEvery, shopPhase: '', shopBack: 0,   // v3.4 G：每隔 2 分钟出门买菜 / 出门走到门口 / 回家查家务
+  shopT: CFG.shopEvery, shopPhase: '', shopBack: 0, shopLift: null, shopKnock: false,   // v3.4 G：每隔 2 分钟出门买菜 / v4.7 丁：出门走楼道、搭电梯
   flyT: 0, flyX: 0, flyZ: 0, koShot: false,     // v3.4 F：被霰弹枪轰飞的剩余秒与方向 / 这一觉是不是枪打出来的
   fishT: 0, fishWarned: false,                  // v3.5 I：叼着鱼干的护身剩余秒 / 这一轮是否已经提示过「她的锅拐了个弯」
   patrolPts: [ [13*S, 4*S], [10.5*S, 5.8*S], [8*S, 4.2*S], [5*S, 5.5*S], [4.5*S, 2.5*S], [8*S, 8.6*S], [13*S, 8.6*S], [14.5*S, 6.0*S] ],   // v3.4 E：最后一站从 (49.5,15) 挪到 (43.5,18)，那儿新盖了三间房
@@ -1763,9 +1763,16 @@ function grandmaSpeed() {
   return base * (1 + G.anger / 100 * CFG.angerSpeedMax) * PILL.pct;  // v2.8：满怒气再快 50% / 壬：降压药不在，她追两步就喘
 }
 function startShop() {
-  G.state = 'shop'; G.shopPhase = 'toDoor'; G.shopBack = 0;
+  if (G.state === 'watch' || G.state === 'eat') standUp();   // v4.7 丙：被偷吃拱出门，看电视/开饭中途也得起身
+  G.state = 'shop'; G.shopPhase = 'toDoor'; G.shopBack = 0; G.shopLift = 0; G.shopKnock = false;
   toast('奶奶拎起空菜篮子：「家里没葱了，我买趟菜。你把家看好——」她斜了你一眼', true);
   tone(560, 780, 0.2, 'sine', 0.16);
+}
+function gmMustShop() {   // v4.7 丙：猫偷吃实锤 → 冰箱空了，她必出门买菜（正忙着的时候不硬掰）
+  if (G.state === 'shop' || G.state === 'ko' || G.state === 'chase' || G.state === 'hunt' || G.state === 'sleep' || G.state === 'guest' || G.kitT > 0 || OUT.on) return;
+  if (G.state !== 'patrol' && G.state !== 'watch' && G.state !== 'eat') return;
+  G.shopT = CFG.shopEvery;
+  startShop();
 }
 function houseMess() {   // v3.4 G：奶奶回家查的那本账（水渍是她自己拖的，不算猫头上）
   const scratchN = scratches.length;
@@ -1780,26 +1787,89 @@ function houseMess() {   // v3.4 G：奶奶回家查的那本账（水渍是她�
 function updateShop(dt) {
   gmParts.handPan.visible = false;
   const door = { x: DOOR_X + 0.35, z: 1.45 };
+  const L = hall.lift, H2 = CFG.hallW / 2;
+  const liftTx = L ? L.x : CFG.hallX + 14, liftTz = -H2 + 1.4;
+  const elvSet = k => {   // 电梯门开合：增量挪门——绝不覆写玩家那套 done/open/brick 账（v4.2 卯同款：电梯照旧不理猫）
+    const e = G.shopLift;
+    if (!L || !e) return;
+    const d = (k - e.amt) * 0.55;
+    L.panels[0].position.x -= d;
+    L.panels[1].position.x += d;
+    e.amt = k;
+    L.brick.visible = k > 0.35 ? false : (L.open || e.brick);
+  };
+  const elvCapture = () => { G.shopLift = L ? { amt: 0, brick: L.brick.visible } : null; };
   if (G.shopPhase === 'toDoor') {
     const dx = door.x - grandma.position.x, dz = door.z - grandma.position.z, dist = Math.hypot(dx, dz);
-    if (dist < 0.6) {
-      G.shopPhase = 'gone'; G.shopT = CFG.shopStay;
-      grandma.visible = false;
+    if (dist < 0.6) {   // v4.7 丁：不再凭空消失——人从这门出去，落到楼道里，走去电梯
+      G.shopPhase = 'toHall';
+      grandma.position.set(CFG.hallX - 0.42, 0, 0); grandma.rotation.x = 0;
       frontPivot.rotation.y = -1.5; snd.door();
-      toast('前门砰一声关上——奶奶出门买菜 ' + CFG.shopStay + ' 秒，这屋里现在你说了算', true);
+      G.faceYaw = -Math.PI / 2;
+      toast('前门砰一声关上——奶奶拎着空篮拐进楼道。想跟？出这门就撞得上她的背影', true);
       return;
     }
     gmWalk(dx, dz, dist, CFG.grandmaPatrol * 1.9, dt); gmFace(dt);
     return;
   }
-  if (G.shopPhase === 'gone') {
-    G.shopT -= dt;
-    if (!OUT.on) frontPivot.rotation.y += (-1.5 - frontPivot.rotation.y) * Math.min(1, dt * 4);   // 门一直半开着；v4.2 卯：反锁之后就关严
-    if (G.shopT <= 0 && !OUT.on) {
+  if (G.shopPhase === 'toHall' || G.shopPhase === 'toHome') {
+    const tx = G.shopPhase === 'toHome' ? CFG.hallX - 0.5 : liftTx;
+    const tz = G.shopPhase === 'toHome' ? 0 : liftTz;
+    const dx = tx - grandma.position.x, dz = tz - grandma.position.z, dist = Math.hypot(dx, dz);
+    frontPivot.rotation.y += (-1.5 - frontPivot.rotation.y) * Math.min(1, dt * 4);
+    if (G.shopPhase === 'toHall') {
+      if (dist < 0.7) {
+        G.shopPhase = 'wait'; G.shopBack = 0;
+        elvCapture();
+        tone(880, 1180, 0.34, 'sine', 0.2);
+        toast('叮——电梯还真就给她老人家来了。这部梯只载人，不载猫', true);
+      } else { gmWalk(dx, dz, dist, CFG.grandmaPatrol * 1.9, dt, 'hall'); gmFace(dt); }
+      return;
+    }
+    if (dist < 0.9) {   // 到自家门口：v4.2 卯反锁着就只能拍门
+      if (OUT.on) {
+        if (!G.shopKnock) { G.shopKnock = true; tone(200, 160, 0.16, 'triangle', 0.25); toast('奶奶在门外拍门：「开门！我拎了一大兜！」', true); }
+        return;
+      }
       G.shopPhase = 'back';
       grandma.visible = true; grandma.position.set(DOOR_X + 0.1, 0, 1.1); grandma.rotation.x = 0;
       G.faceYaw = Math.PI; snd.door();
       toast('钥匙响了一声——奶奶买菜回来了', true);
+      return;
+    }
+    gmWalk(dx, dz, dist, CFG.grandmaPatrol * 1.9, dt, 'hall'); gmFace(dt);
+    return;
+  }
+  if (G.shopPhase === 'wait' || G.shopPhase === 'board' || G.shopPhase === 'gone' || G.shopPhase === 'ride') {
+    frontPivot.rotation.y += ((OUT.on ? 0 : -1.5) - frontPivot.rotation.y) * Math.min(1, dt * 4);   // v4.2 卯：反锁之后就关严
+    if (G.shopPhase === 'wait' || G.shopPhase === 'ride') elvSet(Math.min(1, (G.shopLift ? G.shopLift.amt : 0) + dt * 2.2));
+    else if (G.shopPhase === 'board') elvSet(1);   // 她往里挪的时候门先开着
+    else elvSet(Math.max(0, (G.shopLift ? G.shopLift.amt : 0) - dt * 1.2));   // gone：人没了再把门合上
+    if (G.shopPhase === 'wait' || G.shopPhase === 'board') {   // 面向轿厢门
+      G.faceYaw = Math.atan2(liftTx - grandma.position.x, (L ? -H2 + 0.6 : liftTz) - grandma.position.z); gmFace(dt);
+    }
+    G.shopBack += dt;
+    if (G.shopPhase === 'wait' && G.shopBack > 1.6) { G.shopPhase = 'board'; G.shopBack = 0; }
+    else if (G.shopPhase === 'board') {
+      if (G.shopBack > 0.6 && G.shopBack < 1.4) grandma.position.z -= 0.9 * dt;   // 侧身挪进轿厢
+      if (G.shopBack > 1.7) {
+        grandma.visible = false;
+        G.shopPhase = 'gone'; G.shopT = CFG.shopStay;
+        toast('门合上了——奶奶下楼买菜 ' + CFG.shopStay + ' 秒，这层楼现在你说了算', true);
+      }
+    } else if (G.shopPhase === 'gone') {
+      G.shopT -= dt;
+      if (G.shopT <= 0) {
+        G.shopPhase = 'ride'; G.shopBack = 0; elvCapture();
+        tone(880, 1180, 0.34, 'sine', 0.2);
+        toast('楼下传来「叮」一声——她买完菜上来了', true);
+      }
+    } else if (G.shopPhase === 'ride' && G.shopBack > 1.6) {
+      grandma.visible = true; grandma.rotation.x = 0;
+      grandma.position.set(liftTx - 0.7, 0, liftTz);
+      elvSet(0); G.shopLift = null;
+      G.shopPhase = 'toHome';
+      toast('门开了——奶奶胳膊上挂着满满三四兜菜，侧身挪出来', true);
     }
     return;
   }
@@ -1816,7 +1886,7 @@ function updateShop(dt) {
   if (G.shopBack < 2.6) return;
   gmParts.head.rotation.y = 0;
   const m = houseMess();
-  G.shopT = CFG.shopEvery; G.shopBack = 0; G.shopPhase = '';
+  G.shopT = CFG.shopEvery; G.shopBack = 0; G.shopPhase = ''; G.shopLift = null;
   G.wp = Math.floor(Math.random() * G.patrolPts.length);
   spawnBasket();   // v3.6 ④：她进门顺手把菜篮子搁在门边——里面四样，全是你的机会
   if (m.n) {
@@ -1830,6 +1900,18 @@ function updateShop(dt) {
     toast('奶奶进屋转了一圈，居然没挑出毛病：「嗯，猫还算乖。」');
     G.anger = Math.max(0, G.anger - 25); calmGrudge(20);
   }
+}
+function endShopTrip() {   // v4.7 丁：没走完的买菜就地收尾——电梯门复原、人回屋里
+  const L = hall.lift, e = G.shopLift;
+  if (L && e && e.amt > 0) {
+    L.panels[0].position.x += e.amt * 0.55;
+    L.panels[1].position.x -= e.amt * 0.55;
+    L.brick.visible = L.open || e.brick;
+  }
+  G.shopLift = null; G.shopPhase = ''; G.shopKnock = false; G.shopT = CFG.shopEvery;
+  if (G.state === 'shop') G.state = 'patrol';
+  grandma.visible = true; grandma.rotation.x = 0; grandma.position.y = 0;
+  if (grandma.position.x > CFG.hallX - 40) grandma.position.set(DOOR_X + 1.5, 0, 2.5);
 }
 /* ================= v3.6 ④：菜篮子 2.0——她买完菜摔在门口的那个篮子，里面真有东西 ================= */
 const basket = { group: null, items: [], t: 0, active: false, x: 0, z: 0 };   // 坐标在 buildBasket 里取 DOOR_X（此处仍在 TDZ）
@@ -1876,6 +1958,7 @@ function basketTake() {
     dailyHit('eatN');
     if (it.name === '一盒奶') { spawnWet(basket.x, basket.z + 0.4, true); toast('她刚放进来的<b>那盒奶</b>被你咬破了，淌了一地'); }
     else toast('你从篮子里扯出' + it.name + '，几口吞了——反正她看不见');
+    gmMustShop();   // v4.7 丙：篮子见底，她这趟买菜跑不了
   }
   if (!basketLeft()) toast('篮子空了。她回来发现菜少了三样……大概', true);
   return true;
@@ -2997,7 +3080,11 @@ function gunShot() {
   };
   if (inHouse) {
     aim('gm', null, grandma.position.x, grandma.position.z, 1.05);
-    aim('baby', null, baby.position.x, baby.position.z, 0.5);
+    aim('baby', null, baby.position.x, baby.position.z, 0.5, rp ? 0.72 : 1);   // v4.7 甲：火箭筒瞄小婴放宽准星——人小目标小，0.9 的点积根本套不上
+    for (const pr of props) {   // v4.7 乙：立着的杯子/酒杯也是靶——打翻走推落的同一条账
+      if (pr.fallen || (pr.kind !== 'cup' && pr.kind !== 'glass')) continue;
+      aim('cup', pr, pr.mesh.position.x, pr.mesh.position.z, pr.mesh.position.y);
+    }
   } else if (hall.built) {
     if (DOG.on && DOG.state !== 'dead') aim('dog', DOG, DOG.x, DOG.z, 0.30, 0.92);
     for (const n of hall.npcs) if (n.state !== 'down' && n.mesh.visible) aim('npc', n, n.x, n.z, 0.95);
@@ -3028,8 +3115,15 @@ function gunShot() {
       toast(rp ? '轰隆——！！火箭筒糊在奶奶脸上，整个人被掀飞撞进墙里，眼一翻没气了！' : sg ? '轰——！奶奶被霰弹整片掀翻，眼一翻昏了过去！' : type === 'ak' ? '哒哒哒——命中！' : '砰！命中！');
       knockDownGrandma(prevState, type);
     }
-  } else if (t.kind === 'baby') babyHit();
-  else if (t.kind === 'npc') bulletHitNpc(t.tgt);
+  } else if (t.kind === 'baby') {
+    if (rp) cameraShake(0.05, 0.35);
+    babyHit(rp);
+  } else if (t.kind === 'cup') {
+    const pr = t.tgt;
+    pr.fallen = true; pr.vy = 0.5; pr.shot = rp ? 2 : 1;   // v4.7 乙：落地时 onPropLanded 接着算碎渣/怒气/搬家公司那本账
+    tone(1400, 200, 0.09, 'square', 0.22);
+    toast(rp ? '火箭弹的气浪把杯子整个从桌上扫飞！' : sg ? '轰——散弹把杯子打成了一蓬粉末！' : '子弹削过杯沿，杯子栽下桌沿！');
+  } else if (t.kind === 'npc') bulletHitNpc(t.tgt);
   else if (t.kind === 'owner') bulletHitOwner(t.tgt);
   else dogShot();
   /* v4.6 丙：落点余波——沿弹道撞碰撞体找真墙：火箭筒留焦孔 + 三团烟 + 冲击波掀堆物；打空的手枪/AK/霰弹留小孔 + 一缕烟 */
@@ -3374,6 +3468,8 @@ function onPropLanded(pr) {
   addScore(pr.kind === 'glass' ? SCORE.glass : SCORE.cup, pr.kind === 'glass' ? '碎酒杯' : '碎杯子');   // v3.0 B4
   spawnShards(pos.x, pos.y, pos.z, 3);                                                                  // v3.0 B5：溅碎片
   if (cupsFallen >= 3) unlock('cup_chaos');
+  const shot = pr.shot; pr.shot = 0;   // v4.7 乙：枪打的杯子——碎渣账照走，另请搬家公司来换家具
+  if (shot) { let pool = scratchTargets.filter(t => t.tag !== 'tree'); if (padUp()) pool = pool.filter(t => !/沙发/.test(t.name)); if (pool.length) requestMovers(pool[Math.floor(Math.random() * pool.length)], 'cup'); }   // v4.7 乙：碎一只杯 → 搬家公司顺带换一件家具（猫爬架不在换货目录；抓板立着不换沙发）
   if (G.state === 'patrol' || G.state === 'chase') {
     const d = Math.hypot(grandma.position.x - pos.x, grandma.position.z - pos.z);
     if (d < 2.5) {
@@ -3387,7 +3483,7 @@ function onPropLanded(pr) {
   if (grandmaSees(pos.x, pos.z)) {
     addAnger(CFG.angerGain * 0.4);
     addGrudge(CFG.grudgeHit);   // v3.3：当着面打翻东西
-    toast('奶奶亲眼看到你把她杯子扫下去了！', true);
+    toast(shot ? '奶奶亲眼看到你把杯子一枪打成了渣！' : '奶奶亲眼看到你把她杯子扫下去了！', true);
     aggro();
   } else if (G.state === 'patrol') {
     grandmaLook(pos.x, pos.z, '奶奶听到杯子碎了，走过来看看');
@@ -3523,12 +3619,12 @@ function grandmaHearCry() {   // 奶奶听到小宝宝哭 → 提平底锅来打
     toast('奶奶听到小宝宝哭了，抄起平底锅冲过来了！', true);
   } else { G.t = Math.max(G.t, B.cryT); }   // v3.1：只保证「至少追到哭声结束」，哭声不再被追击时长拉长（v2.7 的双向同步改成单向）
 }
-function babyHit() {   // 猫打了小宝宝 → 翻身躺地大哭
+function babyHit(rpBig) {   // 猫打了小宝宝 → 翻身躺地大哭；v4.7 甲：火箭筒是「掀」的，另有一句
   addScore(SCORE.baby, '吓哭宝宝');   // v3.0 B4
   B.state = 'cry'; B.cryT = Math.min(chaseTime(), CFG.babyCryCap); B.cryTick = 2; B.cried++;   // v3.1：哭声封顶 babyCryCap，怒气再高也不会哭满 15s
   B.roll = 0;
   babyParts.mouth.scale.set(1.7, 3.2, 1);
-  toast('小宝宝被你弄哭了：「哇——」！', true);
+  toast(rpBig ? '气浪把小宝宝连人带垫掀了个四脚朝天：「哇————！」' : '小宝宝被你弄哭了：「哇——」！', true);
   babyCryStart();
   grandmaHearCry();
 }
@@ -3783,7 +3879,7 @@ const ROUTINE = [
 function nextAct() { G.act = (G.act + 1) % ROUTINE.length; G.actPhase = 'walk'; }
 function curAct() { return ROUTINE[G.act % ROUTINE.length]; }
 function gmActLabel() {   // 罗盘上直接写她在干嘛
-  if (G.state === 'shop') return G.shopPhase === 'toDoor' ? '奶奶·去门口' : G.shopPhase === 'gone' ? '奶奶·买菜中' : '奶奶·回家查岗';
+  if (G.state === 'shop') return { toDoor: '奶奶·去门口', toHall: '奶奶·楼道里', wait: '奶奶·等电梯', board: '奶奶·进电梯', gone: '奶奶·买菜中', ride: '奶奶·上楼中', toHome: '奶奶·回家路上' }[G.shopPhase] || '奶奶·回家查岗';
   if (G.state === 'chase') return '奶奶·追你';
   if (G.state === 'ko') return '奶奶·倒地';
   if (G.state === 'sleep') return '奶奶·打盹';
@@ -4037,7 +4133,7 @@ function grandmaShout() {   // v3.0 A3：喊名字 = 听觉定位线索
 }
 
 /* ---- 奶奶：通用走动 / 转身 / 新状态 ---- */
-function gmWalk(dx, dz, dist, sp, dt) {
+function gmWalk(dx, dz, dist, sp, dt, zone) {   // v4.7 丁：买菜走到楼道——resolve 得按 hall 兜底，不然被屋界拽回 60 米
   if (PHONE.on) {                       // v4.2 丑：一只手举着话筒，她就在玄关这块地砖上不动窝
     const k = 1 - Math.min(1, dt * 4);
     gmParts.legL.rotation.x *= k; gmParts.legR.rotation.x *= k;
@@ -4045,7 +4141,7 @@ function gmWalk(dx, dz, dist, sp, dt) {
     return;
   }
   const step = new THREE.Vector3(grandma.position.x + dx / dist * sp * dt, 0, grandma.position.z + dz / dist * sp * dt);
-  resolve(step, 0.4, 0, 0.05);
+  resolve(step, 0.4, 0, 0.05, false, zone || 'house');
   grandma.position.x = step.x; grandma.position.z = step.z;
   grandma.position.y = 0; G.sitting = false;
   G.faceYaw = Math.atan2(dx, dz);
@@ -4183,7 +4279,9 @@ function updateBribeFish(dt) {
   }
 }
 function gmBackToPatrol() {
-  G.state = 'patrol'; G.tvTimer = 0; G.huntAt = null;
+  if (G.state === 'shop') endShopTrip();   // v4.7 丁：买菜买一半被召唤（小猫钟到期等）——就地收尾回屋
+  else { G.state = 'patrol'; }
+  G.tvTimer = 0; G.huntAt = null;
   G.wp = Math.floor(Math.random() * G.patrolPts.length);
   gmParts.head.rotation.y = 0; gmParts.head.rotation.x = -0.12;
   gmParts.armR.rotation.x = 0.12; gmParts.armL.rotation.x = 0.12;
@@ -4344,6 +4442,7 @@ function eatFood(f) {
     toast('踩着抽屉喝掉一盒牛奶！猫猫币 +' + CFG.milkCoins + ' 🪙', true);
   }
   unlock('fridge_raid');
+  gmMustShop();   // v4.7 丙：冰箱被你掏空了——她抄起菜篮子就走
 }
 function updateFridge(fr, dt) {
   fr.openT += ((fr.open ? 1 : 0) - fr.openT) * Math.min(1, dt * 8);
@@ -4429,11 +4528,12 @@ function updateScratches() {
    拍他们一爪，两个人一起抄家伙追你，但只追 CFG.moverChaseT 秒就回去接着干。 */
 const MOVER_TINT = [0x6b5a7a, 0x55765f, 0x8a5f52, 0x4d6f96, 0x7a6a4a];
 const movers = { job: null, t: 0, gap: 0, crew: [], target: null, phase: '', tagOld: '', n: 0 };
-function requestMovers(t) {
+function requestMovers(t, via) {
   if (movers.job || movers.crew.length) return;
   if (padUp() && /沙发/.test(t.name)) return;   // v4.2 寅：抓板立着，她不再请人来修沙发
   movers.job = t; movers.t = CFG.moverDelay;
-  toast('奶奶盯着被抓烂的' + t.name + '掏出手机：「不行，我叫搬家公司。」', true);
+  toast(via === 'cup' ? '奶奶看看地上的碎杯子，又看看被抓烂的' + t.name + '，掏出手机：「乱成这样，叫搬家公司一并换了。」'
+    : '奶奶盯着被抓烂的' + t.name + '掏出手机：「不行，我叫搬家公司。」', true);
 }
 function fxHaul(tag) {                                        // 按标签收走一件家具（网格 + 碰撞体一起）
   if (!tag) return;
@@ -9755,6 +9855,7 @@ function v42RoundReset() {
   FOUNT.hold = 0; FOUNT.near = false; FOUNT.drank = 0;              // 「喝了几气」和 KITM.n 一样是一局的账，别跨局累加
   GREEN.in = false; GREEN.done = false;          // done 和 SWEAT.done 一样是「一局一次」，不归零第二夜进绿门就没账了
   G.kitT = 0;                                          // v4.6 甲：下一夜奶奶还是奶奶
+  endShopTrip();                                       // v4.7 丁：买菜买半截开的局——电梯门复原、人拎篮回屋
   if (GMKIT.mesh) GMKIT.mesh.visible = false;
   grandma.visible = true;
   for (const d of DOORS) { d.open = 0; d.shutT = 0; d.pivot.rotation.y = 0; }
@@ -10206,7 +10307,7 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   setLook: (y, p) => { player.yaw = player.tYaw = y; player.pitch = player.tPitch = (p === undefined ? player.pitch : p); },
   debugRun: v => { started = true; locked = !!v; syncStartOverlay(); },
   /* v3.4 验证入口 */
-  playMeow, get meowAudio() { return meowAudio; }, gmAway, startShop, updateShop, houseMess,
+  playMeow, get meowAudio() { return meowAudio; }, gmAway, startShop, gmMustShop, endShopTrip, updateShop, houseMess,
   spawnShotgun, get shotgunItem() { return shotgunItem; },
   CHEAT, SND, openCheat, closeCheat, submitCheat, toggleSound, spawnGunItem, cheatPanel, saveCheat,
   SMILER, voidLampNear, GMKIT, HOLES, toppleClut, addHole, get smilerOpen() { return SMILER.on; },
