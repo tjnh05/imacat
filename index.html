@@ -2972,6 +2972,7 @@ function respawn() {
   player.yaw = 0; player.pitch = 0; player.tYaw = 0; player.tPitch = 0;
   player.dead = false;
   if (player.duct) { player.duct = false; DUCT.on = false; }   // v4.2 子：重生是在奶奶床上，管子里不能留猫
+  if (player.stair) player.stair = false;                      // v5.1：楼梯间同理，不能留猫
   player.invulnT = CFG.respawnInvuln;
   deathCine = 0; player.swingT = -1; viewModel.rotation.x = 0;   // 慢镜头/挥爪残留清零
   // 恢复武器位置（清掉奶奶掉落的锅、飞行中的武器等额外拾取物）
@@ -3075,6 +3076,7 @@ const ACH = {
   tv_snow:        '雪花台守夜：趁她睡熟把电视按成雪花',
   l0_door:        '黄墙纸长廊：推开负一层尽头那扇防火门',
   sock_drawer:    '袜子堆：楼道四只袜子全数搬进猫窝',
+  stairs_alone:   '消防通道：没蹭奶奶的电梯，自己走楼梯间摸下负一层',
   /* v4.0 A~L */
   night_snack:    '月光食堂：夜里就着冰箱那束光偷吃一顿',
   dark_room:      '拉闸大师：一局里亲手灭掉三盏吊灯',
@@ -4569,7 +4571,7 @@ function gmBackToPatrol() {
   gmParts.armR.rotation.x = 0.12; gmParts.armL.rotation.x = 0.12;
   gmParts.armRel.rotation.x = -0.25; gmParts.torso.rotation.x = 0.14;
 }
-function catUnreachable() { return !!player.hideBox || !!player.curtain || player.inWasher > 0 || player.duct; }   // v2.8 纸箱·洗衣机 / v3.0 窗帘 / v4.2 子 通风管道
+function catUnreachable() { return !!player.hideBox || !!player.curtain || player.inWasher > 0 || player.duct || !!player.stair; }   // v2.8 纸箱·洗衣机 / v3.0 窗帘 / v4.2 子 通风管道 / v5.1：楼梯间里谁也够不着
 function gmAway() { return G.state === 'shop' && G.shopPhase !== 'toDoor'; }   // v3.4 G：她人已不在屋里——看不见、打不着、也不来查
 function grandmaLook(x, z, why, hurtless) {   // 没亲眼看见 → 只是走过来看看；hurtless = 这趟是去办别的事，不是来抓猫
   if (G.state === 'ko' || G.state === 'sleep' || G.state === 'rest' || G.state === 'chase' || G.state === 'shop') return false;   // v3.4 G：出门买菜的路上不拐弯看
@@ -5286,6 +5288,7 @@ const SCORE = {
   paste: 8, warm: 10,
   /* v5.0 */
   moth: 10, tv: 8, l0: 15, sock: 6,
+  stair: 8,   // v5.1
 };
 let SC = { score: 0, best: 0, record: false, round: 0 };
 try { const s = JSON.parse(localStorage.getItem('imacat-score') || '{}'); if (typeof s.best === 'number') SC.best = s.best; } catch (e) {}
@@ -6849,6 +6852,11 @@ function buildDown() {
   dbox(0.04, 0.09, 0.09, DOWN_X + 0.34, 1.42, -1.42, new THREE.MeshBasicMaterial({ color: 0xffd97a }));
   DOWN.glass = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.6), new THREE.MeshStandardMaterial({ color: 0x8fa3ad, metalness: 0.9, roughness: 0.12 }));
   DOWN.glass.position.set(DOWN_X + 4.2, 1.25, -3.05); g.add(DOWN.glass);
+  /* v5.1：北墙东头那头的楼梯防火门（贴面件，零碰撞体） */
+  dbox(0.92, 2.0, 0.06, DOWN_X + 20, 1.0, -3.06, M(0x4f6b52, 0.7, 0.25));
+  dbox(0.08, 2.16, 0.1, DOWN_X + 20 - 0.5, 1.08, -3.08, M(0x3d3a36, 0.8, 0.2)); dbox(0.08, 2.16, 0.1, DOWN_X + 20 + 0.5, 1.08, -3.08, M(0x3d3a36, 0.8, 0.2));
+  dbox(1.08, 0.08, 0.1, DOWN_X + 20, 2.12, -3.08, M(0x3d3a36, 0.8, 0.2));
+  { const sg2 = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.2), new THREE.MeshBasicMaterial({ color: 0x54ff8f, transparent: true, opacity: 0.9 })); sg2.position.set(DOWN_X + 20, 2.3, -3.02); g.add(sg2); }
   const mb = new THREE.Mesh(new THREE.CircleGeometry(0.22, 12), new THREE.MeshBasicMaterial({ color: 0xb8a184, transparent: true, opacity: 0.5 }));
   mb.scale.set(1, 1.35, 1); mb.position.set(DOWN_X + 4.2, 1.25, -2.98); mb.visible = false; g.add(mb); DOWN.mblob = mb;
   // 屋顶管线 + 两只堆在墙根的杂物箱 + 一盏会闪的灯管
@@ -6884,6 +6892,7 @@ function downTick(dt) {
 function downTarget() {
   if (MOTH.on && MOTH.mesh && player.feet < 1.6 && Math.hypot(player.pos.x - MOTH.mesh.position.x, player.pos.z - MOTH.mesh.position.z) < 1.05) return { kind: 'moth', d: 0 };   // v5.0 ①
   if (L0.door && !L0.open && player.feet < 1.1 && Math.hypot(player.pos.x - (DOWN_X + 22.3), player.pos.z - 2.0) < 1.6) return { kind: 'l0door', d: 0 };                        // v5.0 ⑥
+  if (player.feet < 1.1 && Math.hypot(player.pos.x - (DOWN_X + 20), player.pos.z + 2.6) < 1.7) return { kind: 'stairIn2', d: 0 };   // v5.1：负一层东头的楼梯门
   if (DOWN.glass && Math.hypot(player.pos.x - (DOWN_X + 4.2), player.pos.z + 3.05) < 1.6) return { kind: 'downMirror', d: 0 };   // v4.9 ⑥
   if (Math.hypot(player.pos.x - (DOWN_X + 0.8), player.pos.z) < 2.4) return { kind: 'goUp', d: 0 };
   return null;
@@ -7455,6 +7464,7 @@ function hallTarget() {                                                   // v3.
   if (sdh) cand.push({ kind: 'doorShut', door: sdh, d: -0.1 });
   if (wallNear()) cand.push({ kind: 'wallE', d: -0.15 });                                        // v5.0 ④：贴墙听
   const sk = sockStealNear(); if (sk) cand.push({ kind: 'sock', sk, d: -0.12 });                 // v5.0 ⑦：绳尾的袜子
+  if (stairDoorNear()) cand.push({ kind: 'stairIn', d: -0.16 });                                 // v5.1：北墙那扇贴着绿牌的防火门（贴墙时压过「听墙」一头）
   /* v3.8：长廊地上的东西——门铃、信报箱、公告栏、电梯，全都进同一个候选池，只按距离取最小 */
   for (const b of hall.bells) {
     const d = Math.hypot(player.pos.x - b.x, player.pos.z - b.z);
@@ -7480,6 +7490,7 @@ function hallTarget() {                                                   // v3.
 function interactTarget() {   // 提示与执行共用，避免「提示一个、按下去是另一个」
   if (player.dead) return null;
   if (player.riding) return { kind: 'dismount', d: 0 };
+  if (player.stair) return { kind: 'stairE', d: 0 };   // v5.1：楼梯间里 E 只认两头的门
   if (player.zone === 'down') return downTarget();       // v4.8 ⑦：楼下只有一件事可干——上楼
   if (G.pigM) return { kind: 'pigOff', d: 0 };                // v4.8 ③：箱上想下来就按 E
   if (player.curtain) return { kind: 'uncurtain', d: 0 };   // v3.0 C9
@@ -7608,6 +7619,9 @@ function interact() {
     case 'l0door': return l0Open();                                        // v5.0 ⑥
     case 'sock': return sockSteal(t.sk);                                   // v5.0 ⑦
     case 'sockPlace': return sockPlace();
+    case 'stairIn': return stairEnter('top');                               // v5.1
+    case 'stairIn2': return !!stairUpFromDown();                            // v5.1
+    case 'stairE': return stairPush();                                      // v5.1
     case 'ductIn': return ductEnter(t.gr);                                // v4.2 子
     case 'ductOut': return ductDropDo(t.gr);                              // v4.2 子
     case 'doorShut': return shutDoor(t.door);                             // v4.2 戊贰
@@ -7762,6 +7776,11 @@ function v28Hint(it) {   // v3.5 N：提示段算过 interactTarget() 就传进�
     case 'l0door': return '按 <b>E</b> 推开<b>防火门</b>——潮地毯味';                                             // v5.0 ⑥
     case 'sock': return '按 <b>E</b> 摘一只<b>袜子</b>';                                                         // v5.0 ⑦
     case 'sockPlace': return '按 <b>E</b> 把袜子<b>摆上猫窝沿</b>';
+    case 'stairIn': return '按 <b>E</b> 推开<b>安全出口</b>那扇防火门——楼梯间直上直下，通到<b>最底下</b>';   // v5.1
+    case 'stairIn2': return '按 <b>E</b> 推开<b>楼梯间的门</b>——顺着台阶能爬回楼道';
+    case 'stairE': return ST.p <= 0.55 ? '按 <b>E</b> 推门出去——<b>4F</b> 楼道'
+      : ST.p >= ST_LEN - 0.55 ? '按 <b>E</b> 推开 <b>B1</b> 那扇防火门'
+      : '楼梯间两头才有门——按 <b>E</b> 拍一下栏杆';
     case 'ductIn': return '检修板开着——按 <b>E</b> 钻<b>通风管道</b>（' + CFG.ductSpd.toFixed(1) + ' 米/秒，她够不着你，但你在里面每一声都听得清）';
     case 'ductOut': return t.gr ? '按 <b>E</b> 从<b>' + (t.gr.home >= 0 ? homeTag(t.gr.x) + '玄关顶上' : '检修口') + '</b>掉下去'
                                 : '管道里黑漆漆的——身下这块板是<b>实心</b>的，得摸到格栅口才出得去';
@@ -7788,6 +7807,7 @@ function exitAllV28() {
   if (player.curtain) { player.curtain.closed = false; player.curtain = null; }
   player.curtainT = 0; player.puffT = 0; player.airJump = false; player.noiseT = 0;
   if (player.duct) { player.duct = false; DUCT.on = false; }                 // v4.2 子：换区 / 调试时先把猫从管子里拽出来
+  if (player.stair) player.stair = false;                                    // v5.1：换区也不能把猫留在楼梯间
   if (puffEl) puffEl.style.display = 'none';   // v3.0 C8/C9
   endRide(false);
   if (G.state === 'search') gmBackToPatrol();
@@ -9692,6 +9712,129 @@ function sockPlace() {
   return true;
 }
 
+/* ================= v5.1：消防楼梯——不蹭奶奶的电梯，从 4 楼楼道直接走下负一层 =================
+   走法照「通风管道」那套：脚本化通道，台阶/平台网格自建一坑，玩家沿折线推进，两头各一道防火门。 */
+const STX = CFG.hallX + 315;                                   // 楼梯间门在长廊北墙相对 315 米处——电梯在西头永远不来，消防门在东头常年亮着
+const SPT = [[-7.3, 1.5], [-10.9, 0.8], [-12.1, 0.8], [-14.5, 0.1]];   // [z, feet] 路径锚点：梯段一 / 平台 / 梯段二
+const ST_LEN = 7.2;
+const ST = { built: false, g: null, p: 0, n: 0, echo: false, smell: false, tA: null, tB: null, doorTop: null, t: 0, step: 0 };
+function stairAt(p) {
+  let acc = 0;
+  for (let i = 0; i < 3; i++) {
+    const z0 = SPT[i][0], z1 = SPT[i + 1][0], f0 = SPT[i][1], f1 = SPT[i + 1][1], L = Math.abs(z1 - z0);
+    if (p <= acc + L) { const s = (p - acc) / L; return [z0 + (z1 - z0) * s, f0 + (f1 - f0) * s]; }
+    acc += L;
+  }
+  return [SPT[3][0], SPT[3][1]];
+}
+{                                                              // 楼道北墙那扇贴绿牌的防火门（贴面件，不进走廊碰撞/灯账）
+  const dg = new THREE.Group();
+  const pd = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.0, 0.06), M(0x4f6b52, 0.7, 0.25)); pd.position.set(STX, 1.0, -CFG.hallW / 2 + 0.06); dg.add(pd);
+  for (const s of [1, -1]) { const fr = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.16, 0.1), M(0x3d3a36, 0.8, 0.2)); fr.position.set(STX + s * 0.5, 1.08, -CFG.hallW / 2 + 0.04); dg.add(fr); }
+  const hd = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.08, 0.1), M(0x3d3a36, 0.8, 0.2)); hd.position.set(STX, 2.12, -CFG.hallW / 2 + 0.04); dg.add(hd);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.5), M(0x9aa1a8, 0.35, 0.6)); bar.position.set(STX - 0.3, 1.0, -CFG.hallW / 2 + 0.02); bar.rotation.z = Math.PI / 2; dg.add(bar);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.2), new THREE.MeshBasicMaterial({ color: 0x54ff8f, transparent: true, opacity: 0.9 })); sg.position.set(STX, 2.32, -CFG.hallW / 2 + 0.02); dg.add(sg);
+  scene.add(dg); ST.doorTop = dg;
+}
+function stairBuild() {                                        // 楼梯间本体：一次建，常驻复用，零碰撞体（脚本区不跑物理）
+  if (ST.built) return; ST.built = true;
+  const g = new THREE.Group(); scene.add(g); ST.g = g;
+  const cnc = M(0x6a6459, 0.9, 0.06), wd = M(0x4f6b52, 0.7, 0.25), st = M(0x7d7871, 0.9, 0.05);
+  const bx = (sx, sy, sz, x, y, z, m) => { const q = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m || cnc); q.position.set(x, y, z); g.add(q); return q; };
+  bx(3.6, 0.1, 8.2, STX, -0.05, -10.9);                        // 底板（缝里透黑）
+  bx(0.16, 3.4, 8.2, STX - 1.72, 1.6, -10.9); bx(0.16, 3.4, 8.2, STX + 1.72, 1.6, -10.9);   // 侧墙
+  bx(3.6, 3.4, 0.16, STX, 1.6, -7.18); bx(3.6, 3.4, 0.16, STX, 1.6, -14.68);                // 两头端墙
+  bx(3.6, 0.1, 8.2, STX, 2.72, -10.9);                          // 顶板
+  for (let i = 0; i < 10; i++) bx(3.2, 1.8, 0.36, STX, 1.5 - i * 0.07 - 0.9, -7.5 - i * 0.36, st);   // 梯段一 1.5→0.83
+  bx(3.2, 1.6, 1.3, STX, 0.0, -11.5, st);                       // 中转平台（顶 0.8）
+  for (let i = 0; i < 8; i++) bx(3.2, 1.0, 0.29, STX, 0.7 - i * 0.075 - 0.5, -12.3 - i * 0.28, st);  // 梯段二 0.7→0.18
+  const ta = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.1), new THREE.MeshBasicMaterial({ color: 0xffefc0, transparent: true, opacity: 0.7 }));
+  ta.rotation.x = Math.PI / 2; ta.position.set(STX, 2.66, -8.8); g.add(ta); ST.tA = ta;
+  const tb = ta.clone(); tb.position.set(STX, 2.66, -13.2); g.add(tb); ST.tB = tb;
+  const l1 = new THREE.PointLight(0xf2e6bd, 0.6, 9, 2); l1.position.set(STX, 2.4, -9); g.add(l1);
+  const l2 = new THREE.PointLight(0xcfd8e8, 0.4, 8, 2); l2.position.set(STX, 1.9, -12.8); g.add(l2);
+  const sign = (z, ry) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.22), new THREE.MeshBasicMaterial({ color: 0x54ff8f, transparent: true, opacity: 0.92 })); q.position.set(STX, 2.2, z); q.rotation.y = ry; g.add(q); return q; };
+  sign(-7.3, 0); sign(-14.54, Math.PI);
+  bx(0.9, 2.0, 0.06, STX + 0.3, 1.0, -7.32, wd);
+  bx(0.9, 2.0, 0.06, STX - 0.3, 1.0, -14.52, wd);              // 里侧两道门板（脚本穿行，不占碰撞）
+}
+function stairDoorNear() {                                     // 楼道侧：贴住北墙那扇门
+  return player.zone === 'hall' && !player.stair && !player.dead && player.feet < 0.9 &&
+    Math.hypot(player.pos.x - STX, player.pos.z + (CFG.hallW / 2 - 0.7)) < 1.5;
+}
+function stairEnter(from) {
+  stairBuild();
+  player.stair = true;
+  ST.p = from === 'top' ? 0.1 : ST_LEN - 0.1;
+  ST.echo = from !== 'top'; ST.smell = from === 'top' ? false : true;
+  player.pos.set(STX, 0, stairAt(ST.p)[0]); player.feet = stairAt(ST.p)[1]; player.vel.set(0, 0, 0); player.onGround = true;
+  player.yaw = player.tYaw = from === 'top' ? 0 : Math.PI;
+  doorNoiseT = 0;
+  tone(200, 130, 0.3, 'triangle', 0.12);
+  toast(from === 'top'
+    ? '你顶开那扇贴着<b>安全出口</b>绿牌的防火门——穿堂风往下灌，台阶一头扎进黑里。<b>这楼还真有楼梯</b>'
+    : '负一层这头的楼梯门被你用背拱开——台阶往上，一级一级全是灰。', true);
+  return true;
+}
+function stairTick(dt) {
+  if (!player.stair) return;
+  let mv = 0;
+  if (keys['KeyW'] || keys['KeyD']) mv = 1;
+  if (keys['KeyS'] || keys['KeyA']) mv = -1;
+  if (isTouch && touchAxes.y) mv = touchAxes.y > 0 ? 1 : -1;
+  ST.t += dt;
+  ST.p = Math.max(0, Math.min(ST_LEN, ST.p + mv * 1.5 * dt));
+  const at = stairAt(ST.p);
+  player.pos.set(STX, 0, at[0]); player.feet = at[1]; player.vel.set(0, 0, 0); player.onGround = true;
+  if (mv) {
+    player.yaw = player.tYaw = mv > 0 ? 0 : Math.PI;
+    ST.step += dt;
+    if (ST.step > 0.4) { ST.step = 0; tone(280 + Math.random() * 70, 240, 0.04, 'triangle', 0.045); }
+  }
+  if (ST.tA) {                                                 // 声控懒灯：走着亮，站住蔫
+    const liv = mv ? 0.85 : Math.max(0.35, 0.85 - ST.t * 0.02 % 0.5);
+    ST.tA.material.opacity = liv + Math.sin(ST.t * 17) * 0.06;
+    ST.tB.material.opacity = Math.max(0.25, liv - 0.25) + Math.sin(ST.t * 11 + 2) * 0.08;
+  }
+  if (!ST.echo && ST.p > 1.8) { ST.echo = true; toast('脚步声在楼梯间里一层层往下淌——<b>这楼安静得不正常</b>', true); }
+  if (!ST.smell && ST.p > 4.6) { ST.smell = true; toast('越往下越凉，水泥缝里漫上那股<b>地下室独有的潮味</b>', true); }
+}
+function stairPush() {                                         // 楼梯间里按 E：只有两头有门
+  if (ST.p <= 0.55) { stairExit('top'); return true; }
+  if (ST.p >= ST_LEN - 0.55) { stairExit('bottom'); return true; }
+  tone(85, 65, 0.35, 'sine', 0.06);
+  const L = ['楼梯间是<b>直上直下</b>的——两头各一道防火门，中间只有台阶。', '你拍了一下铁栏杆，锈凉得像水；回声在两头的门之间来回撞。', '声控灯懒懒地亮了一层。<b>往上四层是家，往下是那张潮地毯</b>。'];
+  toast(L[Math.floor(Math.random() * L.length)], true);
+  return true;
+}
+function stairExit(which) {
+  player.stair = false;
+  if (which === 'top') {
+    player.zone = 'hall';
+    player.pos.set(STX, 0, -(CFG.hallW / 2 - 0.9)); player.feet = 0; player.vel.set(0, 0, 0); player.onGround = false;
+    applyAmbient(); tone(170, 120, 0.22, 'triangle', 0.1);
+    toast('你拱开上层防火门，踱回 4 楼楼道——身后楼梯间的声控灯「啪」灭了一层', true);
+  } else {
+    if (!DOWN.built) buildDown();
+    player.zone = 'down';
+    player.pos.set(DOWN_X + 20, 0, -2.4); player.feet = 0; player.vel.set(0, 0, 0); player.onGround = true;
+    applyAmbient();
+    ST.n++;
+    if (ST.n === 1) {
+      addScore(SCORE.stair, '自己走楼梯下到负一层');
+      unlock('stairs_alone');
+      albumPush('backrooms', '顺着消防楼梯，一级一级自己走下了负一层');
+    }
+    tone(140, 95, 0.35, 'sine', 0.12);
+    toast('下到最后一级，门一顶就开——<b>负一层到了</b>。头顶灯管在闪，跟你蹭电梯下来是同一个潮味', true);
+  }
+  doorNoiseT = 0;
+}
+function stairUpFromDown() {                                    // 负一层那头的门：E 进楼梯间往上爬
+  return player.zone === 'down' && !player.stair && !player.dead && player.feet < 1.1 &&
+    Math.hypot(player.pos.x - (DOWN_X + 20), player.pos.z + 2.6) < 1.7 && stairEnter('bottom');
+}
+
 /* ---- H 吸尘器：机器声盖住脚步，但贴太近当场被吸住 ---- */
 function vacRunning() {
   return G.state === 'patrol' && G.actPhase === 'stay' && curAct().id === 'vac' && !player.dead;
@@ -10946,6 +11089,7 @@ function updateV42(dt) {
 }
 function v42RoundReset() {
   player.duct = false; DUCT.on = false; DUCT.run = false; DUCT.fromWest = false;
+  player.stair = false; ST.echo = false; ST.smell = false;   // v5.1：回合重置只把猫请出楼梯间；井体、门、次数账都留着
   PHONE.on = false; PHONE.t = 0; PHONE.next = CFG.phoneEvery * 0.7; G.busyDone = false;
   if (PHONE.hand) {
     const pr = props.find(q => q.kind === 'phone');
@@ -11211,6 +11355,7 @@ function updatePlayer(dt) {
   if (G.pigM) { piggyFollow(dt); return; }                 // v4.8 ③：趴在搬家师傅的箱子上，路是他的
   if (player.inWasher > 0) { player.vel.set(0, 0, 0); updateSprintBar(); return; }
   if (player.duct) { ductTick(dt); updateSprintBar(); return; }              // v4.2 子：管道里只有前后两个方向
+  if (player.stair) { stairTick(dt); updateSprintBar(); return; }            // v5.1：楼梯间只有上和下
   if (player.hideBox) {
     if (keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD'] || (isTouch && (touchAxes.x || touchAxes.y))) exitBox();
     else { player.vel.set(0, 0, 0); updateSprintBar(); return; }
@@ -11458,6 +11603,7 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   FRESH, TP, tpNear, tpPull, tpTick, onTp, gmTpSlip, tpReset, MOTH, mothSpawn, mothTick, mothNear, mothCatch, mothOff,   // v5.0 ①②③
   SOCK, sockStealNear, sockPlaceNear, sockSteal, sockPlace, wallListen, wallNear, tvStatic, tvStaticNear, tvStaticTick,   // v5.0 ④⑤⑦
   L0, l0Open, l0Near, l0Tick,   // v5.0 ⑥
+  STX, ST, ST_LEN, SPT, stairAt, stairBuild, stairDoorNear, stairEnter, stairTick, stairPush, stairExit, stairUpFromDown,   // v5.1
   BUTT, buttTick, downMirror, warmNear, warmDive, ratStealToday,
   /* v3.5 验证入口 */
   nearestPickable, fishShielded, blob, spawnBlob, despawnBlob, updateBlob, updateAlarm,
