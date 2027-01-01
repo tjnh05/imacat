@@ -183,7 +183,7 @@
     <b>手机/平板</b>：左半屏拖动=摇杆走位 · 右半屏滑动=转视角 · 右下只留<b>攻击/拾取/跳跃/冲刺</b>四钮，换弹/甩出/烤肉<b>用到才出现</b>，点<b>「收起」</b>可整块藏起来<br>
     触屏笔记本 / 想强制开关圆钮：开始页底部<b>「屏幕按键：自动 / 开 / 关」</b>（记住选择）<br>
     <b>找奶奶</b>：罗盘边上的 <b>◀▶</b> = 她在背后那个方向 · 听到<b>脚步声</b>或看到 <b>🐾</b> = 她就在附近<br>
-    <b style="color:#ffd76a">v3.6 吊灯</b>：屋里 <b>17 盏吊顶灯</b>（两根绳吊一块木板，板上装灯）能跳——从书桌一路踩到衣柜顶。<b>叼着东西站不住</b>，压歪就掉地；连踩 <b>5 盏</b>送成就「飞越吊灯」<br>
+    <b style="color:#ffd76a">v3.6 吊灯</b>：屋里一串<b>吊顶灯</b>（两根绳吊一块木板，板下挂一盏磨砂玻璃球吊灯）能跳——从书桌一路踩到衣柜顶。<b>叼着东西站不住</b>，压歪就掉地；连踩 <b>5 盏</b>送成就「飞越吊灯」<br>
     <b style="color:#ffd76a">v3.6 一日</b>：左上角那口钟 <b>12 秒 = 1 小时</b>，早上 7 点开局。9 点她出门买菜（<b>门口有菜篮子</b>，按 E 翻，翻到钱包她当场翻脸）、13 点来客人、21 点她看电视、23 点<b>自己入夜</b>；<b>活到早上 6 点算通关</b><br>
     <b style="color:#ffd76a">v3.6 今日搞事</b>：左上角那件事 + 3 分钟倒计时，做完送币并累计<b>连犯天数</b>（3 天送「惯犯灰」）；单局搞事分 <b>500 / 1000</b> 各送一色——新花色要在商城<b>点色块</b>换（数字键只有 1~7）<br>
     <b style="color:#ff6a5a">v3.6 会室</b>：长廊东头那面墙<b>开了一道门</b>——穿过去是第二条更长的走廊，警报灯每 5 米一盏、<b>体力一格不回</b>、身后跟着<b>两团黑</b>。<b>贴着别人家的门框站住别动</b>，3 秒后那团东西就看不见你；<b>听那阵嗡</b>——越尖它越近。活满 60 秒送「回室黄」<br>
@@ -497,7 +497,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 document.getElementById('app').appendChild(renderer.domElement);
 
-const hemi = new THREE.HemisphereLight(0xffe8c8, 0x554433, 0.55); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0xffe8c8, 0xe2cdb0, 0.58); scene.add(hemi);   // v5.8：地面回光从深褐 0x554433 抬成暖奶油——朝下的天花板不再黑成一片
 const sun = new THREE.DirectionalLight(0xffdfb0, 1.1);
 sun.target.position.set(CFG.houseW*S/2, 0, CFG.houseD*S/2); scene.add(sun.target);   // v2.4：阴影中心跟着房间中心
 sun.position.set(CFG.houseW*S/2 + 10, 12, CFG.houseD*S/2 + 10); sun.castShadow = true;
@@ -518,7 +518,8 @@ addEventListener('resize', () => {
 /* ================= 材质 ================= */
 const M = (c, r=0.8, g=0.2) => new THREE.MeshStandardMaterial({ color:c, roughness:r, metalness:g });
 const mat = {
-  floor: M(0xe8d5b5, 0.9), wall: M(0xf6ead8, 0.95), ceil: M(0xf7f2ea, 0.95),   // v5.5：奶油墙 + 浅木地板，白天亮堂
+  floor: M(0xe8d5b5, 0.9), wall: M(0xf6ead8, 0.95),
+  ceil: new THREE.MeshStandardMaterial({ color: 0xfdf6ea, roughness: 0.94, emissive: 0xffe4c4, emissiveIntensity: 0.08 }),   // v5.8：奶油顶 + 一点暖自发光托底，配 hemi 地面回光
   wood: M(0xc98d4e, 0.8), darkWood: M(0x8a5a33, 0.8),                            // v5.5：深胡桃 → 蜂蜜橡木 / 中胡桃
   sofa: M(0xe07850, 0.95), cushion: M(0xf2b134, 0.95),                            // v5.5：珊瑚橙沙发 + 芥末黄坐垫
   teal: M(0x2fa3a0, 0.85, 0.05), mustard: M(0xf2b134, 0.9),                       // v5.5：活泼点缀两色（餐边柜 / 抱枕）
@@ -640,12 +641,13 @@ function sofa(x, z, ry, tint, tag) {                                            
                    z0:Math.min(...pts.map(p=>p[1])), z1:Math.max(...pts.map(p=>p[1])), top:0.7, bottom:0.25, stand:true, tag });
   return g;
 }
-sofa(8*S, 6.4*S, Math.PI, 0, 'sofa1');      // 面向电视（电视在北墙）；奶奶看电视坐这里
+sofa(8*S, 6.4*S, Math.PI, 0, 'sofa1');      // 面向电视（电视往屋里挪了 5 米）；奶奶看电视坐这里
 sofa(5.2*S, 6.8*S, 0, 0, 'sofa2');          // 双人沙发
 
-// 电视柜 + 电视（北墙）
-box(2.4, 0.5, 0.5, mat.darkWood, 8*S, 0.25, 0.5);      // 贴北墙，z 不放大
-box(1.9, 1.1, 0.08, mat.tv, 8*S, 1.2, 0.5);
+// 电视柜 + 电视（v5.8：从北墙 z=0.5 往屋里前移 5 米，北墙空出的 5 米改做大书柜）
+const TV_Z = 5.5;
+box(2.4, 0.5, 0.5, mat.darkWood, 8*S, 0.25, TV_Z);
+box(1.9, 1.1, 0.08, mat.tv, 8*S, 1.2, TV_Z);
 // 电视"视频"：程序化照片幻灯——一只猫在吃猫条（拼照片即可，不用太生动）
 const tvCanvas = document.createElement('canvas');
 tvCanvas.width = 320; tvCanvas.height = 180;
@@ -732,7 +734,7 @@ drawCatSlide(0);
 const tvTex = new THREE.CanvasTexture(tvCanvas);
 let tvOn = true;
 const tvGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.0), new THREE.MeshBasicMaterial({ map: tvTex }));
-tvGlow.position.set(8*S, 1.2, 0.56); scene.add(tvGlow);
+tvGlow.position.set(8*S, 1.2, TV_Z + 0.06); scene.add(tvGlow);
 function setTv(on) {
   tvOn = on; tvGlow.visible = on;
   if (on) toast('电视开了：猫吃猫条照片轮播');
@@ -1148,8 +1150,8 @@ chair(13.4 * S + 1.75, 6.0 * S + 0.3, -Math.PI / 2);
   const vp = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.11, 10), M(0xe07850, 0.9)); vp.position.set(tx - 0.11, 0.605, tz + 0.07); vp.castShadow = true; scene.add(vp);
   for (let i = 0; i < 4; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), mat.plant); lf.position.set(tx - 0.11 + Math.cos(i * 1.7) * 0.06, 0.7 + (i % 2) * 0.05, tz + 0.07 + Math.sin(i * 1.7) * 0.06); lf.castShadow = true; scene.add(lf); }
 }
-{ // 挂钟（电视上方）+ 三幅相框：北墙两幅填空场，东墙一幅填东南那一整片什么都没有的墙角
-  const cg = new THREE.Group(); cg.position.set(8 * S, 2.05, 0.14); scene.add(cg);
+{ // 挂钟（北墙大书柜上方）+ 三幅相框：北墙两幅填空场，东墙一幅填东南那一整片什么都没有的墙角
+  const cg = new THREE.Group(); cg.position.set(8 * S, 2.42, 0.14); scene.add(cg);   // 电视前移后，挂钟抬到新大书柜上方
   const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 20), mat.darkWood); rim.rotation.x = Math.PI / 2; cg.add(rim);
   const face = new THREE.Mesh(new THREE.CircleGeometry(0.21, 20), M(0xfbf6ec, 0.9)); face.position.z = 0.028; cg.add(face);
   const hh = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.12, 0.012), M(0x2a2d33, 0.8)); hh.position.set(0, 0.05, 0.04); cg.add(hh);
@@ -1187,6 +1189,102 @@ chair(13.4 * S + 1.75, 6.0 * S + 0.3, -Math.PI / 2);
     cb.position.set(0, 0.84, 0.031); g.add(cb);
     const ft = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.18), mat.darkWood); ft.position.y = 0.03; g.add(ft);
     colliders.push({ x0: px - 0.15, x1: px + 0.15, z0: pz - 0.28, z1: pz + 0.28, top: 1.6, stand: false });
+  }
+}
+
+
+/* ---- v5.8：电视前移 5 米后，北墙让出的 5 米做一整面大书柜；再补几件贴墙/角落家具 ----
+   奶奶走直线 + resolve 只沿法线推挤，新增家具一律贴墙或成组不留窄缝，避免把她钉在凸角里。 */
+{ // ① 北墙 5 米大书柜（x 21.5..26.5，正对原来电视的位置）
+  const bx = 24, bz = 0.55, BW = 5.0, BH = 2.0, BD = 0.55;
+  box(BW, BH, 0.06, mat.wood, bx, BH / 2, bz - BD / 2 + 0.03, { collide: false });                 // 背板
+  box(0.06, BH, BD, mat.wood, bx - BW / 2 + 0.03, BH / 2, bz, { collide: false });
+  box(0.06, BH, BD, mat.wood, bx + BW / 2 - 0.03, BH / 2, bz, { collide: false });
+  for (let s = 0; s < 5; s++) box(BW - 0.12, 0.04, BD - 0.05, mat.darkWood, bx, 0.04 + s * 0.42, bz, { collide: false });
+  box(BW + 0.04, 0.05, BD + 0.04, mat.darkWood, bx, BH - 0.025, bz, { collide: false });
+  const spines = [0xd8344a, 0x2f7fc0, 0xf2b134, 0x5fb08a, 0xe07850, 0x8c5bb8, 0xf6ead8, 0x4d6f96];
+  const bookMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+  const books = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bookMat, 5 * 42);
+  const db = new THREE.Object3D(), dc = new THREE.Color();
+  let n = 0;
+  for (let s = 0; s < 5; s++) {
+    let x = bx - BW / 2 + 0.12;
+    const y0 = 0.06 + s * 0.42;
+    for (let k = 0; k < 42 && x < bx + BW / 2 - 0.16; k++) {
+      const bw = 0.085 + ((k * 7 + s * 3) % 5) * 0.012;
+      const bh = 0.24 + ((k * 11 + s * 5) % 4) * 0.028;
+      db.position.set(x + bw / 2, y0 + bh / 2, bz + 0.02);
+      db.scale.set(bw, bh, 0.26); db.rotation.set(0, 0, 0); db.updateMatrix();
+      books.setMatrixAt(n, db.matrix);
+      books.setColorAt(n, dc.setHex(spines[(k * 3 + s * 5) % spines.length]));
+      n++; x += bw + 0.018;
+    }
+  }
+  books.count = n; books.instanceMatrix.needsUpdate = true;
+  if (books.instanceColor) books.instanceColor.needsUpdate = true;
+  scene.add(books);
+  colliders.push({ x0: bx - BW / 2, x1: bx + BW / 2, z0: bz - BD / 2, z1: bz + BD / 2, top: BH, stand: true, tag: 'bookshelf' });
+  // 柜顶两盆小绿植 + 一只相框
+  for (const dx of [-1.9, 1.85]) {
+    const pt = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.22, 10), M(0xe07850, 0.9));
+    pt.position.set(bx + dx, BH + 0.11, bz); pt.castShadow = true; scene.add(pt);
+    for (let i = 0; i < 5; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), mat.plant);
+      lf.position.set(bx + dx + Math.cos(i * 1.3) * 0.09, BH + 0.28 + (i % 2) * 0.05, bz + Math.sin(i * 1.3) * 0.09); scene.add(lf); }
+  }
+  { const fr = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.38), mat.darkWood); fr.position.set(bx + 0.2, BH + 0.15, bz); scene.add(fr);
+    const ph = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.3), M(0xf0d9b8, 0.9)); ph.position.set(bx + 0.175, BH + 0.15, bz); ph.rotation.y = -Math.PI / 2; scene.add(ph); }
+}
+{ // ② 电视区地毯（纯地面陈设，不占地也不挡路）
+  const rg = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.8), mat.rug);
+  rg.rotation.x = -Math.PI / 2; rg.position.set(24, 0.012, TV_Z); rg.receiveShadow = true; scene.add(rg);
+}
+{ // ③ 北墙西侧玄关矮柜（青绿柜身 + 木面 + 台灯 + 花瓶，x 12.8..15.2）
+  const cx = 14.0, cz = 0.55;
+  box(2.4, 0.75, 0.5, mat.teal, cx, 0.375, cz, { tag: 'console' });
+  box(2.5, 0.04, 0.56, mat.wood, cx, 0.77, cz, { collide: false });
+  for (const dx of [-0.75, 0, 0.75]) {
+    const dr = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 0.03), M(0x3b8b88, 0.9)); dr.position.set(cx + dx, 0.46, cz + 0.265); scene.add(dr);
+    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.03), mat.metal); hd.position.set(cx + dx, 0.46, cz + 0.29); scene.add(hd);
+  }
+  { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.06, 0.42, 8), mat.metal); st.position.set(cx - 0.75, 1.0, cz); scene.add(st);
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.22, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xffdca0, emissive: 0xffc070, emissiveIntensity: 0.3, side: THREE.DoubleSide }));
+    sh.position.set(cx - 0.75, 1.3, cz); scene.add(sh); }
+  const vs = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.26, 10), M(0xf6ead8, 0.6));
+  vs.position.set(cx + 0.8, 0.92, cz); vs.castShadow = true; scene.add(vs);
+}
+{ // ④ 西墙靠墙矮柜 + 藤筐（贴西墙，z 9.4..11.6，不碰吊灯板）
+  const wx = 0.55, wz = 10.5;
+  box(0.5, 0.7, 2.2, mat.wood, wx, 0.35, wz, { tag: 'wallcab' });
+  box(0.56, 0.04, 2.26, mat.darkWood, wx, 0.72, wz, { collide: false });
+  for (const dz of [-0.52, 0.52]) {
+    const dr = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.9), M(0xb88855, 0.9)); dr.position.set(wx + 0.265, 0.38, wz + dz); scene.add(dr);
+    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.18), mat.metal); hd.position.set(wx + 0.29, 0.38, wz + dz); scene.add(hd);
+  }
+  const bk = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.42), M(0xc9a46a, 0.95));
+  bk.position.set(wx, 0.85, wz - 0.55); bk.castShadow = true; scene.add(bk);
+}
+{ // ⑤ 东南空场：小圆桌 + 两把贴桌椅子（椅背朝外，桌椅之间不留能卡人的窄缝）
+  const rx = 46.5, rz = 25.0;
+  const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 20), mat.wood);
+  tp.position.set(rx, 0.55, rz); tp.castShadow = tp.receiveShadow = true; scene.add(tp);
+  const pd = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.22, 0.52, 12), mat.darkWood);
+  pd.position.set(rx, 0.26, rz); pd.castShadow = true; scene.add(pd);
+  colliders.push({ x0: rx - 0.6, x1: rx + 0.6, z0: rz - 0.6, z1: rz + 0.6, top: 0.58, stand: true, tag: 'teatable' });
+  chair(rx - 0.84, rz, Math.PI / 2); chair(rx + 0.84, rz, -Math.PI / 2);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.11, 10), M(0xfbf6ec, 0.6));
+  pot.position.set(rx + 0.16, 0.635, rz - 0.1); pot.castShadow = true; scene.add(pot);
+  const cupm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.07, 10), M(0xe07850, 0.7));
+  cupm.position.set(rx - 0.18, 0.615, rz + 0.12); scene.add(cupm);
+}
+{ // ⑥ 南墙东段矮储物柜 + 两只收纳筐（x 38.7..41.3，贴南墙）
+  const sx = 40.0, sz = 32.2;
+  box(2.6, 0.85, 0.55, mat.wood, sx, 0.425, sz, { tag: 'storagecab' });
+  box(2.66, 0.04, 0.6, mat.darkWood, sx, 0.87, sz, { collide: false });
+  for (const dx of [-0.62, 0.62]) {
+    const dr = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.3, 0.03), M(0xc8935a, 0.9)); dr.position.set(sx + dx, 0.45, sz - 0.285); scene.add(dr);
+    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.03), mat.metal); hd.position.set(sx + dx, 0.45, sz - 0.31); scene.add(hd);
+    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.26, 0.4), M(dx < 0 ? 0xd8b56a : 0x5fb08a, 0.95));
+    bk.position.set(sx + dx, 1.02, sz); bk.castShadow = true; scene.add(bk);
   }
 }
 
@@ -1547,7 +1645,7 @@ function hearK() { return (night ? CFG.nightHear : 1) * earK() * (G.tvNoise ? 0.
 
 /* ================= v4.1 建模：鱼缸 / 八音盒 / 光斑 / 鱼 / 引路牌 =================
    全落在已经有 stand:true 的台面和现成的空地上，不新开碰撞体——§四十三 那套灯板可达图不用重跑。 */
-const TV_POS = { x: 8 * S, z: 0.9 };                       // 辛：电视柜那台电视（8·S, 1.2, 0.56）往屋里挪一点算「看得清」
+const TV_POS = { x: 8 * S, z: TV_Z + 0.4 };                // 辛：电视柜那台电视（8·S, 1.2, TV_Z+0.06）往屋里挪一点算「看得清」
 let fishBowlProp = null;
 {                                                          // 乙：茶几上一只金鱼缸——拱下去是一摊水加一地玻璃碴
   const g = new THREE.Group();
@@ -5670,7 +5768,7 @@ const MOUSE_SPOTS = [
   { name: '沙发缝', x: 8*S - 1.55, y: 0.14, z: 6.4*S - 0.95 },
   { name: '床脚', x: 2.35, y: 0.14, z: 2.05 },
   { name: '窗帘后', x: 7*S, y: 0.14, z: HD - 0.8 },
-  { name: '电视柜边', x: 8*S + 1.75, y: 0.14, z: 1.15 },
+  { name: '电视柜边', x: 8*S + 1.75, y: 0.14, z: TV_Z + 0.65 },
   { name: '灶台边', x: kitX - 2.2, y: 0.14, z: kitZ - 0.25 },
   { name: '洗衣机上', x: washer.x + 0.02, y: 0.95, z: washer.z + 0.06 },
   { name: '餐桌腿', x: HW/2 - 1.15, y: 0.14, z: HD/2 - 1.75 },
@@ -6023,36 +6121,85 @@ const lampCols = [];
 let lampMeshes = null, lampRun = null, lampToast = 0, lampShade = null;   // v4.0 B：lampShade 要留着改 instance 颜色
 function buildLamps() {
   const N = LAMP_PTS.length, BW = 1.05, BD = 0.72, BH = 0.10;
-  const ropeM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 5), M(0x2b2419, 0.95), N * 2);
-  const boardM = new THREE.InstancedMesh(new THREE.BoxGeometry(BW, BH, BD), mat.darkWood, N);
-  const shadeM = new THREE.InstancedMesh(new THREE.ConeGeometry(0.19, 0.17, 8), new THREE.MeshBasicMaterial({ color: 0xffe9b0 }), N);
-  ropeM.castShadow = boardM.castShadow = true; ropeM.receiveShadow = boardM.receiveShadow = true;
+  /* v5.8 重做吊灯外观（碰撞/高度/拉灭逻辑一个字不动）：
+     蜂蜜橡木灯板（板面严格落在 collider 顶 h，猫脚不再陷进板里）+ 黄铜包边 + 两根亚麻色吊绳与吸顶座
+     + 板下黄铜灯头 + 磨砂玻璃球（仍是 lampShade，照旧靠 instanceColor 开关）+ 铜环 + 底珠 + 拉绳木珠。 */
+  const grainTex = (() => {                       // 细木纹，一张 128 小 canvas
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const c = cv.getContext('2d');
+    const grd = c.createLinearGradient(0, 0, 0, 128);
+    grd.addColorStop(0, '#d6a56e'); grd.addColorStop(0.5, '#c8935a'); grd.addColorStop(1, '#d9ab75');
+    c.fillStyle = grd; c.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 26; i++) {
+      const y = (i * 37) % 128, a = 0.07 + (i % 5) * 0.016;
+      c.strokeStyle = i % 3 ? `rgba(110,68,32,${a})` : `rgba(255,228,182,${a})`;
+      c.lineWidth = 0.8 + (i % 3) * 0.5;
+      c.beginPath();
+      for (let x = 0; x <= 128; x += 8) { const yy = y + Math.sin((x + i * 19) * 0.05) * 2.2; x ? c.lineTo(x, yy) : c.moveTo(x, yy); }
+      c.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  })();
+  const globeTex = (() => {                       // 玻璃球竖向渐变：靠灯头一侧略暗，球腹最亮
+    const cv = document.createElement('canvas'); cv.width = 16; cv.height = 64;
+    const c = cv.getContext('2d');
+    const gr = c.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0, '#d8ae74'); gr.addColorStop(0.38, '#fff4dc'); gr.addColorStop(1, '#ffe9c4');
+    c.fillStyle = gr; c.fillRect(0, 0, 16, 64);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  /* 无环境贴图时高 metalness 会发黑，铜件走「低金属 + 暖自发光」才有黄铜光泽 */
+  const brass = new THREE.MeshStandardMaterial({ color: 0xe6c07c, roughness: 0.36, metalness: 0.3, emissive: 0x6a4c1e, emissiveIntensity: 0.3 });
+  const boardMat = new THREE.MeshStandardMaterial({ map: grainTex, color: 0xffffff, roughness: 0.58, metalness: 0.03, emissive: 0x2e1d0e, emissiveIntensity: 0.3 });
+  const ropeMat = M(0xcdb48c, 0.95, 0.02);
+  const ropeM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.015, 0.015, 1, 8), ropeMat, N * 2);
+  const capM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.048, 0.04, 14), brass, N * 2);
+  const boardM = new THREE.InstancedMesh(new THREE.BoxGeometry(BW, BH, BD), boardMat, N);
+  const trimM = new THREE.InstancedMesh(new THREE.BoxGeometry(BW + 0.022, 0.022, BD + 0.022), brass, N);
+  const shadeM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.135, 22, 16),
+    new THREE.MeshBasicMaterial({ map: globeTex, color: new THREE.Color().setRGB(2.1, 1.75, 1.2) }), N);
+  const bandM = new THREE.InstancedMesh(new THREE.TorusGeometry(0.139, 0.0065, 8, 26), brass, N);
+  const socketM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.05, 0.09, 16), brass, N);
+  const finialM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.028, 10, 8), brass, N);
+  const pullM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.011, 0.011, 1, 6), M(0xe0d0ae, 0.95, 0.02), N);
+  const beadM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.026, 10, 8), brass, N);
+  for (const m of [ropeM, capM, boardM, trimM, socketM, bandM, finialM, pullM, beadM]) m.castShadow = true;
+  boardM.receiveShadow = trimM.receiveShadow = ropeM.receiveShadow = true;
   const d = new THREE.Object3D();
-  /* v4.0 B：每块板沿边再垂一根拉绳（绳头齐胸口），跳上去按 E 拍一下就把那盏灯拉灭 */
-  const pullM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 5), M(0xd8c9a8, 0.95, 0.02), N);
-  pullM.castShadow = true;
   const SHADE_ON = new THREE.Color(0xffe9b0), SHADE_OFF = new THREE.Color(0x2a2620);
   LAMP_PTS.forEach(([x, z, h], i) => {
-    const rl = Math.max(0.2, WH - h - 0.02);
+    const rl = Math.max(0.2, WH - h);             // 绳长：天花板 → 板面
     [-0.42, 0.42].forEach((sx, k) => {
-      d.position.set(x + sx, h + BH / 2 + rl / 2, z); d.scale.set(1, rl, 1); d.rotation.set(0, 0, 0);
-      d.updateMatrix(); ropeM.setMatrixAt(i * 2 + k, d.matrix);
+      d.rotation.set(0, 0, 0); d.scale.set(1, rl, 1);
+      d.position.set(x + sx, h + rl / 2, z); d.updateMatrix(); ropeM.setMatrixAt(i * 2 + k, d.matrix);
+      d.scale.set(1, 1, 1);
+      d.position.set(x + sx, WH - 0.02, z); d.updateMatrix(); capM.setMatrixAt(i * 2 + k, d.matrix);
     });
-    d.scale.set(1, 1, 1);
-    d.position.set(x, h + BH / 2, z); d.updateMatrix(); boardM.setMatrixAt(i, d.matrix);
-    d.position.set(x, h + BH + 0.085, z); d.updateMatrix(); shadeM.setMatrixAt(i, d.matrix);
-    d.position.set(x, h - 0.28, z + BD / 2 + 0.03); d.scale.set(1, 0.56, 1); d.updateMatrix();
+    /* 灯板：顶面 = h（和碰撞顶对齐），板身往下让出 0.10 */
+    d.position.set(x, h - BH / 2, z); d.updateMatrix(); boardM.setMatrixAt(i, d.matrix);
+    /* 黄铜包边：沿板顶一圈细金边 */
+    d.position.set(x, h - 0.017, z); d.updateMatrix(); trimM.setMatrixAt(i, d.matrix);
+    /* 板下灯头 + 磨砂玻璃球 + 铜环 + 底珠 */
+    d.position.set(x, h - BH - 0.045, z); d.updateMatrix(); socketM.setMatrixAt(i, d.matrix);
+    d.position.set(x, h - 0.295, z); d.updateMatrix(); shadeM.setMatrixAt(i, d.matrix);
+    d.rotation.set(Math.PI / 2, 0, 0); d.position.set(x, h - 0.295, z); d.updateMatrix(); bandM.setMatrixAt(i, d.matrix);
+    d.rotation.set(0, 0, 0);
+    d.position.set(x, h - 0.44, z); d.updateMatrix(); finialM.setMatrixAt(i, d.matrix);
+    /* 拉绳：从板底垂到 h-0.56，绳头一颗小铜珠 */
+    d.scale.set(1, 0.46, 1); d.position.set(x + BW / 2 - 0.12, h - BH - 0.23, z + BD / 2 + 0.02); d.updateMatrix();
     pullM.setMatrixAt(i, d.matrix); d.scale.set(1, 1, 1);
+    d.position.set(x + BW / 2 - 0.12, h - 0.572, z + BD / 2 + 0.02); d.updateMatrix(); beadM.setMatrixAt(i, d.matrix);
     shadeM.setColorAt(i, SHADE_ON);
     const c = { x0: x - BW / 2, z0: z - BD / 2, x1: x + BW / 2, z1: z + BD / 2, top: h, stand: true, air: true, tag: 'lamp',
                 i, cx: x, cz: z, off: 0 };
     colliders.push(c); lampCols.push(c);
   });
-  ropeM.instanceMatrix.needsUpdate = boardM.instanceMatrix.needsUpdate = shadeM.instanceMatrix.needsUpdate = true;
-  pullM.instanceMatrix.needsUpdate = true;
+  const meshes = [ropeM, capM, boardM, trimM, shadeM, bandM, socketM, finialM, pullM, beadM];
+  for (const m of meshes) { m.instanceMatrix.needsUpdate = true; scene.add(m); }
   if (shadeM.instanceColor) shadeM.instanceColor.needsUpdate = true;
-  scene.add(ropeM); scene.add(boardM); scene.add(shadeM); scene.add(pullM);
-  lampMeshes = [ropeM, boardM, shadeM, pullM]; lampShade = shadeM;
+  lampMeshes = meshes; lampShade = shadeM;
 }
 function lampStandingOn() {   // 此刻脚下踩着的那块吊灯板
   const { x, z } = player.pos, f = player.feet;
@@ -8204,7 +8351,7 @@ function updateCompass() {
   h += cmpMark((gd < CFG.nearHint ? '🐾 ' : '') + gmActLabel() + ' ' + gd.toFixed(1) + 'm', bd(gp.x - player.pos.x, gp.z - player.pos.z),
     G.state === 'hunt' && G.grudge >= CFG.grudgeCamp ? '#ff4d4d' : '#ff8a7a');   // v3.0：标出她在干嘛 / v3.3：死仇标红
   h += cmpMark('厨房', bd(kitX - 0.6 - player.pos.x, kitZ - player.pos.z), '#8fd3ff');
-  if (tvOn) h += cmpMark('电视', bd(8*S - player.pos.x, 0.55 - player.pos.z), '#c9b8ff');
+  if (tvOn) h += cmpMark('电视', bd(8*S - player.pos.x, TV_Z + 0.05 - player.pos.z), '#c9b8ff');
   h += cmpMark('床', bd(1.5 - player.pos.x, 1.15 - player.pos.z), '#9fda9f');
   let nm = null, nd = 1e9;   // v3.0 B6：把最近的一只老鼠也标到罗盘上
   for (const m of mice) {
@@ -9892,7 +10039,7 @@ function wallListen() {
 
 function tvStaticNear() {                                                  // v5.0 ⑤ 她睡熟后把电视按成雪花
   return G.state === 'sleep' && !!G.inBed && !G.tvNoise && !player.dead && player.zone === 'house' &&
-    Math.hypot(player.pos.x - 8 * S, player.pos.z - 0.55) < 1.6 && player.feet < 1.35;
+    Math.hypot(player.pos.x - 8 * S, player.pos.z - TV_Z - 0.05) < 1.6 && player.feet < 1.35;
 }
 function tvStatic() {
   if (!tvStaticNear()) return false;
@@ -10446,7 +10593,7 @@ function freightRun() {
 const TVDEEP = { line: 0, lineT: 0, barT: 0 };
 function tvDeepNear() {
   return G.tvNoise && !G.tvShop && !player.dead && player.zone === 'house' &&
-    Math.hypot(player.pos.x - 8 * S, player.pos.z - 0.55) < 1.6 && player.feet < 1.35;
+    Math.hypot(player.pos.x - 8 * S, player.pos.z - TV_Z - 0.05) < 1.6 && player.feet < 1.35;
 }
 function tvDeepGo() {
   if (!tvDeepNear()) return false;
