@@ -1,0 +1,12 @@
+#!/bin/sh
+# 提交前自动补删旧代产物：build.mjs 已删除但尚未暂存的旧代哈希文件，在此自动暂存删除
+cd "$(git rev-parse --show-toplevel)" || exit 0
+old=$(git ls-files | grep -E '^(game-[0-9a-f]{8}\.min\.js\.gz|sw-[0-9a-f]{8}\.js)$' | while IFS= read -r f; do
+  [ -e "$f" ] || printf '%s\n' "$f"
+done)
+if [ -n "$old" ]; then
+  printf '%s\n' "$old" | while IFS= read -r f; do
+    git add -u -- "$f"
+  done
+  echo "[pre-commit] 已自动补删旧代产物: $(printf '%s' "$old" | tr '\n' ' ')" >&2
+fi

@@ -7,6 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { minify } from 'terser';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -104,6 +105,11 @@ for (const f of fs.readdirSync(ROOT)) {
   if (f !== swName && /^sw-[0-9a-f]{8}\.js$/.test(f)) fs.unlinkSync(path.join(ROOT, f));
 }
 if (fs.existsSync(path.join(ROOT, 'game.min.js.gz'))) fs.unlinkSync(path.join(ROOT, 'game.min.js.gz'));
+
+/* 自动启用仓库内 Git 钩子：提交前补删旧代、推送前校验单一代际，换机 clone 后跑一次构建即生效 */
+if (fs.existsSync(path.join(ROOT, '.githooks'))) {
+  spawnSync('git', ['config', 'core.hooksPath', '.githooks'], { cwd: ROOT, stdio: 'ignore' });
+}
 
 let html = raw.replace(jsTag[0], '');
 /* 安全压缩 CSS：只去注释、行首缩进与多余连续空格，不动字符串内容 */

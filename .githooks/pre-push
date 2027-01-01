@@ -1,0 +1,10 @@
+#!/bin/sh
+# 推送前校验：待推送的 HEAD 中带哈希产物只允许存在单一代际
+cd "$(git rev-parse --show-toplevel)" || exit 0
+gens=$(git ls-tree -r --name-only HEAD | grep -oE '^(game|sw)-[0-9a-f]{8}\.' | sed -E 's/^(game|sw)-([0-9a-f]{8})\./\2/' | sort -u)
+count=$(printf '%s\n' "$gens" | grep -c . || true)
+if [ "$count" -gt 1 ]; then
+  echo "[pre-push] 检测到 $count 个构建代际: $(printf '%s' "$gens" | tr '\n' ' ')" >&2
+  echo '[pre-push] 拒绝推送：请先运行 npm run build 清理旧代产物' >&2
+  exit 1
+fi
