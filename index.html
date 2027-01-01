@@ -281,9 +281,9 @@
   <div class="go">点击开始（锁定鼠标）</div>
 </div>
 
-<!-- v6.3：Three.js 改为本地同域加载，避免 unpkg 跨国 CDN 的 4~5s 慢加载 -->
+<!-- v6.4：改用 unpkg 的 three.module.min.js（gzip 后仅 167KB，1.5~3.3s），比 GitHub Pages 同域放 1.27MB 原版更快 -->
 <script type="importmap">
-{ "imports": { "three": "./vendor/three.module.js" } }
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.min.js" } }
 </script>
 <script type="module">
 import * as THREE from 'three';
