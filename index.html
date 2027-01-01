@@ -281,7 +281,7 @@
   <div class="go">点击开始（锁定鼠标）</div>
 </div>
 
-<!-- v6.4：改用 unpkg 的 three.module.min.js（gzip 后仅 167KB，1.5~3.3s），比 GitHub Pages 同域放 1.27MB 原版更快 -->
+<!-- v6.5：实测国内节点对 .js 不启用 gzip（670KB/3.7s），仍用 unpkg min 版（167KB gzip/1.5~3.3s）更快 -->
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.min.js" } }
 </script>
