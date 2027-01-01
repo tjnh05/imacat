@@ -1441,53 +1441,34 @@ function refreshPawPads() {
   const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
   pawPadMat.color.setHex(lum < 0.24 ? 0x4a4048 : lum > 0.7 ? 0xe8a8a0 : 0xd98f83);   // 黑肤深垫 / 白肤粉垫 / 中间豆沙
 }
-let pawClaws = null;                                                    // v5.3：伸缩爪——收着是家猫，挥爪那一瞬才亮出来
-let pawToes = [];                                                       // v5.3.1：中两趾，给「搭着歇着的微颤」用
-const clawMat = M(0xefe6d6, 0.45, 0.06);
-function makeCatPaw() {                                                 // 写实猫爪：前臂接腕 + 肉趾扇排 + 侧毛 + 趾垫 + 三瓣心掌垫 + 弯爪 + 腕垫
+let pawClaws = null;                                                    // v5.4：《我是猫》同款爪型是不露指甲的圆馒头，伸缩爪整组退役
+let pawToes = [];                                                       // 中两趾：搭着歇着的微颤
+function makeCatPaw() {                                                 // 《我是猫》猫爪爪：圆滚滚前肢 + 四颗肉球趾 + 鼓趾垫 + 三瓣心形大粉垫
   const g = new THREE.Group();
-  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.11, 0.34, 10), catFurMat);   // 从画面下缘伸进来的前臂，爪子真正长在身上
-  fore.rotation.x = Math.PI / 2 - 0.72; fore.position.set(0.008, -0.052, 0.305); g.add(fore);
-  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.082, 0.2, 10), catFurMat);
-  wrist.rotation.x = Math.PI / 2 - 0.55; wrist.position.set(0, -0.028, 0.16); g.add(wrist);
-  for (const sx of [1, -1]) {                                                                     // 腕侧浮毛：轮廓不再是光滑圆锥
-    const wf = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6), catFurMat);
-    wf.scale.set(0.8, 0.9, 1.7); wf.position.set(sx * 0.068, -0.03, 0.075); g.add(wf);
-  }
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), catFurMat);
-  palm.scale.set(1.14, 0.62, 1.06); palm.position.set(0, -0.01, 0.015); g.add(palm);
-  const TOE = [[-0.82, 0.037, 0.1, 0.004], [-0.27, 0.044, 0.116, 0.022], [0.27, 0.044, 0.116, 0.022], [0.82, 0.037, 0.1, 0.004]];   // [轴向角, 趾径, 距趾尖, 抬升]
-  const clawG = new THREE.Group();
+  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.118, 0.32, 12), catFurMat);   // 粗壮前臂，从画面下缘伸进来
+  fore.rotation.x = Math.PI / 2 - 0.72; fore.position.set(0.008, -0.05, 0.3); g.add(fore);
+  const wrist = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), catFurMat);              // 圆润腕节，游戏风没有细管
+  wrist.scale.set(1.1, 0.9, 1.25); wrist.position.set(0, -0.026, 0.135); g.add(wrist);
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), catFurMat);                 // 掌：大圆馒头，不是扁饼
+  palm.scale.set(1.3, 0.82, 1.06); palm.position.set(0, -0.012, 0.01); g.add(palm);
+  const TOE = [[-0.86, 0.043, 0.094, 0.006], [-0.29, 0.049, 0.106, 0.026], [0.29, 0.049, 0.106, 0.026], [0.86, 0.043, 0.094, 0.006]];   // [轴向角, 趾径, 距掌心, 抬升]
   pawToes = [];
   TOE.forEach(([a, r, d, ty], i) => {
     const x = Math.sin(a) * d, z = -Math.cos(a) * d;
-    const t = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), catFurMat);                     // 趾：鼓、彼此贴拢、长轴朝外
-    t.scale.set(1.04, 0.96, 1.3); t.position.set(x, ty, z); t.rotation.y = a; g.add(t);
+    const t = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), catFurMat);                    // 趾：圆球微微外八，彼此挨着
+    t.scale.set(1, 0.94, 1.12); t.position.set(x, ty, z); t.rotation.y = a; g.add(t);
     if (i === 1 || i === 2) pawToes.push(t);
-    const b = new THREE.Mesh(new THREE.SphereGeometry(r * 0.62, 10, 8), pawPadMat);              // 趾垫
-    b.scale.set(0.95, 0.5, 1.1); b.position.set(x * 0.8, -0.046, z * 0.8); b.rotation.y = a; g.add(b);
-    if (i > 0) {                                                                                  // 趾间绒毛
-      const am = (a + TOE[i - 1][0]) / 2, tu = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), catFurMat);
-      tu.scale.set(1, 1.5, 1); tu.position.set(Math.sin(am) * d * 0.7, ty + 0.022, -Math.cos(am) * d * 0.7); g.add(tu);
-    }
-    const cl = new THREE.Group();                                                                 // 弯爪：两节锥搭出向下勾的弧
-    const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.0072, 0.017, 6), clawMat);
-    c1.rotation.x = -Math.PI / 2 + 0.3;
-    const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.0048, 0.015, 6), clawMat);
-    c2.rotation.x = -Math.PI / 2 + 1.05; c2.position.set(0, -0.007, -0.014);
-    cl.add(c1, c2);
-    cl.position.set(Math.sin(a) * (d + r * 0.55), ty - 0.01, -Math.cos(a) * (d + r * 0.55));
-    cl.rotation.y = a; clawG.add(cl);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(r * 0.66, 12, 8), pawPadMat);              // 趾垫：鼓出来的粉豆
+    b.scale.set(0.95, 0.62, 0.95); b.position.set(x * 0.86, -0.046, z * 0.86); b.rotation.y = a; g.add(b);
   });
-  clawG.visible = false; g.add(clawG); pawClaws = clawG;
-  const main = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 10), pawPadMat);               // 掌垫·心形大下瓣
-  main.scale.set(1.4, 0.38, 1.08); main.position.set(0, -0.054, 0.014); g.add(main);
-  for (const sx of [1, -1]) {                                                                     // 掌垫·上两瓣
-    const lb = new THREE.Mesh(new THREE.SphereGeometry(0.026, 9, 7), pawPadMat);
-    lb.scale.set(1, 0.38, 0.78); lb.position.set(sx * 0.034, -0.05, -0.026); g.add(lb);
+  const main = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 10), pawPadMat);               // 掌垫·心形大下瓣
+  main.scale.set(1.42, 0.5, 1.12); main.position.set(0, -0.052, 0.012); g.add(main);
+  for (const sx of [1, -1]) {                                                                    // 掌垫·上两瓣
+    const lb = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), pawPadMat);
+    lb.scale.set(1, 0.5, 0.82); lb.position.set(sx * 0.036, -0.048, -0.028); g.add(lb);
   }
-  const carpal = new THREE.Mesh(new THREE.SphereGeometry(0.026, 9, 7), pawPadMat);               // 腕垫
-  carpal.scale.set(1.5, 0.32, 0.58); carpal.position.set(0, -0.056, 0.072); g.add(carpal);
+  const carpal = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), pawPadMat);              // 腕垫
+  carpal.scale.set(1.5, 0.4, 0.6); carpal.position.set(0, -0.052, 0.07); g.add(carpal);
   g.traverse(o => { o.castShadow = false; });
   return g;
 }
