@@ -293,6 +293,7 @@ const CFG = {
   catEye: 0.38, catRadius: 0.30, jumpV: 6.0, gravity: 20,
   grandmaPatrol: 1.2, grandmaChase: 4.2, grandmaChaseKO: 6.0,   // v2.9：奶奶再慢一点（追击 5→4.2 / 报仇 7.2→6.0；巡逻 1.2 不变）
   grandmaAttackRange: 1.7, grandmaWindup: 0.45, grandmaAttackCD: 1.2,
+  gmDetWait: 0.5, gmDetDist: 3.4, gmDetMax: 2.5, gmDetBack: 1.4, gmDetFar: 3.6, gmDetFarMax: 3.0, gmDetStuck: 0.5,   // v5.7：顶住 0.5s → 冻结的 45° 世界方向走 3.4m（横向净 2.4m，够绕开 3m 屏风一头 / 4m 餐桌一角）→ 换边 → 退开 1.4m → 退开后立刻纯横移 3.6m 走完整段家具；每段时限 2.5s / 3.0s 兜底，整段零位移 0.5s 就快进到下一招
   chaseGiveUp: 10,   // v2.7：奶奶生气（追击）时长 15s → 10s；同时也是小婴儿大哭的时长
   cleaverRespawn: 20,
   attackRange: 2.2, attackCD: 0.6,
@@ -1134,7 +1135,11 @@ chair(13.4 * S + 1.75, 6.0 * S + 0.3, -Math.PI / 2);
   colliders.push({ x0: ux - 0.17, x1: ux + 0.17, z0: uz - 0.17, z1: uz + 0.17, top: 0.32, stand: true });
 }
 { // 大沙发东头一只圆边几：一杯茶 + 一小盆绿萝
-  const tx = 25.85, tz = 19.2;
+  /* tz 必须压在 18.78、不能是 19.2：餐边柜（x 26.15..26.65、z 到 18.4）的北端角就在东边，
+     边几离它 0.52m 时会留出一个「猫和奶奶都进得去、出不来」的凸角口袋——实测奶奶追到 (25.82,18.52)
+     被两面夹住，横移绕障两侧探针都说 0.9m 外是空的，可她贴着角一步都挪不动，钉了 9 秒。
+     压到 18.78 之后与餐边柜只剩 0.1m 缝，谁也塞不进去，凸角消失。 */
+  const tx = 25.85, tz = 18.78;
   const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 16), mat.wood); tp.position.set(tx, 0.53, tz); tp.castShadow = tp.receiveShadow = true; scene.add(tp);
   const pd = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.17, 0.51, 10), mat.darkWood); pd.position.set(tx, 0.255, tz); scene.add(pd);
   colliders.push({ x0: tx - 0.28, x1: tx + 0.28, z0: tz - 0.28, z1: tz + 0.28, top: 0.55, bottom: 0.5, stand: true });
@@ -1168,12 +1173,11 @@ chair(13.4 * S + 1.75, 6.0 * S + 0.3, -Math.PI / 2);
   pot(52, 22, 1.25);
 }
 { // 五折屏风：把 60 米长的视线在客厅和南边过道之间截一刀。
-  /* 只做视觉遮挡、不加碰撞体，这是撞了两次墙之后的结论：① 1.05 宽折面（AABB z 跨度 0.96）——
-     追击中的奶奶正对面板被 resolve 的纯法线推挤顶住，实测 12 秒纹丝不动，index.html:2504 的 ±0.3
-     挣脱抖动小于半跨度 0.48，挣不出来；② 换成 0.62 窄折面（z 跨度 0.56）——她抖开第一折后又被
-     直线追击拉回第二折的正中接触点，偏移量不累积，实测停在 x=31.08 照样卡死。奶奶走直线、resolve
-     不做切线滑移，任何立在开阔地上的实体屏风都会变成永久路障。真要让它挡人，得先给追击加绕路 /
-     侧移逻辑，那是另一批活。 */
+  /* v5.6 一度只做视觉、不加碰撞——因为奶奶走直线、resolve 又只沿法线推挤不切线滑移，立在开阔地上的实体
+     屏风就是永久路障（1.05 折面实测卡 12 秒、0.62 窄折面照样卡在 x=31.08，±0.3 随机挣脱抖不出来）。
+     v5.7 给奶奶加了侧移绕障（见 updateGrandma 的 gmDetWait/gmDetDist 块），屏风这才敢恢复成实体：
+     五折各一块 0.30×0.56 的 AABB，正对贴上去 0.8 秒她就横着挪 1.3 米绕过去。折与折之间留 ~0.1m 的
+     缝，猫能挤、奶奶挤不过（她半径 0.4）。 */
   const P = [[31.3, 19.9, 0.5], [31.65, 20.52, -0.5], [31.3, 21.14, 0.5], [31.65, 21.76, -0.5], [31.3, 22.38, 0.5]];
   for (let i = 0; i < 5; i++) {
     const [px, pz, ry] = P[i];
@@ -1182,6 +1186,7 @@ chair(13.4 * S + 1.75, 6.0 * S + 0.3, -Math.PI / 2);
     const cb = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.34), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xe07850 : 0xf6ead8, roughness: 1, side: THREE.DoubleSide }));
     cb.position.set(0, 0.84, 0.031); g.add(cb);
     const ft = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.18), mat.darkWood); ft.position.y = 0.03; g.add(ft);
+    colliders.push({ x0: px - 0.15, x1: px + 0.15, z0: pz - 0.28, z1: pz + 0.28, top: 1.6, stand: false });
   }
 }
 
@@ -1980,6 +1985,7 @@ function supportHeight(x, z, feetY) {
 /* ================= 奶奶 AI ================= */
 const G = {
   state: 'patrol', t: 0, wp: 0, cd: 0, faceYaw: 0, koT: 0, kitT: 0, blockedT: 0, stunT: 0, lastPos: new THREE.Vector3(),   // v4.6 甲：kitT —— 222 变猫倒计时
+  detNeed: 0, detT: 0, detStuck: 0, detD0: 0, detSign: 1, detLvl: 0, detMode: 0, detX: 0, detZ: 0,   // v5.7 绕障：还差多少米 / 剩余时限 / 零位移计时 / 起手时离目标的距离 / 绕向±1（粘住）/ 升级梯度 0-3 / 0斜切 1纯横移 2掉头退开 / 冻结的世界坐标绕行单位向量
   tvTimer: 0, watchT: 0, sitting: false, tvSeat: { x: 8*S, z: 6.4*S - 0.1 },   // 看电视行为
   eatT: 0, eatSpot: { x: kitX - 2.0, z: kitZ - 0.9 },                          // 完美烤肉：过来灶台前偷吃
   steps: 0, stepT: 0,                                                // 脚步线索(v1.9)：已发声次数 / 迈步计时
@@ -2492,17 +2498,62 @@ function updateGrandma(dt) {
   const dist = Math.hypot(dx, dz);
   if (dist > 0.05 && !PHONE.on) {                       // v4.2 丑：一只手夹着话筒，这几秒她钉在玄关这块地砖上不挪窝
     const sp = grandmaSpeed();
-    const step = new THREE.Vector3(grandma.position.x + dx/dist*sp*dt, 0, grandma.position.z + dz/dist*sp*dt);
+    /* v5.7 绕障：resolve 只沿最近点法线推挤、没有切线滑移（index.html:1943），奶奶又永远朝目标走直线，
+       所以正对一件家具就是永久顶死——v5.6 那面屏风就是这么撞出来的（1.05 折面卡 12 秒、0.62 窄折面照样卡）。
+       这里给她一套四级绕障梯度（见 startDet），按实际位移计程（顶死时不空转），只改行进方向，
+       不改 target、不改 faceYaw（她还是盯着猫/站点，横着挪）——所有走路状态通用。 */
+    let mx = dx / dist, mz = dz / dist;
+    /* 升级梯度（detLvl 轮转）：① 朝粘住的那一侧斜切 45° 走 gmDetDist → ② 换边斜切 → ③ 掉头退开 gmDetBack
+       → ④ 退开后立刻纯横移 gmDetFar，横着走过整件家具再回头。只有整级走不满（超时）才升到下一级；
+       走满一级则梯度归零、绕向保留（长家具要连着绕两三次才到头，每级都换边就永远在原地震荡）。
+       斜切而不是纯横移：纯横移碰上 2.6m 长的餐边柜只会沿柜面来回振（实测钉在 (25.75,18.04) 8.75 秒、
+       minD 3.3 过不去）；斜切保留了朝目标的分量，resolve 吃掉顶进柜面的那一半、剩下的一半沿柜面滑到柜头。
+       绕行方向在触发那一刻就冻成世界坐标单位向量存进 detX/detZ，整段不再重算——之前按「行进方向的垂线」
+       每帧现算，她沿柜面一滑、朝猫的方位就转了，「同一侧」在世界里成了反方向，实测在餐桌前来回振
+       （z≈17.2 从 x=38.95 荡到 41.45 荡 8 秒）。冻结后位移才会累加、才滑得到家具头。
+       第④级是给屏风那种「两片凸板之间留 0.68m 缝」的凹口准备的：她直径 0.8m 过不去，缝两侧的法线推力
+       又几乎互相抵消，实测钉在 (31.08,20.47) 整整 12 秒；退开只脱出缝口，直线追又把她送回同一条缝，
+       所以退开必须立刻接一段纯横移。 */
+    const startDet = lvl => {
+      const bx = dx / dist, bz = dz / dist;
+      G.detD0 = dist;                                        // 起手时离目标多远，收手时拿来判这一级到底有没有用
+      if (lvl === 1) G.detSign = -G.detSign;
+      if (lvl === 2) {                                                    // 掉头退开
+        G.detMode = 2; G.detX = -bx; G.detZ = -bz; G.detNeed = CFG.gmDetBack; G.detT = CFG.gmDetMax;
+      } else if (lvl === 3) {                                             // 纯横移：朝目标方位的垂线，绕向沿用粘住的那一侧
+        G.detMode = 1; G.detX = bz * G.detSign; G.detZ = -bx * G.detSign; G.detNeed = CFG.gmDetFar; G.detT = CFG.gmDetFarMax;
+      } else {                                                            // 45° 斜切
+        G.detMode = 0;
+        const ax = bx + bz * G.detSign, az = bz - bx * G.detSign, al = Math.hypot(ax, az) || 1;
+        G.detX = ax / al; G.detZ = az / al; G.detNeed = CFG.gmDetDist; G.detT = CFG.gmDetMax;
+      }
+      G.detLvl = (lvl + 1) % 4; G.blockedT = 0; G.detStuck = 0;
+    };
+    if ((G.detNeed <= 0 || G.detT <= 0) && G.blockedT > CFG.gmDetWait) startDet(G.detLvl);
+    if (G.detNeed > 0 && G.detT > 0) { mx = G.detX; mz = G.detZ; }
+    const step = new THREE.Vector3(grandma.position.x + mx*sp*dt, 0, grandma.position.z + mz*sp*dt);
     const before = grandma.position.clone();
     resolve(step, 0.4, 0, 0.05);
     grandma.position.x = step.x; grandma.position.z = step.z;
     if (onShard(grandma.position.x, grandma.position.z, CFG.shardR)) gmSlip();   // v3.0 B5
     const gps0 = onPaste(grandma.position.x, grandma.position.z, CFG.shardR); if (gps0) gmPasteSlip(gps0);   // v4.9 ②
     const gts0 = onTp(grandma.position.x, grandma.position.z, CFG.shardR); if (gts0) gmTpSlip(gts0);         // v5.0 ②
-    if (grandma.position.distanceTo(before) < sp*dt*0.3) G.blockedT += dt; else G.blockedT = 0;
-    if (G.blockedT > 3 && G.state === 'chase') { // 卡住太久：绕一步
-      grandma.position.x += (Math.random()-0.5)*0.6; grandma.position.z += (Math.random()-0.5)*0.6;
-      resolve(grandma.position, 0.4, 0, 0.05); G.blockedT = 0;
+    const moved = grandma.position.distanceTo(before);
+    if (moved < sp*dt*0.3) G.blockedT += dt; else G.blockedT = 0;
+    if (G.detNeed > 0) {
+      G.detNeed -= moved; G.detT -= dt;
+      /* 零位移快进：整段动不了（楔在凹口里，两侧法线推力互抵）就别耗满 gmDetMax，
+         攒够 gmDetStuck 秒立刻作废本级、升到下一招——否则光前三级就要空转 5.5 秒才肯横着走。 */
+      if (moved < sp * dt * 0.1) G.detStuck += dt; else G.detStuck = 0;
+      if (G.detNeed <= 0) {                                   // 走满了这一级的路程
+        const wasBack = G.detMode === 2;
+        G.detNeed = 0; G.detT = 0; G.detStuck = 0;
+        if (wasBack) startDet(3);                             // 退开了就马上横着走，别让直线追把她送回同一条缝
+        /* 走满 ≠ 绕成功：沿屏风面斜切 3.4m 可以一米都没靠近猫（实测在 z 19.2↔22.2 之间荡了 14 秒，
+           每级都「走满」于是梯度永远归零，第④级的绕行横移根本没机会出手）。所以只有真的把距离拉近
+           0.3m 以上才算这一级成功、梯度归零；否则留着梯度继续升级到下一招。 */
+        else if (Math.hypot(dx, dz) < G.detD0 - 0.3) G.detLvl = 0;
+      } else if (G.detT <= 0 || G.detStuck > CFG.gmDetStuck) { G.detNeed = 0; G.detT = 0; G.detStuck = 0; }   // 超时/顶死 = 留着梯度下次升级
     }
     G.faceYaw = Math.atan2(dx, dz);
     const swing = Math.sin(performance.now() * 0.012 * (G.state === 'chase' ? 1.8 : 1)) * (G.state === 'chase' ? 0.65 : 0.5);
