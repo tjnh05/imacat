@@ -1087,6 +1087,105 @@ const centerTables = [];
 
 
 
+/* ---- v5.6：把屋子「住满」——家具占地面从 2.3% 提上来，四处空场各塞一件像样的东西 ----
+   奶奶走的是直线 + resolve 纯法线推挤（不绕路），所以下面每件都避开她的巡逻点 / 拖地线 / 餐桌·窗口站位；
+   屏风特意斜折：贴上去会被斜法线滑开，不会像正墙那样把她钉住。 */
+function chair(x, z, ry) {                     // 餐椅：坐面 0.45 能跳上去，底下 0.4 净空能钻
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g);
+  const t = (m) => { m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+  const legG = new THREE.BoxGeometry(0.05, 0.41, 0.05);
+  for (const [lx, lz] of [[-0.18, -0.18], [0.18, -0.18], [0.18, 0.18], [-0.18, 0.18]]) { const l = t(new THREE.Mesh(legG, mat.darkWood)); l.position.set(lx, 0.205, lz); }
+  const seat = t(new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.05, 0.44), mat.wood)); seat.position.y = 0.435;
+  const back = t(new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.5, 0.05), mat.wood)); back.position.set(0, 0.71, -0.2);
+  for (const sx of [-0.14, 0.14]) { const sp = t(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.04), mat.darkWood)); sp.position.set(sx, 0.67, -0.2); }
+  const cu = t(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.36), mat.mustard)); cu.position.y = 0.49;
+  colliders.push({ x0: x - 0.24, x1: x + 0.24, z0: z - 0.24, z1: z + 0.24, top: 0.45, bottom: 0.4, stand: true });
+}
+chair(13.4 * S - 1.75, 6.0 * S - 0.3, Math.PI / 2);      // 餐桌西头两把（朝东）
+chair(13.4 * S - 1.75, 6.0 * S + 0.3, Math.PI / 2);
+chair(13.4 * S + 1.75, 6.0 * S - 0.3, -Math.PI / 2);     // 东头两把（朝西）
+chair(13.4 * S + 1.75, 6.0 * S + 0.3, -Math.PI / 2);
+{ // 北墙五斗柜——奶奶台词里早就念叨它，屋里却一直没见过影子
+  const dx = 36.5, dz = 0.55;
+  box(1.2, 0.9, 0.5, mat.wood, dx, 0.45, dz, { tag: 'chest' });
+  for (let i = 0; i < 3; i++) {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.22, 0.03), mat.darkWood); f.position.set(dx, 0.24 + i * 0.27, dz + 0.255); scene.add(f);
+    const h = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.03), mat.metal); h.position.set(dx, 0.24 + i * 0.27, dz + 0.275); scene.add(h);
+  }
+  box(1.26, 0.04, 0.56, mat.darkWood, dx, 0.92, dz, { collide: false });
+  const th = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.3, 12), M(0xc0392b, 0.5, 0.2)); th.position.set(dx - 0.38, 1.09, dz); th.castShadow = true; scene.add(th);   // 暖瓶
+  const fc = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.32), mat.darkWood); fc.position.set(dx + 0.3, 1.07, dz); scene.add(fc);
+  const fp = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.18), M(0xe8dcc8, 0.9)); fp.position.set(dx + 0.283, 1.07, dz); fp.rotation.y = -Math.PI / 2; scene.add(fp);
+}
+{ // 玄关：衣帽架（挂着一件外套、一条红围巾）+ 伞桶，都在门东侧，不碰门扇扫过的四分之一圆
+  const rx = 6.2, rz = 0.55;
+  const rb = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.04, 12), mat.darkWood); rb.position.set(rx, 0.02, rz); scene.add(rb);
+  const rp = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.7, 8), mat.wood); rp.position.set(rx, 0.87, rz); rp.castShadow = true; scene.add(rp);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4, hx = rx + Math.cos(a) * 0.09, hz = rz + Math.sin(a) * 0.09;
+    const hk = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.17, 6), mat.metal); hk.position.set(hx, 1.6, hz); hk.rotation.set(Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); scene.add(hk); }
+  const co = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.62, 0.12), M(0x4d6f96, 0.95)); co.position.set(rx + 0.12, 1.26, rz + 0.07); co.rotation.z = 0.07; co.castShadow = true; scene.add(co);
+  const sc = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.46, 0.06), M(0xd8344a, 1)); sc.position.set(rx - 0.13, 1.34, rz - 0.05); sc.castShadow = true; scene.add(sc);
+  colliders.push({ x0: rx - 0.22, x1: rx + 0.22, z0: rz - 0.22, z1: rz + 0.22, top: 1.7, stand: false });
+  const ux = 5.72, uz = 0.62;
+  const ub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.32, 12), mat.teal); ub.position.set(ux, 0.16, uz); ub.castShadow = true; scene.add(ub);
+  for (const [tilt, col] of [[0.22, 0x2f7fc0], [-0.18, 0x8a5a33]]) {
+    const um = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.72, 6), M(col, 0.9)); um.position.set(ux + tilt * 0.5, 0.55, uz); um.rotation.z = tilt; um.castShadow = true; scene.add(um);
+  }
+  colliders.push({ x0: ux - 0.17, x1: ux + 0.17, z0: uz - 0.17, z1: uz + 0.17, top: 0.32, stand: true });
+}
+{ // 大沙发东头一只圆边几：一杯茶 + 一小盆绿萝
+  const tx = 25.85, tz = 19.2;
+  const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 16), mat.wood); tp.position.set(tx, 0.53, tz); tp.castShadow = tp.receiveShadow = true; scene.add(tp);
+  const pd = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.17, 0.51, 10), mat.darkWood); pd.position.set(tx, 0.255, tz); scene.add(pd);
+  colliders.push({ x0: tx - 0.28, x1: tx + 0.28, z0: tz - 0.28, z1: tz + 0.28, top: 0.55, bottom: 0.5, stand: true });
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.07, 10), M(0xfbf6ec, 0.6)); cup.position.set(tx + 0.09, 0.585, tz - 0.05); cup.castShadow = true; scene.add(cup);
+  const tea = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.01, 10), M(0x8a5a33, 0.4)); tea.position.set(tx + 0.09, 0.617, tz - 0.05); scene.add(tea);
+  const vp = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.11, 10), M(0xe07850, 0.9)); vp.position.set(tx - 0.11, 0.605, tz + 0.07); vp.castShadow = true; scene.add(vp);
+  for (let i = 0; i < 4; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), mat.plant); lf.position.set(tx - 0.11 + Math.cos(i * 1.7) * 0.06, 0.7 + (i % 2) * 0.05, tz + 0.07 + Math.sin(i * 1.7) * 0.06); lf.castShadow = true; scene.add(lf); }
+}
+{ // 挂钟（电视上方）+ 三幅相框：北墙两幅填空场，东墙一幅填东南那一整片什么都没有的墙角
+  const cg = new THREE.Group(); cg.position.set(8 * S, 2.05, 0.14); scene.add(cg);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 20), mat.darkWood); rim.rotation.x = Math.PI / 2; cg.add(rim);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.21, 20), M(0xfbf6ec, 0.9)); face.position.z = 0.028; cg.add(face);
+  const hh = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.12, 0.012), M(0x2a2d33, 0.8)); hh.position.set(0, 0.05, 0.04); cg.add(hh);
+  const mh = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.18, 0.012), M(0x2a2d33, 0.8)); mh.position.set(0.055, 0.045, 0.04); mh.rotation.z = -1.1; cg.add(mh);
+  const frame = (x, y, z, ry, w, h, art) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.07, h + 0.07, 0.03), mat.darkWood));
+    const pt = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M(art, 0.9)); pt.position.z = 0.017; g.add(pt); };
+  frame(31, 1.8, 0.14, 0, 0.52, 0.38, 0xf0d9b8);
+  frame(42.5, 1.75, 0.14, 0, 0.38, 0.52, 0xd9e6f0);
+  frame(59.86, 1.7, 22, -Math.PI / 2, 0.62, 0.44, 0xe8dcc8);
+}
+{ // 两盆大绿植：一盆补北墙空场，一盆补东南那片 13×18 米的死角
+  const pot = (px, pz, sc) => {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.26 * sc, 0.2 * sc, 0.42 * sc, 12), M(0xe07850, 0.9)); p.position.set(px, 0.21 * sc, pz); p.castShadow = true; scene.add(p);
+    const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.23 * sc, 0.23 * sc, 0.03, 12), M(0x5a4030, 1)); soil.position.set(px, 0.42 * sc, pz); scene.add(soil);
+    for (let i = 0; i < 8; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry((0.17 + Math.random() * 0.12) * sc, 8, 6), mat.plant);
+      lf.position.set(px + (Math.random() - 0.5) * 0.5 * sc, 0.62 * sc + Math.random() * 0.55 * sc, pz + (Math.random() - 0.5) * 0.5 * sc); lf.castShadow = true; scene.add(lf); }
+    colliders.push({ x0: px - 0.28 * sc, x1: px + 0.28 * sc, z0: pz - 0.28 * sc, z1: pz + 0.28 * sc, top: 0.44 * sc, stand: true });
+  };
+  pot(44.5, 3.5, 1.0);
+  pot(52, 22, 1.25);
+}
+{ // 五折屏风：把 60 米长的视线在客厅和南边过道之间截一刀。
+  /* 只做视觉遮挡、不加碰撞体，这是撞了两次墙之后的结论：① 1.05 宽折面（AABB z 跨度 0.96）——
+     追击中的奶奶正对面板被 resolve 的纯法线推挤顶住，实测 12 秒纹丝不动，index.html:2499 的 ±0.3
+     挣脱抖动小于半跨度 0.48，挣不出来；② 换成 0.62 窄折面（z 跨度 0.56）——她抖开第一折后又被
+     直线追击拉回第二折的正中接触点，偏移量不累积，实测停在 x=31.08 照样卡死。奶奶走直线、resolve
+     不做切线滑移，任何立在开阔地上的实体屏风都会变成永久路障。真要让它挡人，得先给追击加绕路 /
+     侧移逻辑，那是另一批活。 */
+  const P = [[31.3, 19.9, 0.5], [31.65, 20.52, -0.5], [31.3, 21.14, 0.5], [31.65, 21.76, -0.5], [31.3, 22.38, 0.5]];
+  for (let i = 0; i < 5; i++) {
+    const [px, pz, ry] = P[i];
+    const g = new THREE.Group(); g.position.set(px, 0, pz); g.rotation.y = ry; scene.add(g);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.6, 0.05), mat.wood); fr.position.y = 0.8; fr.castShadow = fr.receiveShadow = true; g.add(fr);
+    const cb = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.34), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xe07850 : 0xf6ead8, roughness: 1, side: THREE.DoubleSide }));
+    cb.position.set(0, 0.84, 0.031); g.add(cb);
+    const ft = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.18), mat.darkWood); ft.position.y = 0.03; g.add(ft);
+  }
+}
+
+
 /* ================= 奶奶 ================= */
 const grandma = new THREE.Group();
 const gmParts = {};
