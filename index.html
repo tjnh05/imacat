@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>我是猫 · 后室版</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232a2118'/%3E%3Ccircle cx='32' cy='41' r='13' fill='%23ffd76a'/%3E%3Ccircle cx='17' cy='26' r='5' fill='%23ffd76a'/%3E%3Ccircle cx='27' cy='19' r='5' fill='%23ffd76a'/%3E%3Ccircle cx='38' cy='19' r='5' fill='%23ffd76a'/%3E%3Ccircle cx='48' cy='26' r='5' fill='%23ffd76a'/%3E%3C/svg%3E">
 <style>
   html,body{margin:0;padding:0;overflow:hidden;background:#000;font-family:"PingFang SC","Microsoft YaHei",sans-serif;touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}
   #app{position:fixed;inset:0;}
@@ -280,8 +281,9 @@
   <div class="go">点击开始（锁定鼠标）</div>
 </div>
 
+<!-- v6.3：Three.js 改为本地同域加载，避免 unpkg 跨国 CDN 的 4~5s 慢加载 -->
 <script type="importmap">
-{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+{ "imports": { "three": "./vendor/three.module.js" } }
 </script>
 <script type="module">
 import * as THREE from 'three';
