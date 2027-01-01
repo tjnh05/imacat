@@ -135,5 +135,5 @@
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.min.js" } }
 </script>
-<script>(async()=>{var q=new URLSearchParams(location.search).get('sharecode'),s=q?'?sharecode='+encodeURIComponent(q):'';try{if(self.DecompressionStream){var r=await fetch('game.min.js.gz'+s);if(r.ok){var b=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();await import(URL.createObjectURL(new Blob([b],{type:'text/javascript'})));return;}}}catch(e){}await import('game.min.js'+s);})();</script></body>
+<script>(async()=>{var q=new URLSearchParams(location.search).get('sharecode'),s=q?'?sharecode='+encodeURIComponent(q):'',v=(s?'&':'?')+'v=67a149d0';try{if(self.DecompressionStream){var r=await fetch('game.min.js.gz'+s+v);if(r.ok){var b=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();await import(URL.createObjectURL(new Blob([b],{type:'text/javascript'})));return;}}}catch(e){}await import('game.min.js'+s+v);})();</script></body>
 </html>

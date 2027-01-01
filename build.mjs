@@ -14,6 +14,9 @@ const raw = fs.readFileSync(path.join(ROOT, 'src', 'index.dev.html'), 'utf8');
 const jsTag = raw.match(/<script(?![^>]*src=)(?![^>]*importmap)[^>]*>([\s\S]*?)<\/script>/);
 if (!jsTag) throw new Error('未找到内联 module 脚本');
 
+/* 每次构建生成新代际：注册 URL 带 v=<gen> 强制绕过 sw.js 的 HTTP 缓存，
+   updateViaCache:'none' 让后续更新检查也不吃浏览器旧脚本 */
+const gen = crypto.randomBytes(4).toString('hex');
 /* Service Worker 注册追加在模块末尾，不增加 index.html 体积；
    location.search 透传 sharecode，满足国内节点子资源鉴权 */
 const swRegister = `
@@ -21,7 +24,8 @@ if ('serviceWorker' in navigator) {
   const u = new URL('sw.js', location.href);
   const sc = new URLSearchParams(location.search).get('sharecode');
   if (sc) u.searchParams.set('sharecode', sc);
-  navigator.serviceWorker.register(u.href).catch(() => {});
+  u.searchParams.set('v', '${gen}');
+  navigator.serviceWorker.register(u.href, { updateViaCache: 'none' }).catch(() => {});
 }
 `;
 const res = await minify(jsTag[1] + swRegister, {
@@ -39,17 +43,17 @@ fs.writeFileSync(path.join(ROOT, 'game.min.js.gz'), gz);
 /* Service Worker：缓存名绑定构建哈希，发新版自动失效并清理旧缓存。
    缓存 key 忽略查询串（sharecode/v 等），同源请求缓存优先；
    install 时从已打开的页面 URL 取 sharecode 预缓存首页、脚本与 Three.js。 */
-/* 每次构建生成新缓存代，确保 sw.js 更新时激活新缓存并清理旧缓存 */
-const hash = crypto.createHash('sha256').update(gz).update(crypto.randomBytes(8)).digest('hex').slice(0, 8);
-const sw = `const C='cat-backrooms-${hash}';
+/* 缓存名绑定代际，确保 sw.js 更新时激活新缓存并清理旧缓存 */
+const sw = `const C='cat-backrooms-${gen}';
 const THREE_URL='https://unpkg.com/three@0.160.0/build/three.module.min.js';
 const key=u=>{const x=new URL(u,self.location.href);return x.origin+x.pathname;};
 self.addEventListener('install',e=>e.waitUntil((async()=>{
-  const cs=await self.clients.matchAll({type:'window'});
-  const sc=cs.length?new URL(cs[0].url).searchParams.get('sharecode'):null;
+  const sc=new URL(self.location.href).searchParams.get('sharecode')
+    || (await self.clients.matchAll({type:'window'})).map(c=>new URL(c.url).searchParams.get('sharecode')).find(Boolean);
   const q=sc?'?sharecode='+encodeURIComponent(sc):'';
   const c=await caches.open(C);
-  await Promise.all(['./index.html'+q,'./game.min.js.gz'+q,'./game.min.js'+q,THREE_URL].map(async u=>{
+  const v=(q?'&':'?')+'v=${gen}';
+  await Promise.all(['./index.html'+q,'./game.min.js.gz'+q+v,'./game.min.js'+q+v,THREE_URL].map(async u=>{
     try{const r=await fetch(u,{cache:'reload'});if(r.ok)await c.put(key(u),r);}catch(_){}
   }));
   await self.skipWaiting();
@@ -65,7 +69,12 @@ self.addEventListener('fetch',e=>{
     const c=await caches.open(C),k=key(r.url),hit=await c.match(k);
     if(hit)return hit;
     const res=await fetch(r);
-    if(res.ok&&(res.type==='basic'||res.type==='cors'))c.put(k,res.clone());
+    if(res.ok&&(res.type==='basic'||res.type==='cors')){
+      await c.put(k,res.clone()).catch(()=>{});
+      /* 导航 "/" 与 "/index.html"、明文与 ".gz" 互为别名，回填一次即补齐两套 key */
+      if(k===self.location.origin+'/')await c.put(self.location.origin+'/index.html',res.clone()).catch(()=>{});
+      if(k.endsWith('/game.min.js.gz'))await c.put(k.slice(0,-3),res.clone()).catch(()=>{});
+    }
     return res;
   })());
 });
@@ -85,10 +94,11 @@ html = html.replace(/<!--[\s\S]*?-->/g, '').replace(/\n[ \t]+/g, '\n').replace(/
 
 /* 动态加载模块：优先 gzip 预压缩版（浏览器解压后 Blob import，走 importmap），
    不支持时回退明文；国内节点子资源需带 sharecode，GitHub Pages / 本地则无需 */
-const boot = `<script>(async()=>{var q=new URLSearchParams(location.search).get('sharecode'),s=q?'?sharecode='+encodeURIComponent(q):'';try{if(self.DecompressionStream){var r=await fetch('game.min.js.gz'+s);if(r.ok){var b=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();await import(URL.createObjectURL(new Blob([b],{type:'text/javascript'})));return;}}}catch(e){}await import('game.min.js'+s);})();</script>`;
+const boot = `<script>(async()=>{var q=new URLSearchParams(location.search).get('sharecode'),s=q?'?sharecode='+encodeURIComponent(q):'',v=(s?'&':'?')+'v=${gen}';try{if(self.DecompressionStream){var r=await fetch('game.min.js.gz'+s+v);if(r.ok){var b=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();await import(URL.createObjectURL(new Blob([b],{type:'text/javascript'})));return;}}}catch(e){}await import('game.min.js'+s+v);})();</script>`;
+new Function(boot.slice('<script>'.length, -'</script>'.length)); // 引导脚本语法门
 if (!html.includes('</body>')) throw new Error('未找到 </body>');
 html = html.replace('</body>', boot + '</body>');
 
 fs.writeFileSync(path.join(ROOT, 'index.html'), html, 'utf8');
 console.log('index.html', Buffer.byteLength(html), 'B  |  game.min.js', Buffer.byteLength(res.code),
-  'B  |  game.min.js.gz', gz.length, 'B  |  sw.js', Buffer.byteLength(sw), 'B (cache', hash + ')');
+  'B  |  game.min.js.gz', gz.length, 'B  |  sw.js', Buffer.byteLength(sw), 'B (cache', gen + ')');
