@@ -1279,6 +1279,111 @@ chair(BIGT.x + BIGT.hw + 0.62, BIGT.z + 0.3, -Math.PI / 2);
 }
 
 
+/* ================= v7.8：人形写实化公共建模库 =================
+   奶奶 / 小婴儿 / 送货员·楼道邻居共用。一律「关节枢轴 + 圆台四肢 + 曲面躯干 + 分层五官」，
+   替掉原来的方盒子积木人。几何与材质尽量共享，避免四户邻居同时在场时开销翻倍。 */
+const HGEO = {
+  sph: new THREE.SphereGeometry(1, 14, 11),
+  sphHi: new THREE.SphereGeometry(1, 20, 16),
+  tor: new THREE.TorusGeometry(1, 0.085, 7, 20),
+  cone: new THREE.ConeGeometry(1, 1, 10),
+};
+const HMAT = {
+  eyeW: M(0xfbf7f1, 0.25, 0), iris: M(0x4a3323, 0.28, 0), pupil: M(0x110d0a, 0.18, 0),
+  gloss: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+  lip: M(0xb87062, 0.72, 0), blush: M(0xe09480, 0.95, 0),
+  wrinkle: M(0xc89874, 0.95, 0), nail: M(0xe6c3b0, 0.7, 0),
+  sole: M(0xd9cfbd, 0.95, 0), shoeDark: M(0x2b303a, 0.85, 0),
+  silver: M(0xdedbd4, 0.85, 0), silverDark: M(0x9c9a96, 0.9, 0),
+};
+const HSKIN = {};
+function skinM(c) {
+  const k = 's' + c;
+  if (!HSKIN[k]) HSKIN[k] = new THREE.MeshStandardMaterial({
+    color: c, roughness: 0.86, metalness: 0, emissive: 0x3a1c10, emissiveIntensity: 0.05,
+  });
+  return HSKIN[k];
+}
+function hEll(parent, m, x, y, z, rx, ry, rz, hi) {
+  const o = new THREE.Mesh(hi ? HGEO.sphHi : HGEO.sph, m);
+  o.position.set(x, y, z); o.scale.set(rx, ry, rz);
+  o.castShadow = true; parent.add(o); return o;
+}
+/* 两点之间拉一根变径圆台（r1 = a 端半径，r2 = b 端半径） */
+function hLimb(parent, m, a, b, r1, r2, seg = 10) {
+  const va = new THREE.Vector3(a[0], a[1], a[2]), vb = new THREE.Vector3(b[0], b[1], b[2]);
+  const d = vb.clone().sub(va), len = d.length();
+  const o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, len, seg, 1), m);
+  o.position.copy(va).add(vb).multiplyScalar(0.5);
+  if (len > 1e-5) o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  o.castShadow = true; parent.add(o); return o;
+}
+function hLathe(parent, m, profile, sx = 1, sz = 1, seg = 16) {
+  const o = new THREE.Mesh(new THREE.LatheGeometry(profile.map(p => new THREE.Vector2(p[0], p[1])), seg), m);
+  o.scale.set(sx, 1, sz); o.castShadow = true; parent.add(o); return o;
+}
+function hTube(parent, m, pts, r, seg = 4) {
+  const o = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], p[1], p[2]))), 8, r, seg, false), m);
+  o.castShadow = true; parent.add(o); return o;
+}
+/* 分层五官：眼窝/眼白/虹膜/瞳孔/高光/眼睑/眉/鼻梁鼻翼/上下唇/耳廓/颊/皱纹。
+   +z 朝前；r 为头半径，age 0 婴儿 1 成人 2 老人。返回 mouth 供哭泣/怒气改材质与缩放。 */
+function hFace(parent, o) {
+  const r = o.r || 0.16, sk = o.skin || skinM(0xe8b98a), lip = o.lip || HMAT.lip;
+  const age = o.age || 0, baby = o.baby || false, ex = (o.eyeX || 0.34) * r, ey = (o.eyeY || 0.08) * r;
+  const ez = (o.eyeZ || 0.87) * r, er = (baby ? 0.115 : 0.088) * r;
+  const bM = o.brow || o.hair || HMAT.silverDark;
+  for (const s of [-1, 1]) {
+    hEll(parent, HMAT.wrinkle, ex * s, ey, ez - 0.012 * r, er * 1.55, er * 1.05, er * 0.5);   // 眼窝暗影
+    hEll(parent, HMAT.eyeW, ex * s, ey, ez, er, er * (baby ? 1.12 : 0.88), er * 0.42);
+    hEll(parent, HMAT.iris, ex * s, ey, ez + er * 0.34, er * 0.58, er * 0.58, er * 0.28);
+    hEll(parent, HMAT.pupil, ex * s, ey, ez + er * 0.5, er * 0.3, er * 0.32, er * 0.18);
+    hEll(parent, HMAT.gloss, ex * s - er * 0.2, ey + er * 0.25, ez + er * 0.63, er * 0.13, er * 0.13, er * 0.08);
+    hEll(parent, sk, ex * s, ey + er * (baby ? 0.9 : 0.72), ez + er * 0.12, er * 1.12, er * 0.24, er * 0.34);   // 上眼睑
+    hEll(parent, HMAT.lid, ex * s, ey - er * 0.78, ez + er * 0.1, er * 0.95, er * 0.13, er * 0.24);             // 下眼睑
+    hTube(parent, bM, [[ex * s - er * 1.05, ey + er * 1.45, ez + er * 0.12], [ex * s, ey + er * 1.7, ez + er * 0.32], [ex * s + er * 1.05, ey + er * 1.35, ez + er * 0.12]], er * 0.13);   // 眉
+    hEll(parent, sk, 0.98 * r * s, -0.06 * r, 0, 0.16 * r, 0.24 * r, 0.11 * r);               // 耳廓
+    hEll(parent, HMAT.wrinkle, 0.98 * r * s, -0.06 * r, 0.055 * r, 0.09 * r, 0.14 * r, 0.05 * r); // 耳窝
+    hEll(parent, o.blush ? HMAT.blush : sk, 0.62 * r * s, -0.22 * r, 0.72 * r, 0.24 * r, 0.15 * r, 0.14 * r); // 颊
+    if (age >= 2) {
+      hEll(parent, HMAT.wrinkle, ex * s, ey - er * 1.15, ez + er * 0.05, er * 1.05, er * 0.3, er * 0.2);       // 眼袋
+      for (let w = 0; w < 2; w++) hTube(parent, HMAT.wrinkle, [
+        [ex * s + (0.85 + w * 0.25) * r * s, ey + (0.02 - w * 0.08) * r, ez],
+        [ex * s + (1.18 + w * 0.2) * r * s, ey - (0.04 + w * 0.05) * r, ez - 0.06 * r],
+      ], 0.008 * r);
+      hTube(parent, HMAT.wrinkle, [[0.24 * r * s, -0.12 * r, 0.95 * r], [0.34 * r * s, -0.34 * r, 0.93 * r], [0.3 * r * s, -0.48 * r, 0.85 * r]], 0.011 * r);  // 法令纹
+    }
+  }
+  const noseZ = 0.99 * r;
+  hEll(parent, sk, 0, -0.06 * r, noseZ - 0.03 * r, 0.075 * r, 0.18 * r, 0.11 * r);            // 鼻梁
+  hEll(parent, sk, 0, -0.19 * r, noseZ + 0.03 * r, (baby ? 0.11 : 0.09) * r, 0.075 * r, 0.11 * r); // 鼻头
+  for (const s of [-1, 1]) hEll(parent, sk, 0.075 * r * s, -0.21 * r, noseZ, 0.05 * r, 0.045 * r, 0.06 * r); // 鼻翼
+  const mouth = hEll(parent, lip, 0, -0.44 * r, 0.9 * r, (baby ? 0.2 : 0.19) * r, (baby ? 0.07 : 0.045) * r, 0.06 * r);
+  hEll(parent, HMAT.lip, 0, -0.49 * r, 0.885 * r, 0.16 * r, 0.045 * r, 0.05 * r);             // 下唇
+  hEll(parent, HMAT.wrinkle, 0, -0.56 * r, 0.83 * r, 0.13 * r, 0.045 * r, 0.045 * r);        // 下巴阴影
+  return mouth;
+}
+/* 鞋：千层底 / 运动底 + 鞋面 + 鞋口 + 鞋带（sport=true 运动鞋） */
+function hShoe(parent, upper, sole, len, w, h, sport) {
+  const g = new THREE.Group(); parent.add(g);
+  hEll(g, sole || HMAT.sole, 0, 0.018, len * 0.1, w * 0.52, 0.024, len * 0.56);
+  hEll(g, upper, 0, 0.055, len * 0.1, w * 0.5, h * 0.58, len * 0.52, true);
+  hEll(g, upper, 0, 0.075, -len * 0.16, w * 0.4, h * 0.42, len * 0.25);                       // 鞋口
+  if (sport) {
+    for (let i = 0; i < 2; i++) hEll(g, HMAT.eyeW, 0, 0.09 + i * 0.012, len * (0.02 + i * 0.14), w * 0.22, 0.006, 0.008);
+  } else hEll(g, sole || HMAT.sole, 0, 0.04, -len * 0.02, w * 0.24, 0.012, len * 0.2);         // 布鞋搭扣
+  return g;
+}
+/* 手：掌心 + 拇指 + 四指（可带手套） */
+function hHand(parent, sk, r, glove) {
+  const g = new THREE.Group(); parent.add(g);
+  const m = glove || sk;
+  hEll(g, m, 0, 0, 0, r * 0.9, r * 1.05, r * 0.48);
+  hLimb(g, m, [r * 0.65, r * 0.2, 0], [r * 1.15, -r * 0.15, r * 0.25], r * 0.28, r * 0.22, 6);
+  for (let i = 0; i < 3; i++) hLimb(g, m, [(i - 1) * r * 0.42, -r * 0.7, 0], [(i - 1) * r * 0.45, -r * 1.45, r * 0.1], r * 0.2, r * 0.15, 6);
+  return g;
+}
+
 /* ================= 奶奶 ================= */
 const grandma = new THREE.Group();
 const gmParts = {};
@@ -1286,59 +1391,69 @@ const gmParts = {};
   const t = (mesh, parent = grandma) => { mesh.castShadow = true; parent.add(mesh); return mesh; };
   const cap = (r, len, m, parent) => t(new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), m), parent);
 
-  /* 躯干：微微驼背（上身前倾 +z） */
+  /* v7.8 写实化：暗红针织开衫，腰→胸→肩有真实曲线，罗纹领口/下摆/门襟与盘扣 */
+  const gmSkin = skinM(0xe7b692), knit = M(0xa83228, 0.92), knitDark = M(0x84251d, 0.94);
+  const pant = M(0x2d3240, 0.93), shoeUp = M(0x2b303a, 0.9);
   const torso = new THREE.Group(); torso.position.y = 0.78; torso.rotation.x = 0.14; grandma.add(torso);
   gmParts.torso = torso;
-  cap(0.20, 0.34, mat.red, torso).position.y = 0.30;   // 胸
-  cap(0.19, 0.20, mat.red, torso).position.y = 0.02;   // 腰（红上衣较长）
-  const collar = t(new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.028, 8, 16), M(0x9b2d21, 0.9)), torso);
+  hLathe(torso, knit, [[0.15,0.0],[0.20,0.05],[0.205,0.16],[0.225,0.30],[0.23,0.41],[0.21,0.49],[0.135,0.53]], 1.02, 0.85);
+  const hem = t(new THREE.Mesh(new THREE.TorusGeometry(0.196, 0.02, 7, 20), knitDark), torso);
+  hem.position.y = 0.045; hem.rotation.x = Math.PI / 2; hem.scale.z = 0.85;
+  const collar = t(new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.025, 8, 20), knitDark), torso);
   collar.position.y = 0.52; collar.rotation.x = Math.PI / 2;
-  const yoke = cap(0.085, 0.40, mat.red, torso); yoke.rotation.z = Math.PI / 2; yoke.position.set(0, 0.47, 0);   // v2.7：肩线横梁，填平胸口与上臂之间的缝
-  for (const s of [-1, 1]) t(new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), mat.red), torso).position.set(0.25 * s, 0.47, 0);   // v2.7：肩球
+  t(new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.46, 0.02), knitDark), torso).position.set(0, 0.27, 0.193);   // 门襟
+  for (let i = 0; i < 5; i++) {
+    const bt = t(new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.005, 5, 10), M(0xd9b26a, 0.5, 0.4)), torso);
+    bt.position.set(0.028, 0.12 + i * 0.085, 0.208);
+  }
+  for (const s of [-1, 1]) {
+    hEll(torso, knit, 0.225 * s, 0.47, 0, 0.082, 0.075, 0.08);                                  // 肩
+    t(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.018), knitDark), torso).position.set(0.13 * s, 0.24, 0.19);  // 口袋贴边
+  }
 
-  /* 头部：蛋形 + 五官 */
-  cap(0.065, 0.12, mat.skin, torso).position.y = 0.58;  // 脖子（v2.7 加粗加长，补上领口到下巴的缝）
-  const headG = new THREE.Group(); headG.position.set(0, 0.72, 0.03); headG.rotation.x = -0.12; torso.add(headG);
+  /* 头部：脸型 + 银灰发髻 + 老花镜 + 皱纹与分层五官 */
+  hLimb(torso, gmSkin, [0, 0.51, 0], [0, 0.63, 0], 0.062, 0.055, 10);                          // 脖子
+  const headG = new THREE.Group(); headG.position.set(0, 0.745, 0.03); headG.rotation.x = -0.12; headG.scale.setScalar(0.9); torso.add(headG);
   gmParts.head = headG;
-  const head = t(new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 18), mat.skin), headG);
-  head.scale.set(0.92, 1.08, 0.98);
-  const hairBack = t(new THREE.Mesh(new THREE.SphereGeometry(0.168, 18, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), mat.hair), headG);
-  hairBack.position.set(0, 0.02, -0.015); hairBack.scale.set(1, 1, 1.06);
-  const bun = t(new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), mat.hair), headG);
-  bun.position.set(0, 0.06, -0.19); bun.scale.set(1, 0.85, 0.8);
-  const band = t(new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.012, 6, 14), M(0x7a1f16, 0.9)), headG);
-  band.position.set(0, 0.03, -0.19); band.rotation.x = 1.25;
-  const eyeW = M(0xf8f4ee, 0.6, 0), pupil = M(0x2b1d12, 0.4, 0), frameM = M(0x6a5a3a, 0.4, 0.6);
+  hEll(headG, gmSkin, 0, 0, 0, 0.148, 0.172, 0.152, true);                                      // 脸
+  hEll(headG, gmSkin, 0, -0.115, 0.045, 0.105, 0.072, 0.105);                                  // 下颌与双下巴
+  const hairBack = t(new THREE.Mesh(new THREE.SphereGeometry(0.158, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), HMAT.silver), headG);
+  hairBack.position.set(0, 0.02, -0.012); hairBack.scale.set(1, 1, 1.04);
   for (const s of [-1, 1]) {
-    const w = t(new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), eyeW), headG);
-    w.position.set(0.062 * s, 0.015, 0.14); w.scale.set(1, 1.1, 0.55);
-    t(new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), pupil), headG).position.set(0.062 * s, 0.012, 0.16);
-    const brow = t(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.015), mat.hair), headG);
-    brow.position.set(0.062 * s, 0.068, 0.145); brow.rotation.z = -0.15 * s;
-    const ring = t(new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.007, 6, 16), frameM), headG);
-    ring.position.set(0.062 * s, 0.015, 0.155);
+    hTube(headG, HMAT.silverDark, [[0.145 * s, 0.06, -0.02], [0.155 * s, -0.02, 0.02], [0.14 * s, -0.08, 0.05]], 0.011);  // 鬓角银丝
+    hTube(headG, HMAT.silver, [[0.08 * s, 0.145, 0.07], [0.045 * s, 0.15, 0.125], [0.01 * s, 0.13, 0.145]], 0.012);       // 额前碎发
+    t(new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 5, 10), M(0xd4a94e, 0.3, 0.7)), headG).position.set(0.152 * s, -0.11, 0.01); // 耳环
   }
-  const bridge = t(new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.008, 0.008), frameM), headG);
-  bridge.position.set(0, 0.022, 0.155);
-  const nose = t(new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), mat.skin), headG);
-  nose.position.set(0, -0.022, 0.155); nose.scale.set(0.8, 0.9, 1.15);
-  const blushM = M(0xd9886f, 0.95, 0);
+  const bun = hEll(headG, HMAT.silver, 0, 0.065, -0.185, 0.088, 0.075, 0.072);
+  const bunCoil = t(new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.014, 6, 16), HMAT.silverDark), headG);
+  bunCoil.position.set(0, 0.065, -0.215); bunCoil.rotation.x = 0.3;
+  hLimb(headG, M(0x6b3f2a, 0.8), [-0.09, 0.08, -0.2], [0.09, 0.05, -0.2], 0.006, 0.006, 6);                 // 发簪
+  const band = t(new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.012, 6, 16), M(0x7a1f16, 0.9)), headG);
+  band.position.set(0, 0.04, -0.165); band.rotation.x = 1.25;
+  const mouth = hFace(headG, { r: 0.16, skin: gmSkin, hair: HMAT.silverDark, lip: M(0x8a4a44, 0.9, 0), age: 2, blush: true, eyeY: 0.06, eyeZ: 0.88 });
+  gmParts.mouth = mouth;
+  /* 圆框老花镜：金属细框 + 半透明镜片 + 鼻梁架 + 镜腿 */
+  const frameM = M(0x6a5a3a, 0.4, 0.6), lensM = new THREE.MeshStandardMaterial({ color: 0xdfeef5, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.24 });
   for (const s of [-1, 1]) {
-    const c = t(new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), blushM), headG);
-    c.position.set(0.095 * s, -0.038, 0.11); c.scale.set(1, 0.7, 0.5);
+    const ring = t(new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.005, 6, 18), frameM), headG);
+    ring.position.set(0.052 * s, 0.01, 0.15);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.038, 18), lensM);
+    lens.position.set(0.052 * s, 0.01, 0.15); headG.add(lens);
+    hLimb(headG, frameM, [0.094 * s, 0.012, 0.148], [0.148 * s, 0.005, 0.02], 0.0035, 0.0035, 5);
   }
-  const mouth = t(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.014, 0.02), M(0x8a4a44, 0.9, 0)), headG);
-  mouth.position.set(0, -0.075, 0.145); gmParts.mouth = mouth;
-  for (const s of [-1, 1]) t(new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), mat.skin), headG).position.set(0.148 * s, 0, 0);   // v2.7：耳朵
+  const glassBridge = t(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.005, 0.005), frameM), headG);
+  glassBridge.position.set(0, 0.016, 0.152);
 
-  /* 手臂：肩→肘→手 */
+  /* 手臂：肩→肘→带袖口的手腕与手指 */
   const mkArm = s => {
-    const sh = new THREE.Group(); sh.position.set(0.27 * s, 0.48, 0); sh.rotation.x = 0.12; torso.add(sh);
-    cap(0.055, 0.22, mat.red, sh).position.y = -0.14;
+    const sh = new THREE.Group(); sh.position.set(0.265 * s, 0.47, 0); sh.rotation.x = 0.12; torso.add(sh);
+    hLimb(sh, knit, [0, -0.01, 0], [0, -0.28, 0], 0.068, 0.054);              // 上臂袖
     const el = new THREE.Group(); el.position.y = -0.28; el.rotation.x = -0.25; sh.add(el);
-    t(new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), mat.red), el);   // v2.7：肘关节球
-    cap(0.048, 0.20, mat.red, el).position.y = -0.12;
-    t(new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), mat.skin), el).position.y = -0.26;
+    hEll(el, knit, 0, 0, 0, 0.055, 0.055, 0.055);                             // 肘
+    hLimb(el, knit, [0, 0, 0], [0, -0.235, 0], 0.054, 0.046);                 // 前臂袖
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.012, 6, 14), knitDark);
+    cuff.position.y = -0.22; cuff.rotation.x = Math.PI / 2; el.add(cuff);
+    hHand(el, gmSkin, 0.048).position.set(0, -0.26, 0.02);
     return { sh, el };
   };
   const aL = mkArm(-1), aR = mkArm(1);
@@ -1370,21 +1485,20 @@ const gmParts = {};
   const grip = new THREE.Object3D(); grip.position.set(0, -0.30, 0.06); aR.el.add(grip);   // 右手握点
   gmParts.grip = grip;
 
-  /* 腿：髋→膝→布鞋（gmParts.legL/R 为髋部枢轴，rotation.x 绕髋摆动） */
+  /* 腿：髋→膝→千层底布鞋（gmParts.legL/R 为髋部枢轴，rotation.x 绕髋摆动） */
   const mkLeg = s => {
     const hip = new THREE.Group(); hip.position.set(0.10 * s, 0.76, 0); grandma.add(hip);
-    cap(0.075, 0.26, mat.black, hip).position.y = -0.17;
+    hLimb(hip, pant, [0, 0, 0], [0, -0.36, 0], 0.098, 0.078);                  // 宽松裤腿
     const knee = new THREE.Group(); knee.position.y = -0.36; hip.add(knee);
-    t(new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mat.black), knee);   // v2.7：膝关节球
-    cap(0.06, 0.24, mat.black, knee).position.y = -0.15;
-    t(new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), mat.black), knee).position.y = -0.31;   // v2.7：脚踝球
-    const shoe = t(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 0.24), M(0x2f3a52, 0.95, 0)), knee);
-    shoe.position.set(0, -0.345, 0.045);
+    hEll(knee, pant, 0, 0, 0, 0.076, 0.072, 0.076);                            // 膝
+    hLimb(knee, pant, [0, 0, 0], [0, -0.30, 0], 0.076, 0.058);                 // 小腿
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 14), M(0x222732, 0.95));
+    cuff.position.y = -0.29; cuff.rotation.x = Math.PI / 2; knee.add(cuff);     // 裤脚卷边
+    hShoe(knee, shoeUp, HMAT.sole, 0.24, 0.115, 0.075, false).position.set(0, -0.345, 0.045);
     return { hip, knee };
   };
   const lL = mkLeg(-1), lR = mkLeg(1);
-  const pelvis = t(new THREE.Mesh(new THREE.SphereGeometry(0.20, 16, 12), mat.black), grandma);   // v2.7：骨盆球，填平两腿之间与腰下方的缝
-  pelvis.position.set(0, 0.74, 0); pelvis.scale.set(1.05, 0.72, 0.95);
+  hEll(grandma, pant, 0, 0.74, 0, 0.21, 0.145, 0.185);                         // 骨盆，填平两腿与腰下的缝
   gmParts.legL = lL.hip; gmParts.kneeL = lL.knee;
   gmParts.legR = lR.hip; gmParts.kneeR = lR.knee;
 }
@@ -1398,22 +1512,22 @@ const GM_PJ = [];                                   // 睡衣网格集合，换�
   const pjStar = M(0xf7d95c, 0.9, 0.05), pjCap = M(0xf2a0b8, 0.9, 0);
   const pj = (mesh, parent) => { mesh.castShadow = true; parent.add(mesh); GM_PJ.push(mesh); mesh.visible = false; return mesh; };
   const torso = gmParts.torso;
-  pj(new THREE.Mesh(new THREE.CapsuleGeometry(0.225, 0.4, 4, 10), pjTop), torso).position.y = 0.24;          // 睡衣上衣：整块罩住胸腰
-  pj(new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 6, 14), pjTrim), torso).position.set(0, 0.53, 0);   // 圆领滚边
+  pj(hLathe(torso, pjTop, [[0.18,0.0],[0.24,0.06],[0.25,0.26],[0.245,0.44],[0.16,0.53]], 1.04, 0.88), torso);   // 睡衣上衣：曲面罩住胸腰
+  pj(new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.03, 6, 16), pjTrim), torso).position.set(0, 0.53, 0);   // 圆领滚边
   const star = pj(new THREE.Mesh(new THREE.CircleGeometry(0.07, 5), pjStar), torso);                          // 胸口一颗歪五角星
-  star.position.set(0.02, 0.34, 0.205); star.rotation.z = 0.4;
-  for (const s of [-1, 1]) pj(new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), pjTrim), torso).position.set(0.0, 0.2 + s * 0.09, 0.22);   // 两颗扣子
+  star.position.set(0.02, 0.34, 0.215); star.rotation.z = 0.4;
+  for (const s of [-1, 1]) pj(new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), pjTrim), torso).position.set(0.0, 0.2 + s * 0.09, 0.225);   // 两颗扣子
   for (const arm of [gmParts.armL, gmParts.armR]) {                       // 两只袖筒 + 翻边袖口
-    pj(new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.42, 4, 8), pjTop), arm).position.y = -0.19;
-    pj(new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.018, 6, 12), pjTrim), arm).position.y = -0.4;
+    pj(hLimb(arm, pjTop, [0, -0.01, 0], [0, -0.42, 0], 0.08, 0.07), arm);
+    pj(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 6, 12), pjTrim), arm).position.y = -0.41;
   }
   for (const hip of [gmParts.legL, gmParts.legR])                         // 睡裤：大腿一截
-    pj(new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.3, 4, 8), pjPant), hip).position.y = -0.17;
+    pj(hLimb(hip, pjPant, [0, 0, 0], [0, -0.34, 0], 0.105, 0.088), hip);
   for (const knee of [gmParts.kneeL, gmParts.kneeR]) {                    // 小腿一截 + 拖鞋色翻边
-    pj(new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.26, 4, 8), pjPant), knee).position.y = -0.15;
-    pj(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 6, 12), pjTrim), knee).position.y = -0.3;
+    pj(hLimb(knee, pjPant, [0, 0, 0], [0, -0.29, 0], 0.086, 0.07), knee);
+    pj(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 6, 12), pjTrim), knee).position.y = -0.29;
   }
-  const cap = pj(new THREE.Mesh(new THREE.SphereGeometry(0.175, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), pjCap), gmParts.head);   // 卡通浴帽，把发髻整个扣住
+  const cap = pj(new THREE.Mesh(new THREE.SphereGeometry(0.175, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), pjCap), gmParts.head);   // 卡通浴帽，把发髻整个扣住
   cap.position.set(0, 0.02, -0.01); cap.scale.set(1, 0.92, 1.04);
   pj(new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), pjCap), gmParts.head).position.set(0, 0.16, -0.05);                        // 浴帽顶上一颗小揪揪
 }
@@ -4425,54 +4539,52 @@ colliders.push(babyCol);
 const B = { state:'crawl', cryT:0, cryTick:0, crawlT:0, roll:0, target:{ x:20, z:24 }, cried:0 };   // v3.9：cryBlame 随雷声一起删了——哭声只有「猫惹的」这一种来源
 {
   const t = (mesh, parent = baby) => { mesh.castShadow = true; parent.add(mesh); return mesh; };
-  const shirt = M(0x5b8fd0, 0.9), diaper = M(0xf5f0e6, 0.9), eyeM = M(0x2b1d12, 0.4, 0);
-  const hairM = M(0x4a3220, 0.95, 0), blushM = M(0xe79a86, 0.95, 0);
-  // 两点之间拉一根胶囊：四肢两端正好落在关节上，不会悬空（v2.7）
-  const seg = (parent, a, b, r, m) => {
-    const va = new THREE.Vector3(a[0], a[1], a[2]), vb = new THREE.Vector3(b[0], b[1], b[2]);
-    const mesh = t(new THREE.Mesh(new THREE.CapsuleGeometry(r, va.distanceTo(vb), 4, 8), m), parent);
-    mesh.position.copy(va).add(vb).multiplyScalar(0.5);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
-    return mesh;
-  };
-  const ball = (parent, x, y, z, r, m) => { const s = t(new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), m), parent); s.position.set(x, y, z); return s; };
+  const babySkin = skinM(0xf2c9a8), onesie = M(0x5b8fd0, 0.92), trim = M(0xf6f1e6, 0.95);
+  const diaper = M(0xfaf6ee, 0.95), hairM = M(0x4a3220, 0.94, 0);
 
-  // 躯干（趴着）+ 纸尿裤 + 脖子
-  const body = t(new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.2, 4, 12), shirt));
-  body.rotation.x = Math.PI / 2; body.position.set(0, 0.15, 0);
-  const hips = ball(baby, 0, 0.14, -0.15, 0.1, diaper); hips.scale.set(1, 0.92, 1);
-  ball(baby, 0, 0.19, 0.14, 0.045, mat.skin);
+  // 躯干（趴着）：圆润连体哈衣 + 领口滚边 + 前襟小扣 + 纸尿裤 + 脖子
+  hEll(baby, onesie, 0, 0.155, -0.01, 0.095, 0.086, 0.185, true);
+  const neckTrim = t(new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.009, 6, 14), trim), baby);
+  neckTrim.position.set(0, 0.18, 0.135); neckTrim.rotation.x = 1.1;
+  for (const z of [0.01, -0.055, -0.115]) hEll(baby, trim, 0, 0.238, z, 0.009, 0.006, 0.009);
+  hEll(baby, diaper, 0, 0.145, -0.15, 0.105, 0.095, 0.105, true);                      // 纸尿裤
+  const waist = t(new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.012, 6, 14), trim), baby);
+  waist.position.set(0, 0.18, -0.105); waist.rotation.x = Math.PI / 2;
+  for (const s of [-1, 1]) t(new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.028, 0.014), trim), baby).position.set(0.095 * s, 0.16, -0.13);
+  hEll(baby, babySkin, 0, 0.19, 0.14, 0.045, 0.042, 0.045);
 
-  // 头：后脑勺一顶头发帽（v2.7 去掉原来像熊耳朵的"呆毛"球）
+  // 头：婴儿大头 + 婴儿肥脸颊 + 双下巴 + 稀疏胎发卷 + 分层五官
   const headG = new THREE.Group(); headG.position.set(0, 0.25, 0.2); baby.add(headG); babyParts.head = headG;
-  ball(headG, 0, 0, 0, 0.105, mat.skin);
-  const hair = t(new THREE.Mesh(new THREE.SphereGeometry(0.109, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM), headG);
-  hair.rotation.x = -0.55; hair.position.set(0, 0.004, -0.004);
+  hEll(headG, babySkin, 0, 0, 0, 0.115, 0.112, 0.11, true);
   for (const s of [-1, 1]) {
-    ball(headG, 0.1 * s, -0.005, 0, 0.024, mat.skin);                                   // 耳朵
-    ball(headG, 0.038 * s, 0.012, 0.093, 0.014, eyeM).scale.set(1, 1.15, 0.6);          // 眼睛
-    ball(headG, 0.062 * s, -0.03, 0.078, 0.022, blushM).scale.set(1, 0.7, 0.5);         // 脸蛋
+    hEll(headG, babySkin, 0.065 * s, -0.038, 0.072, 0.042, 0.036, 0.04);               // 婴儿肥
+    hTube(headG, hairM, [[0.04 * s, 0.105, 0.02], [0.075 * s, 0.115, -0.01], [0.095 * s, 0.09, -0.03]], 0.008);  // 胎发卷
   }
-  ball(headG, 0, -0.012, 0.103, 0.014, mat.skin);                                       // 鼻子
-  const mouth = t(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.012, 0.02), M(0x8a4a44, 0.9)), headG);
-  mouth.position.set(0, -0.045, 0.097); babyParts.mouth = mouth;
+  hEll(headG, babySkin, 0, -0.088, 0.045, 0.062, 0.032, 0.055);                        // 双下巴
+  const hair = t(new THREE.Mesh(new THREE.SphereGeometry(0.117, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), hairM), headG);
+  hair.rotation.x = -0.55; hair.position.set(0, 0.004, -0.004);
+  babyParts.mouth = hFace(headG, { r: 0.11, skin: babySkin, hair: hairM, lip: M(0xd98a80, 0.82, 0), age: 0, baby: true, blush: true, eyeY: 0.04, eyeZ: 0.9 });
 
-  // 手臂：肩关节 → 手掌贴地
+  // 手臂：胖肩 → 肘 → 小手（带拇指）
   const mkArm = s => {
-    const sh = new THREE.Group(); sh.position.set(0.085 * s, 0.15, 0.12); baby.add(sh);
-    seg(sh, [0, 0, 0], [0, -0.115, 0.03], 0.03, shirt);
-    ball(sh, 0, -0.125, 0.035, 0.032, mat.skin);                                        // 手
+    const sh = new THREE.Group(); sh.position.set(0.09 * s, 0.15, 0.12); baby.add(sh);
+    hLimb(sh, onesie, [0, 0, 0], [0, -0.075, 0.02], 0.037, 0.032);
+    hEll(sh, babySkin, 0, -0.078, 0.022, 0.031, 0.03, 0.031);                          // 肘窝
+    hLimb(sh, babySkin, [0, -0.078, 0.022], [0, -0.13, 0.036], 0.03, 0.026);
+    hHand(sh, babySkin, 0.032).position.set(0, -0.135, 0.036);
     return sh;
   };
   babyParts.armL = mkArm(-1); babyParts.armR = mkArm(1);
 
-  // 腿：髋关节 → 膝盖贴地 → 小腿向后 → 脚（v2.7：大腿接在纸尿裤上，不再悬空）
+  // 腿：髋关节 → 胖大腿 → 膝盖 → 小腿向后 → 脚掌
   const mkLeg = s => {
     const hip = new THREE.Group(); hip.position.set(0.07 * s, 0.13, -0.17); baby.add(hip);
-    seg(hip, [0, 0, 0], [0, -0.095, 0.07], 0.038, mat.skin);                           // 大腿
+    hLimb(hip, babySkin, [0, 0, 0], [0, -0.095, 0.07], 0.044, 0.037);
     const knee = new THREE.Group(); knee.position.set(0, -0.095, 0.07); hip.add(knee);
-    seg(knee, [0, 0, 0], [0, -0.005, -0.14], 0.032, mat.skin);                         // 小腿
-    ball(knee, 0, -0.01, -0.165, 0.034, mat.skin);                                     // 脚
+    hEll(knee, babySkin, 0, 0, 0, 0.036, 0.034, 0.036);
+    hLimb(knee, babySkin, [0, 0, 0], [0, -0.005, -0.14], 0.035, 0.028);
+    hEll(knee, babySkin, 0, -0.01, -0.165, 0.034, 0.026, 0.045);                       // 脚掌
+    for (let i = 0; i < 3; i++) hEll(knee, babySkin, (i - 1) * 0.014, -0.018, -0.203, 0.008, 0.008, 0.012);
     return hip;
   };
   babyParts.legL = mkLeg(-1); babyParts.legR = mkLeg(1);
@@ -5528,10 +5640,45 @@ function fxBuildNew(t, k) {                                    // 摆一件新�
   return tag;
 }
 function makeMover(kind) {
-  const per = makeNeighbor({ cloth: kind === 'drill' ? 0x2f4d6b : 0x7a6a2f, hair: 0x241f1a, skin: 0xd8a878, apron: false, h: 1.04 });
+  const courier = kind === 'courier';
+  const per = makeNeighbor({
+    cloth: courier ? 0x2c5aa0 : kind === 'drill' ? 0x2f4d6b : 0x7a6a2f,
+    hair: 0x241f1a, skin: 0xd8a878, apron: false, hat: !courier, h: 1.04,
+  });
   per.pan.visible = false;
   const tool = new THREE.Group();
-  if (kind === 'drill') {
+  if (courier) {
+    /* v7.8 快递员：蓝色工装 + 荧光反光背心 + 胸牌 + 斜挎包 + 鸭舌帽 + 手套 + 扫码枪 */
+    const vest = M(0xf0a326, 0.72), ref = M(0xd9e7ef, 0.32, 0.2), capM = M(0x1e3a68, 0.85);
+    [0.88, 1.18].forEach((y, i) => {                                    // 贴身反光条（前/后/两侧，不穿出躯干）
+      const rz = 0.168 + i * 0.028, rx = 0.205 + i * 0.03;
+      for (const z of [rz, -rz]) {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(rx * 1.9, 0.05, 0.012), vest);
+        st.position.set(0, y, z); per.group.add(st);
+        const rf = new THREE.Mesh(new THREE.BoxGeometry(rx * 1.94, 0.018, 0.014), ref);
+        rf.position.set(0, y, z + (z > 0 ? 0.004 : -0.004)); per.group.add(rf);
+      }
+      for (const s of [-1, 1]) {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.05, rz * 1.7), vest);
+        st.position.set(rx * s, y, 0); per.group.add(st);
+      }
+    });
+    for (const s of [-1, 1]) hLimb(per.group, vest, [0.13 * s, 1.48, 0.06], [0.15 * s, 1.16, 0.17], 0.026, 0.026, 6);
+    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.055, 0.012), M(0xf6f3e8, 0.8));
+    badge.position.set(-0.12, 1.34, 0.195); per.group.add(badge);
+    const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.178, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), capM);
+    capTop.position.set(0, 1.84, 0); per.group.add(capTop);
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.2), M(0x162b50, 0.85));
+    brim.position.set(0, 1.87, 0.2); brim.rotation.x = 0.12; per.group.add(brim);
+    hLimb(per.group, M(0x2b303a, 0.9), [-0.18, 1.45, 0.14], [0.2, 0.88, 0.16], 0.02, 0.02, 6);   // 斜挎包带
+    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.2), M(0x22262c, 0.85));
+    bag.position.set(0.21, 0.85, 0.16); per.group.add(bag);
+    for (const a of [per.armL, per.armR]) hEll(a, M(0x2b303a, 0.8), 0, -0.66, 0.02, 0.058, 0.06, 0.04);
+    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.16), M(0x2b303a, 0.6));
+    gun.position.set(0, -0.02, 0.04); tool.add(gun);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.012, 0.06), M(0xd93636, 0.4));
+    win.position.set(0, 0.025, 0.06); tool.add(win);
+  } else if (kind === 'drill') {
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.3), M(0xc9a227, 0.6, 0.2)); body.position.set(0, -0.02, 0.02);
     const bit = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.012, 0.34, 8), M(0xb9c1c9, 0.4, 0.5));
     bit.rotation.x = Math.PI / 2; bit.position.set(0, -0.02, -0.26);
@@ -6176,29 +6323,25 @@ frontKnob.position.set(1.3, 1.06, 0.09); frontPivot.add(frontKnob);
 const guest = { active: false, phase: 'wait', t: CFG.guestEvery, count: 0, stayT: 0, doorT: 0, bell: 0, told: false, hosted: false, face: 0, walkT: 0, outT: 0, mesh: null, x: DOOR_X, z: 0.4 };
 const guestCol = { x0: DOOR_X - 0.3, x1: DOOR_X + 0.3, z0: 0.2, z1: 0.8, top: 1.9, stand: false, dynamic: true };
 function makeGuest() {
-  const g = new THREE.Group();
-  const coatM = M(0x4d6f96, 0.85, 0.05), skinM = M(0xe8c8a8, 0.9, 0), hairM = M(0x4a4a52, 0.9, 0);
-  const legs = [];
+  const per = makeNeighbor({ cloth: 0x4d6f96, hair: 0x4a4a52, skin: 0xe8c8a8, apron: false, hat: false, h: 1.0 });
+  const g = per.group;
+  const gm = M(0x22262c, 0.5, 0.6), lens = new THREE.MeshStandardMaterial({ color: 0xdfeef5, roughness: 0.15, transparent: true, opacity: 0.22 });
   for (const s of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.62, 0.17), M(0x3a3f4a, 0.9, 0));
-    leg.position.set(s * 0.13, 0.31, 0); leg.castShadow = true; g.add(leg); legs.push(leg);
+    const glasses = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.008, 6, 16), gm);
+    glasses.position.set(0.058 * s, 1.81, 0.155); g.add(glasses);
+    const gl = new THREE.Mesh(new THREE.CircleGeometry(0.047, 16), lens);
+    gl.position.set(0.058 * s, 1.81, 0.155); g.add(gl);
   }
-  const coat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.92, 0.36), coatM); coat.position.y = 1.06; coat.castShadow = true; g.add(coat);
-  for (const s of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.7, 0.15), coatM);
-    arm.position.set(s * 0.35, 1.12, 0.02); arm.rotation.x = s > 0 ? -0.75 : 0.1; arm.castShadow = true; g.add(arm);
-  }
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), skinM); head.position.y = 1.7; head.castShadow = true; g.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM);
-  hair.position.y = 1.73; g.add(hair);
-  const glasses = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 5, 10), M(0x22262c, 0.5, 0.6));
-  glasses.position.set(-0.07, 1.71, 0.17); g.add(glasses);
-  const glasses2 = glasses.clone(); glasses2.position.x = 0.07; g.add(glasses2);
+  const bridgeG = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.006, 0.006), gm);
+  bridgeG.position.set(0, 1.82, 0.16); g.add(bridgeG);
+  per.armR.rotation.x = -0.72;                           // 拎菜篮的手微微抬着
   const basket = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.24), M(0xb2793c, 0.95, 0));
   basket.position.set(0.38, 0.86, 0.28); basket.castShadow = true; g.add(basket);
-  const veg = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), M(0x69a24f, 0.9, 0));
-  veg.position.set(0.36, 1.0, 0.26); g.add(veg);
-  g.userData.legs = legs;
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 6, 14, Math.PI), M(0x8a5c30, 0.9));
+  handle.position.set(0.38, 0.97, 0.28); g.add(handle);
+  const veg = hEll(g, M(0x69a24f, 0.9), 0.36, 1.0, 0.26, 0.085, 0.07, 0.07);
+  hEll(g, M(0xd9683e, 0.9), 0.44, 1.0, 0.32, 0.05, 0.06, 0.05);
+  g.userData.legs = per.legs; g.userData.armR = per.armR; g.userData.armL = per.armL;
   return g;
 }
 function guestBell() {
@@ -6767,30 +6910,61 @@ function plate(t, x, y, z, ry) {
 }
 function makeNeighbor(k) {
   const g = new THREE.Group();
-  const cl = M(k.cloth, 0.88, 0.04), sk = M(k.skin, 0.9, 0), hr = M(k.hair, 0.9, 0);
+  const cl = M(k.cloth, 0.88, 0.04), clDark = M(new THREE.Color(k.cloth).multiplyScalar(0.72).getHex(), 0.92);
+  const sk = skinM(k.skin), hr = M(k.hair, 0.92, 0);
+  const pants = M(0x33363f, 0.92), shoeUp = M(0x2d323c, 0.88);
   const legs = [];
+  /* 髋部枢轴：poseM / walkN 设 legs[i].rotation.x 时绕髋摆腿，脚不穿地 */
   for (const s of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.66, 0.18), M(0x33363f, 0.9, 0));
-    leg.position.set(s * 0.14, 0.33, 0); leg.castShadow = true; g.add(leg); legs.push(leg);
+    const hip = new THREE.Group(); hip.position.set(s * 0.13, 0.66, 0); g.add(hip); legs.push(hip);
+    hLimb(hip, pants, [0, 0, 0], [0, -0.58, 0], 0.095, 0.072);
+    hEll(hip, pants, 0, -0.34, 0.01, 0.076, 0.075, 0.076);                             // 膝
+    hShoe(hip, shoeUp, HMAT.sole, 0.26, 0.13, 0.085, true).position.set(0, -0.62, 0.055);
   }
-  const coat = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.95, 0.38), cl); coat.position.y = 1.12; coat.castShadow = true; g.add(coat);
+  /* 躯干：腰→胸→肩的夹克曲面 + 下摆 / 立领 / 拉链 / 口袋 / 腰带 */
+  hLathe(g, cl, [[0.17,0.68],[0.21,0.74],[0.20,0.95],[0.235,1.20],[0.25,1.40],[0.21,1.50],[0.12,1.54]], 1.0, 0.78);
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.018, 6, 16), clDark);
+  hem.position.y = 0.71; hem.rotation.x = Math.PI / 2; hem.scale.z = 0.78; g.add(hem);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.026, 6, 16), clDark);
+  collar.position.y = 1.52; collar.rotation.x = Math.PI / 2; g.add(collar);
+  const zip = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.74, 0.016), clDark);
+  zip.position.set(0, 1.14, 0.195); g.add(zip);
+  for (const s of [-1, 1]) {
+    const pk = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.016), clDark);
+    pk.position.set(0.115 * s, 0.96, 0.185); g.add(pk);
+  }
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.016, 6, 16), M(0x2a2622, 0.7));
+  belt.position.y = 0.76; belt.rotation.x = Math.PI / 2; belt.scale.z = 0.78; g.add(belt);
   if (k.apron) {
-    const ap = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.68, 0.06), M(0xdcd4c4, 0.95, 0));
-    ap.position.set(0, 1.0, 0.21); g.add(ap);
+    const ap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 0.04), M(0xdcd4c4, 0.95, 0));
+    ap.position.set(0, 1.03, 0.2); g.add(ap);
+    for (const s of [-1, 1]) hLimb(g, M(0xdcd4c4, 0.95), [0.16 * s, 1.48, 0.08], [0.16 * s, 1.32, 0.19], 0.018, 0.018, 6);
   }
-  const armR = new THREE.Group(); armR.position.set(0.35, 1.46, 0); g.add(armR);
-  const armL = new THREE.Group(); armL.position.set(-0.35, 1.46, 0); g.add(armL);
+  /* 肩关节枢轴：上臂 → 肘 → 前臂 → 手指 */
+  const armR = new THREE.Group(); armR.position.set(0.30, 1.45, 0); g.add(armR);
+  const armL = new THREE.Group(); armL.position.set(-0.30, 1.45, 0); g.add(armL);
   for (const [a, s] of [[armR, 1], [armL, -1]]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.66, 0.16), cl);
-    arm.position.set(0, -0.33, 0.02); arm.castShadow = true; a.add(arm);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), sk); hand.position.set(0, -0.68, 0.04); a.add(hand);
+    hEll(a, cl, 0, 0, 0, 0.08, 0.075, 0.078);                                           // 肩
+    hLimb(a, cl, [0, 0, 0], [0, -0.32, 0], 0.076, 0.06);
+    hEll(a, clDark, 0, -0.32, 0, 0.058, 0.058, 0.058);                                  // 肘
+    hLimb(a, cl, [0, -0.32, 0], [0, -0.62, 0], 0.06, 0.048);
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 12), clDark);
+    cuff.position.y = -0.6; cuff.rotation.x = Math.PI / 2; a.add(cuff);
+    hHand(a, sk, 0.052).position.set(0, -0.66, 0.02);
   }
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.185, 12, 10), sk); head.position.y = 1.78; head.castShadow = true; g.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.196, 12, 8, 0, Math.PI * 2, 0, Math.PI * (k.apron ? 0.66 : 0.52)), hr);
-  hair.position.y = 1.81; g.add(hair);
-  if (!k.apron) {                                      // 大叔那顶旧鸭舌帽
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.035, 0.26), M(0x30343d, 0.85, 0.05));
-    brim.position.set(0, 1.9, 0.16); g.add(brim);
+  /* 头：脸型 + 分层五官 + 发型（大叔鸭舌帽 / 阿姨盘发） */
+  const headG = new THREE.Group(); headG.position.set(0, 1.78, 0); g.add(headG);
+  const head = hEll(headG, sk, 0, 0, 0, 0.16, 0.185, 0.16, true);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.166, 18, 14, 0, Math.PI * 2, 0, Math.PI * (k.apron ? 0.64 : 0.52)), hr);
+  hair.position.set(0, 0.025, -0.01); hair.scale.set(1, 1, 1.04); headG.add(hair);
+  hFace(headG, { r: 0.175, skin: sk, hair: hr, age: 1, eyeY: 0.06, eyeZ: 0.89 });
+  if (k.apron) {
+    hEll(headG, hr, 0, 0.04, -0.175, 0.075, 0.07, 0.065);                               // 脑后发髻
+  } else if (k.hat !== false) {                        // 大叔那顶旧鸭舌帽
+    const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.178, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), M(0x30343d, 0.85, 0.05));
+    capTop.position.y = 0.06; headG.add(capTop);
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.03, 0.19), M(0x252932, 0.85, 0.05));
+    brim.position.set(0, 0.09, 0.19); brim.rotation.x = 0.14; headG.add(brim);
   }
   const pan = makePan(0.85); pan.position.set(0, -0.72, 0.2); pan.rotation.x = Math.PI * 0.12;
   pan.visible = false; armR.add(pan);
@@ -9381,10 +9555,18 @@ function requestDelivery() {
   const sp = freeSpot(); if (!sp) { TVSHOP.t = 12; return; }
   const k = Math.floor(Math.random() * DELIVER.length);
   TVSHOP.x = sp.x; TVSHOP.z = sp.z; TVSHOP.k = k; TVSHOP.phase = 'in';
-  const per = makeMover('hammer'); per.pan.visible = false;
+  const per = makeMover('courier'); per.pan.visible = false;
   per.group.position.set(DOOR_X - 0.4, 0, 1.5); scene.add(per.group);
-  const crate = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.7), M(0xb09068, 0.95, 0.02));
-  crate.position.set(0, -0.5, 0.4); crate.castShadow = true; per.armL.add(crate);
+  /* v7.8 快递纸箱：瓦楞箱体 + 封箱胶带 + 白色面单与条码 */
+  const crate = new THREE.Group();
+  const cBody = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.7), M(0xb98a55, 0.95, 0.02));
+  const tape = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.506, 0.706), M(0xe6d2a2, 0.8));
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.15), M(0xf8f6f0, 0.9));
+  label.position.set(0.14, 0.02, 0.352);
+  const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.045), M(0x222222, 0.9));
+  bar.position.set(0.14, 0.04, 0.355);
+  for (const m of [cBody, tape, label, bar]) { m.castShadow = true; crate.add(m); }
+  crate.position.set(0, 0.98, 0.38); per.group.add(crate);   // 抱在胸前，始终水平
   TVSHOP.crew = { mesh: per.group, armR: per.armR, armL: per.armL, legs: per.legs, x: DOOR_X - 0.4, z: 1.5, face: 0, walkT: 0, crate };
   TVSHOP.n++;
   toast('奶奶在电视里按了热线：「<b>' + DELIVER[k].name + '</b>，买！」', true);
@@ -9434,8 +9616,8 @@ function updateDelivery(dt) {
   }
   const sw = Math.sin(m.walkT) * 0.4;
   m.legs[0].rotation.x = sw; m.legs[1].rotation.x = -sw;
-  m.armR.rotation.x = 0.1 - sw * 0.6;
-  m.armL.rotation.x = TVSHOP.phase === 'in' ? -0.9 : 0.1 + sw * 0.6;
+  m.armR.rotation.x = TVSHOP.phase === 'in' ? -0.4 : 0.1 - sw * 0.6;
+  m.armL.rotation.x = TVSHOP.phase === 'in' ? -0.55 : 0.1 + sw * 0.6;
   m.mesh.position.set(m.x, Math.abs(Math.sin(m.walkT)) * 0.03, m.z);
   m.mesh.rotation.y += (m.face - m.mesh.rotation.y) * Math.min(1, dt * 8);
 }
@@ -13141,6 +13323,8 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   /* v7.7 第三人称验证入口 */
   toggleThirdPerson, catAvatar, AV, camRayDist, TPC, syncThirdPersonHud,
   get thirdPerson() { return thirdPerson; },
+  /* v7.8 角色形象验证入口 */
+  HGEO, HMAT, hFace, hEll, hLimb, hLathe, hShoe, hHand, makeNeighbor, makeMover, TVSHOP, requestDelivery, updateDelivery,
   ALBUM, albumPush, albumTop, albumCommit, albumBest: () => albumBest, tvSlideCount, drawCatSlide,
   furIdUnlock, furScoreCheck: scoreFurCheck, addCoins, get furScoreTier() { return furScoreTier; }, setFurScoreTier: v => { furScoreTier = v; },
   panFarFromHer, get panMesh() { return kitchenPan; },
