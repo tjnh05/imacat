@@ -155,7 +155,7 @@ start.addEventListener('click',function(e){
 var fail=function(){if(ok)return;dead=1;go.classList.remove('loading');go.classList.add('err');go.style.background='';go.textContent='加载失败，点此重试';};
 try{
   if(self.DecompressionStream){
-    var r=await fetch('game-161f3cf2.min.js.gz'+s);
+    var r=await fetch('game-aae120a7.min.js.gz'+s);
     if(r.ok){
       var total=+r.headers.get('content-length')||0,got=0,ch=[],rd=r.body.getReader();
       for(;;){

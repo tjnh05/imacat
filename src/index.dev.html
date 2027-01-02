@@ -4536,7 +4536,7 @@ const baby = new THREE.Group();
 const babyParts = {};
 const babyCol = { x0:0, x1:0, z0:0, z1:0, top:0.45, stand:false, isBaby:true };
 colliders.push(babyCol);
-const B = { state:'crawl', cryT:0, cryTick:0, crawlT:0, roll:0, target:{ x:20, z:24 }, cried:0 };   // v3.9：cryBlame 随雷声一起删了——哭声只有「猫惹的」这一种来源
+const B = { state:'crawl', cryT:0, cryTick:0, crawlT:0, roll:0, target:{ x:20, z:24 }, cried:0, avoidS:0, avoidT:0 };   // v3.9：cryBlame 随雷声一起删了——哭声只有「猫惹的」这一种来源
 {
   const t = (mesh, parent = baby) => { mesh.castShadow = true; parent.add(mesh); return mesh; };
   const babySkin = skinM(0xf2c9a8), onesie = M(0x5b8fd0, 0.92), trim = M(0xf6f1e6, 0.95);
@@ -4611,6 +4611,35 @@ function resetBabyPose() {
   babyCol.x0 = baby.position.x - 0.22; babyCol.x1 = baby.position.x + 0.22;
   babyCol.z0 = baby.position.z - 0.22; babyCol.z1 = baby.position.z + 0.22;
 }
+/* v7.9：扫地机器人是动态物件、不在 colliders 里，婴儿爬行与机器人行驶都要互相避让，避免穿模。
+   robot / homes 在后面定义，这里只在运行时（updateBaby / updateRobot）调用，无初始化顺序问题。 */
+const ROBOT_BABY_R = 0.68;   // 婴儿半径 0.25 + 机器人半径 0.35 + 0.08 余量（骑乘高速也不擦碰）
+function babyRobots() {
+  const out = [robot];
+  for (const h of homes)                                    // 婴儿只在奶奶家爬，楼道四户按房间范围兜底
+    if (baby.position.x >= h.x0 && baby.position.x <= h.x1 && baby.position.z >= h.z0 && baby.position.z <= h.z1)
+      out.push(h.robot);
+  return out;
+}
+function babyHitsRobot(x, z, r = ROBOT_BABY_R) {
+  for (const rb of babyRobots()) if (rb && Math.hypot(x - rb.x, z - rb.z) < r) return true;
+  return false;
+}
+function robotAvoidBaby(pos, maxStep) {
+  const bx = baby.position.x, bz = baby.position.z;
+  const dx = pos.x - bx, dz = pos.z - bz, d = Math.hypot(dx, dz);
+  if (d >= ROBOT_BABY_R) return false;
+  let nx, nz;
+  if (d > 1e-4) { nx = bx + dx / d * ROBOT_BABY_R; nz = bz + dz / d * ROBOT_BABY_R; }
+  else { nx = bx + ROBOT_BABY_R; nz = bz; }
+  const push = Math.hypot(nx - pos.x, nz - pos.z);
+  if (maxStep && push > maxStep) {
+    nx = pos.x + (nx - pos.x) / push * maxStep;
+    nz = pos.z + (nz - pos.z) / push * maxStep;
+  }
+  pos.x = nx; pos.z = nz;
+  return true;
+}
 function babyBlocked(x, z) {
   if (x < 0.5 || x > HW - 0.5 || z < 0.5 || z > HD - 0.5) return true;
   for (const c of colliders) {
@@ -4618,6 +4647,7 @@ function babyBlocked(x, z) {
     const cx = Math.max(c.x0, Math.min(x, c.x1)), cz = Math.max(c.z0, Math.min(z, c.z1));
     if (Math.hypot(x - cx, z - cz) < 0.25) return true;
   }
+  if (babyHitsRobot(x, z)) return true;                     // v7.9：动态扫地机器人也算障碍
   return false;
 }
 function babyPickTarget() {
@@ -4625,6 +4655,7 @@ function babyPickTarget() {
     const x = 8 + Math.random() * 44, z = 8 + Math.random() * 22;
     if (!babyBlocked(x, z)) { B.target = { x, z }; B.crawlT = 6 + Math.random() * 6; return; }
   }
+  B.avoidS = 0; B.avoidT = 0;
   B.crawlT = 2;
 }
 /* 真实婴儿哭声：Wikimedia Commons《Baby long wanting cry》（PDSounds / natalie，公有领域，无需署名）
@@ -4843,11 +4874,36 @@ function updateBaby(dt) {
   const dx = B.target.x - baby.position.x, dz = B.target.z - baby.position.z;
   const d = Math.hypot(dx, dz);
   B.crawlT -= dt;
+  if (B.avoidT > 0) B.avoidT -= dt;
   if (d < 0.3 || B.crawlT <= 0) babyPickTarget();
   else {
-    const nx = baby.position.x + dx / d * CFG.babySpeed * dt, nz = baby.position.z + dz / d * CFG.babySpeed * dt;
-    if (babyBlocked(nx, nz)) babyPickTarget();
-    else { baby.position.x = nx; baby.position.z = nz; baby.rotation.y = Math.atan2(dx, dz); }
+    const ux = dx / d, uz = dz / d, step = CFG.babySpeed * dt;
+    const nx = baby.position.x + ux * step, nz = baby.position.z + uz * step;
+    if (!babyBlocked(nx, nz)) {
+      B.avoidT = 0; B.avoidS = 0;
+      baby.position.x = nx; baby.position.z = nz; baby.rotation.y = Math.atan2(dx, dz);
+    } else {
+      /* v7.9：被扫地机器人或家具挡住时锁定一侧沿切线绕行，绕到直线可通再回正；绕不开再换目标 */
+      if (B.avoidT <= 0) {
+        let best = 0, bestS = 0;
+        for (const s of [1, -1]) {                       // 左右各前瞻 1.2m，挑更通畅的一侧，不锁进死路
+          let ok = 0;
+          for (let k = 1; k <= 8; k++) {
+            const px = baby.position.x - uz * 0.15 * k * s, pz = baby.position.z + ux * 0.15 * k * s;
+            if (babyBlocked(px, pz)) break;
+            ok++;
+          }
+          if (ok > best) { best = ok; bestS = s; }
+        }
+        if (best >= 2) { B.avoidS = bestS; B.avoidT = 2.5; }
+      }
+      const s = B.avoidS || 1;
+      const sx = baby.position.x - uz * step * s, sz = baby.position.z + ux * step * s;
+      if (B.avoidT > 0 && !babyBlocked(sx, sz)) {
+        baby.position.x = sx; baby.position.z = sz;
+        baby.rotation.y = Math.atan2(-uz * s, ux * s);
+      } else babyPickTarget();
+    }
   }
   babyCol.x0 = baby.position.x - 0.22; babyCol.x1 = baby.position.x + 0.22;   // 爬完再同步一次，碰撞体不落后一帧
   babyCol.z0 = baby.position.z - 0.22; babyCol.z1 = baby.position.z + 0.22;
@@ -5965,6 +6021,7 @@ function rideFollow(dt) {   // 骑乘中：猫跟着身上这台跑（奶奶家�
   const f = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   const next = new THREE.Vector3(r.x + f.x * CFG.robotRideV * dt, 0, r.z + f.z * CFG.robotRideV * dt);
   resolve(next, 0.35, 0, 0.05, false, r.hall === true);
+  if (r.hall !== true) { robotAvoidBaby(next, CFG.robotRideV * dt); resolve(next, 0.35, 0, 0.05, false, false); }   // v7.9：骑乘也不碾小宝宝
   r.x = next.x; r.z = next.z;
   player.pos.x = r.x; player.pos.z = r.z; player.feet = 0.12; player.vel.set(0, 0, 0);
   if (r.rideT <= 0) endRide('扫地机器人报满了：你被甩了下来');
@@ -5975,6 +6032,7 @@ function updateRobot(dt) {
     if (!player.dead && d > 2.2 && d < 20) {
       const next = new THREE.Vector3(robot.x + dx / d * CFG.robotSpeed * dt, 0, robot.z + dz / d * CFG.robotSpeed * dt);
       resolve(next, 0.35, 0, 0.05);
+      robotAvoidBaby(next, CFG.robotSpeed * dt);   // v7.9：追猫路上遇到爬行/哭躺的小宝宝，贴着绕开不压过去
       robot.x = next.x; robot.z = next.z;
       robot.mesh.rotation.y = Math.atan2(dx, dz);
     }
@@ -13279,7 +13337,8 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   curtains, nearCurtain, enterCurtain, exitCurtain, updateCurtain, highGround, DOOR_X, puffEl,
   get baseExp() { return baseExp; }, get night() { return night; }, get frontPivot() { return frontPivot; }, get mice() { return mice; },
   scratches, scratchTargets, scratch, nearScratchTarget, trash, tipTrash, trashTipped, resetTrash,
-  washer, robot, kitten, hideBoxes, homes, currentHome, hallTarget, driveRobot, pressHomeRemote, updateHomes, interact, interactTarget, nearTrashUpright, nearBox, nearRobot, nearWasher, nearKitten, grandmaSees, grandmaLook, chaseTime, addAnger, grandmaSpeed, grandmaHearCry,
+  washer, robot, kitten, hideBoxes, homes, currentHome, hallTarget, driveRobot, updateRobot, rideFollow, pressHomeRemote, updateHomes, interact, interactTarget, nearTrashUpright, nearBox, nearRobot, nearWasher, nearKitten, grandmaSees, grandmaLook, chaseTime, addAnger, grandmaSpeed, grandmaHearCry,
+  babyBlocked, babyHitsRobot, robotAvoidBaby, ROBOT_BABY_R,
   updateV28, meow, rideRobot, endRide, enterBox, exitBox, enterWasher, exitWasher, catUnreachable, exitAllV28,
   furKey, buyKitten, spawnKitten, onPropLanded, updateSprintBar,
   soup, SOUP_X, startSoup, endSoup, nearSoup, drinkSoup, updateSoup, gmActIdle,
