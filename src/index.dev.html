@@ -746,10 +746,86 @@ const tvTex = new THREE.CanvasTexture(tvCanvas);
 let tvOn = true;
 const tvGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.0), new THREE.MeshBasicMaterial({ map: tvTex }));
 tvGlow.position.set(8*S, 1.2, TV_Z + 0.06); scene.add(tvGlow);
+/* ================= v8.0 时间上墙：山河设计图沙盘 =================
+   屋里的钟原先只有左上角那块 HUD 知道，猫抬头什么都看不出来。这块画布同时喂三处：
+   ① 书桌电脑屏（常显）② 电视关机后的屏保（开着仍是猫吃猫条/相册/动物世界，一档都没动）
+   ③ 北墙书柜上那面挂钟的指针（见 tickWallClock）。
+   注意游戏里 1 小时 = CFG.hourSec = 12 秒、1 分钟才 0.2 秒，所以钟面只走时分两针（装秒针就是抽风），
+   数字钟按「整分钟」刷新——地形是画死的底图，每分钟只重贴图右下角那一小块。 */
+const mapCanvas = document.createElement('canvas'), mapBase = document.createElement('canvas');
+mapCanvas.width = mapBase.width = 512; mapCanvas.height = mapBase.height = 300;
+const mapTex = new THREE.CanvasTexture(mapCanvas);
+let wallClock = { h: null, m: null };   // 指针在挂钟那块填进来（本行早于 scene 里的挂钟构造）
+{ // 底图：左半边一层层堆出来的沙盘、右半边沿一条弦切开的剖面、外加网格指北针图例，与时间无关，只画一次
+  const c = mapBase.getContext('2d');
+  const rnd = (s => () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)(20270102);   // 定种子：每次开屏同一幅山河
+  const CX = 165, CY = 150, prof = [];
+  for (let i = 0; i < 40; i++) prof.push(0.8 + Math.sin(i * 0.62) * 0.07 + Math.sin(i * 1.7) * 0.05 + rnd() * 0.09);
+  c.fillStyle = '#0e1621'; c.fillRect(0, 0, 512, 300);
+  const band = ['#16323f', '#1d4a52', '#2c6a5e', '#5f8a5b', '#a89463', '#d3bd93', '#f2e8d4'];
+  for (let g = 0; g < 5; g++) { c.strokeStyle = 'rgba(140,190,215,.07)'; c.lineWidth = 1;      // 方里网
+    c.beginPath(); c.moveTo(g * 82 + 24, 0); c.lineTo(g * 82 + 24, 300); c.moveTo(0, g * 62 + 24); c.lineTo(512, g * 62 + 24); c.stroke(); }
+  const blob = (rad, wobble) => { c.beginPath();
+    for (let i = 0; i <= 40; i++) { const a = (i % 40) / 40 * Math.PI * 2, r = rad * (wobble ? prof[i % 40] : 1);
+      const x = CX + Math.cos(a) * r * 1.22, y = CY + Math.sin(a) * r; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.closePath(); };
+  for (let k = 0; k < 7; k++) { blob(150 - k * 19, true); c.fillStyle = band[k]; c.fill();
+    c.strokeStyle = 'rgba(6,14,20,.5)'; c.lineWidth = 1; c.stroke(); }
+  blob(46, true); c.fillStyle = '#fffaf0'; c.fill();                                          // 雪顶
+  c.strokeStyle = '#7fd8e8'; c.lineWidth = 2.4;                                               // 一条江从雪顶流到边上
+  c.beginPath(); c.moveTo(CX + 8, CY - 30);
+  c.bezierCurveTo(CX + 62, CY + 6, CX - 30, CY + 48, CX + 34, CY + 128); c.stroke();
+  c.fillStyle = 'rgba(127,216,232,.5)'; c.beginPath(); c.ellipse(CX - 66, CY + 58, 22, 12, 0.3, 0, 7); c.fill();   // 湖
+  for (let i = 0; i < 9; i++) {                                                               // 沙盘的粒感
+    c.fillStyle = 'rgba(255,255,255,.05)'; c.beginPath();
+    c.arc(CX + (rnd() - 0.5) * 300, CY + (rnd() - 0.5) * 230, 1 + rnd() * 2, 0, 7); c.fill();
+  }
+  c.fillStyle = '#9fd0e6'; c.font = 'bold 15px monospace'; c.fillText('山河设计图', 14, 26);
+  c.fillStyle = 'rgba(159,208,230,.6)'; c.font = '10px monospace'; c.fillText('SAND TABLE · 1:200000 · 剖面 A—A′', 14, 42);
+  c.strokeStyle = '#cfe6f2'; c.lineWidth = 1.4;                                               // 指北针
+  c.beginPath(); c.moveTo(306, 40); c.lineTo(306, 16); c.moveTo(301, 24); c.lineTo(306, 15); c.lineTo(311, 24); c.stroke();
+  c.fillStyle = '#cfe6f2'; c.font = '10px monospace'; c.fillText('N', 302, 52);
+  c.strokeStyle = 'rgba(207,230,242,.45)'; c.beginPath(); c.moveTo(14, 288); c.lineTo(94, 288);                              // 比例尺
+  for (let i = 0; i <= 4; i++) c.moveTo(14 + i * 20, 283), c.lineTo(14 + i * 20, 288); c.stroke();
+  c.fillStyle = 'rgba(207,230,242,.6)'; c.fillText('0        2km', 14, 279);
+  const PX = 336, PW = 172, PY = 250, PH = 96;                                                // 右半边：沿弦切开的剖面（让出上方 84~146 那块数字钟）
+  c.strokeStyle = 'rgba(140,190,215,.18)'; c.beginPath(); c.moveTo(PX, PY); c.lineTo(PX + PW, PY); c.stroke();
+  const grd = c.createLinearGradient(0, PY - PH, 0, PY);
+  grd.addColorStop(0, '#f2e8d4'); grd.addColorStop(0.35, '#d3bd93'); grd.addColorStop(0.6, '#5f8a5b'); grd.addColorStop(1, '#16323f');
+  c.beginPath(); c.moveTo(PX, PY);
+  for (let i = 0; i <= 40; i++) { const t = i / 40, h = Math.max(0.06, prof[(i * 3) % 40] - 0.62) * 2.1;
+    c.lineTo(PX + t * PW, PY - Math.min(1, h) * PH); }
+  c.lineTo(PX + PW, PY); c.closePath(); c.fillStyle = grd; c.fill();
+  c.strokeStyle = 'rgba(207,230,242,.7)'; c.lineWidth = 1.2; c.stroke();
+  for (let k = 1; k < 5; k++) { c.strokeStyle = 'rgba(6,14,20,.35)'; c.beginPath(); c.moveTo(PX, PY - k * PH / 5); c.lineTo(PX + PW, PY - k * PH / 5); c.stroke(); }
+  c.font = '8px monospace';                                                          // 高程图例：色块直接复用沙盘那七档，字号压到 8 才挤得进 28 宽的格子（原先 9px 写「1200m」会糊成一串）
+  for (let k = 0; k < 6; k++) { c.fillStyle = band[k]; c.fillRect(PX + k * 28, 258, 25, 8);
+    c.fillStyle = 'rgba(159,208,230,.62)'; c.fillText(((k + 1) * 0.4).toFixed(1), PX + k * 28 + 5, 278); }
+  c.fillStyle = 'rgba(159,208,230,.5)'; c.font = '9px monospace'; c.fillText('高程分级 km · 剖面无垂直夸张', PX, 292);
+}
+function drawMapFace(lab) {   // 底图整幅重贴，只为了右下角那行时间——每分钟一次
+  const c = mapCanvas.getContext('2d');
+  c.drawImage(mapBase, 0, 0);
+  c.fillStyle = 'rgba(6,16,24,.9)'; c.fillRect(336, 84, 172, 62);
+  c.strokeStyle = 'rgba(127,216,232,.55)'; c.lineWidth = 1; c.strokeRect(336.5, 84.5, 171, 61);
+  c.fillStyle = '#8ff0ff'; c.font = 'bold 40px monospace'; c.fillText(lab, 348, 128);
+  c.fillStyle = 'rgba(159,208,230,.7)'; c.font = '9px monospace'; c.fillText('屋内时钟 · 与书柜挂钟同一条', 342, 140);   // 挪进框内：原先落在 158，正好压在剖面图上
+  for (let y = 0; y < 300; y += 3) { c.fillStyle = 'rgba(0,0,0,.09)'; c.fillRect(0, y, 512, 1); }   // 扫描线
+}
+const tvSaver = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.0), new THREE.MeshBasicMaterial({ map: mapTex, color: 0x74808f }));
+tvSaver.position.set(8*S, 1.2, TV_Z + 0.055); tvSaver.visible = false; scene.add(tvSaver);   // 关机后亮着的那幅沙盘（压暗一档，是待机亮度）
 function setTv(on) {
-  tvOn = on; tvGlow.visible = on;
+  tvOn = on; tvGlow.visible = on; tvSaver.visible = !on;
   if (on) toast('电视开了：猫吃猫条照片轮播');
-  else toast('你按下了遥控器上的红色关机键——电视关了', true);
+  else toast('你按下了遥控器上的红色关机键——电视转到沙盘屏保：山河图上正显示着此刻的钟点', true);
+}
+let mapShown = '';
+function tickTimeFaces() {   // 每帧叫一次：数字钟按分钟变才重贴图（1 游戏分 = 0.2 秒），挂钟两针连续拨
+  const lab = clockLabel();
+  if (lab !== mapShown) { mapShown = lab; drawMapFace(lab); mapTex.needsUpdate = true; }
+  const min = (DAY.acc / CFG.hourSec) * 60, hr = (DAY.h % 12) + min / 60;
+  wallClock.m.rotation.z = -(min / 60) * Math.PI * 2;
+  wallClock.h.rotation.z = -(hr / 12) * Math.PI * 2;
 }
 // 遥控器：v5.5 起摆在茶几东端（玩家跳上茶几按 F 戳它的红色关机键 = 关电视+奶奶离开）
 const remoteMesh = new THREE.Group();
@@ -788,7 +864,7 @@ box(0.06, 0.74, 0.7, mat.darkWood, 1.75, 0.37, deskZ);
 colliders.pop(); colliders.pop();
 colliders.push({ x0:0.15, z0:deskZ-0.4, x1:1.75, z1:deskZ+0.4, top:0.78, stand:true });
 const mon = box(0.62, 0.4, 0.05, mat.tv, 0.9, 1.05, deskZ-0.2, {stand:false});
-const monScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.34), mat.screen);
+const monScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.34), new THREE.MeshBasicMaterial({ map: mapTex }));   // v8.0：原先是一块死蓝屏，现在常显山河设计图 + 钟点
 monScreen.position.set(0.9, 1.05, deskZ-0.17); scene.add(monScreen);
 box(0.36, 0.02, 0.14, mat.black, 0.9, 0.79, deskZ+0.2, {stand:false});   // 键盘
 { // v5.5：书桌台灯（暖光罩）+ 一摞书
@@ -1152,11 +1228,18 @@ chair(BIGT.x + BIGT.hw + 0.62, BIGT.z + 0.3, -Math.PI / 2);
   for (let i = 0; i < 4; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), mat.plant); lf.position.set(tx - 0.11 + Math.cos(i * 1.7) * 0.06, 0.7 + (i % 2) * 0.05, tz + 0.07 + Math.sin(i * 1.7) * 0.06); lf.castShadow = true; scene.add(lf); }
 }
 { // 挂钟（北墙大书柜上方）+ 三幅相框：北墙两幅填空场，东墙一幅填东南那一整片什么都没有的墙角
-  const cg = new THREE.Group(); cg.position.set(8 * S, 2.42, 0.14); scene.add(cg);   // 电视前移后，挂钟抬到新大书柜上方
+  const cg = new THREE.Group(); cg.position.set(8 * S, 2.72, 0.14); scene.add(cg);   // 电视前移后，挂钟抬到新大书柜上方；v8.0 再抬 0.3：v7.4 柜顶跑酷板（板顶 2.15、前缘 z 0.925）从猫眼 0.38 的仰角看过去，钟心低于 2.51 就会被板啃掉半张脸——2.72 让两根针哪个方向都露得出来，顶缘 2.96 离 3.0 的天花板还留 4cm
   const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 20), mat.darkWood); rim.rotation.x = Math.PI / 2; cg.add(rim);
   const face = new THREE.Mesh(new THREE.CircleGeometry(0.21, 20), M(0xfbf6ec, 0.9)); face.position.z = 0.028; cg.add(face);
-  const hh = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.12, 0.012), M(0x2a2d33, 0.8)); hh.position.set(0, 0.05, 0.04); cg.add(hh);
-  const mh = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.18, 0.012), M(0x2a2d33, 0.8)); mh.position.set(0.055, 0.045, 0.04); mh.rotation.z = -1.1; cg.add(mh);
+  /* v8.0：两只指针原来是用「挪位置」冒充「指时刻」的死样子——小时针歪在 y 0.05、分钟针硬编了个 -1.1 的角。
+     现在把几何体沿 y 平移到「针根在原点」，针就能绕钟心转，交给 tickWallClock 按 DAY 拨。 */
+  const hh = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.12, 0.012), M(0x2a2d33, 0.8));
+  hh.geometry.translate(0, 0.06, 0); hh.position.set(0, 0, 0.04); cg.add(hh);
+  const mh = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.18, 0.012), M(0x2a2d33, 0.8));
+  mh.geometry.translate(0, 0.09, 0); mh.position.set(0, 0, 0.042); cg.add(mh);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.014, 10), M(0xe07850, 0.6));
+  cap.rotation.x = Math.PI / 2; cap.position.z = 0.046; cg.add(cap);
+  wallClock.h = hh; wallClock.m = mh;
   const frame = (x, y, z, ry, w, h, art) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
     g.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.07, h + 0.07, 0.03), mat.darkWood));
     const pt = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M(art, 0.9)); pt.position.z = 0.017; g.add(pt); };
@@ -13025,6 +13108,7 @@ function frame(dt) {
       if (WILD.ch) drawWildSlide(); else drawCatSlide(tvSlideIdx); tvTex.needsUpdate = true;   // v4.1 辛
     }
   }
+  tickTimeFaces();   // v8.0：电脑屏/电视屏保的沙盘钟点 + 书柜挂钟的指针，全都跟着 DAY 走
   updateView(dt);
   updateCompass();
   if (player.invulnT > 0) {
