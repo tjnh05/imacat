@@ -4912,7 +4912,7 @@ const SHOUT_CHASE = ['站住！', '你给我回来！', '别跑别跑！'];
 const TEETH_GARBLED = ['呜哇呜哇！', '呜哇——唔！', '（她嘴里漏风，骂的是半句人话）'];   // v4.0 G
 const SHOUT_FIND = ['小猫咪——！', '猫——你又躲哪儿去了？', '我的猫片还没看完呢！', '别以为我找不到你！'];
 function grandmaShout() {   // v3.0 A3：喊名字 = 听觉定位线索
-  if (G.state === 'ko' || G.state === 'sleep' || G.state === 'watch' || G.state === 'eat') return;
+  if (G.state === 'ko' || G.state === 'sleep' || G.state === 'watch' || G.state === 'eat' || G.state === 'rest') return;   // v7.6：rest（洗漱/睡觉）全程不喊——「睡到半夜喊猫片」的 bug 就漏在这
   const pool = G.state === 'chase' ? (teethOut() ? TEETH_GARBLED : SHOUT_CHASE) : SHOUT_FIND;   // v4.0 G：牙不在，追你也只能「呜哇」
   G.shout = { txt: pool[Math.floor(Math.random() * pool.length)], t: 2.4 };
   /* v4.3：先让真嗓子开口，三根 tone 退成它的底噪；语音关掉时 gv=1，听感和 v4.2 完全一致 */
