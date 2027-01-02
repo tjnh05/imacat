@@ -80,6 +80,8 @@
   #start h1{font-size:40px;margin:0 0 8px;color:#ffd76a;letter-spacing:4px;}
   #start p{max-width:640px;line-height:1.9;font-size:15px;color:#ddd;margin:6px 0;}
   #start .go{margin-top:22px;font-size:20px;background:#c0392b;padding:12px 34px;border-radius:30px;}
+  #start .go.loading{background:#382b24;color:#cfc3b4;cursor:progress;}
+  #start .go.err{background:#5a2e28;font-size:16px;}
   #start .more{display:none;}
   #start .more.open{display:block;}
   #startMoreBtn{cursor:pointer;color:#ffd76a;border:1px solid rgba(255,215,106,.55);padding:8px 22px;border-radius:20px;margin-top:6px;font-size:14px;pointer-events:auto;}
@@ -1804,12 +1806,27 @@ addEventListener('mousemove', e => {
   player.tPitch = Math.max(-1.45, Math.min(1.45, player.tPitch - e.movementY * CFG.mouseSens));
 });
 const startEl = document.getElementById('start');
-startEl.addEventListener('click', () => { if (!isTouch) renderer.domElement.requestPointerLock(); });
+const goEl = document.querySelector('#start .go');
+function goLabel() {   // v7.1：开始按钮文案统一出口（加载就绪后由模块收尾调用）
+  goEl.textContent = isTouch ? '触摸开始（建议横屏）' : '点击开始（锁定鼠标）';
+  goEl.classList.remove('err');
+}
+function lockFail() {  // v7.1：鼠标锁定被拒（嵌入预览 / ESC 冷却期 / 权限策略）不再静默
+  if (isTouch) return;
+  goEl.classList.add('err');
+  goEl.textContent = '鼠标锁定被拒——再点一次（或点下面「屏幕按键」改用触屏）';
+}
+startEl.addEventListener('click', () => {
+  if (isTouch) return;
+  try { const p = renderer.domElement.requestPointerLock(); if (p && p.catch) p.catch(lockFail); } catch (e) { lockFail(); }
+});
+document.addEventListener('pointerlockerror', lockFail);
 function syncStartOverlay() {   // v2.1：商城开着时，掉锁不弹开始页（否则开始页盖住商城导致按钮点不到）
   startEl.style.display = (locked || (isTouch && started) || shopOpen || cheatOpen) ? 'none' : 'flex';
 }
 document.addEventListener('pointerlockchange', () => {
   locked = !!document.pointerLockElement;
+  if (locked) goLabel();
   syncStartOverlay();
 });
 let pressed = {};
@@ -1840,7 +1857,7 @@ function applyTouchMode() {   // mode: auto / on / off（存 imacat-touch），f
   try { localStorage.setItem('imacat-touch', JSON.stringify(touchSave)); } catch (e) {}
   document.body.classList.toggle('touch', isTouch);
   document.getElementById('touchLayer').classList.toggle('fold', isTouch && !!touchSave.fold);
-  document.querySelector('#start .go').textContent = isTouch ? '触摸开始（建议横屏）' : '点击开始（锁定鼠标）';
+  if (!goEl.classList.contains('loading')) goLabel();   // v7.1：加载中不覆盖引导脚本的进度文案
   document.querySelector('#coinLine span').textContent = isTouch ? '（点左下猫爪逛商城）' : '（按 T 逛商城）';
   document.getElementById('tbHide').textContent = touchSave.fold ? '展开' : '收起';
   document.getElementById('touchModeBtn').textContent = '屏幕按键：' + ({ auto: '自动', on: '开', off: '关' })[touchSave.mode]
@@ -12740,6 +12757,8 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
 
 renderer.render(scene, camera);
 loop();
+goLabel();                                    // v7.1：场景就绪，恢复开始按钮文案
+if (window.__gameReady) window.__gameReady(); // v7.1：通知引导脚本解锁「点击开始」
 </script>
 </body>
 </html>

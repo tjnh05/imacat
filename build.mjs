@@ -1,4 +1,4 @@
-/* 构建发布版：src/index.dev.html -> index.html (<30KB) + 带代际哈希的脚本/SW
+/* 构建发布版：src/index.dev.html -> index.html (<32KB) + 带代际哈希的脚本/SW
  * 用法：npm i -D terser && node build.mjs
  * 说明：开发时只改 src/index.dev.html，改完跑一次本脚本即可。
  */
@@ -123,8 +123,47 @@ html = html.replace(/<style([^>]*)>([\s\S]*?)<\/style>/, (_, attrs, css) =>
 html = html.replace(/<!--[\s\S]*?-->/g, '').replace(/\n[ \t]+/g, '\n').replace(/\n{2,}/g, '\n');
 
 /* 动态加载模块：优先代际哈希的 gzip 预压缩版（浏览器解压后 Blob import，走 importmap），
-   不支持时回退明文；国内节点子资源需带 sharecode，GitHub Pages / 本地则无需 */
-const boot = `<script>(async()=>{var q=new URLSearchParams(location.search).get('sharecode'),s=q?'?sharecode='+encodeURIComponent(q):'';try{if(self.DecompressionStream){var r=await fetch('${gzName}'+s);if(r.ok){var b=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();await import(URL.createObjectURL(new Blob([b],{type:'text/javascript'})));return;}}}catch(e){}await import('game.min.js'+s);})();</script>`;
+   不支持或失败时回退明文；国内节点子资源需带 sharecode，GitHub Pages / 本地则无需。
+   v7.1：开始按钮三态状态机——加载中（真实字节进度，期间点击给提示）/ 就绪（模块末尾调
+   window.__gameReady() 解锁）/ 失败（点此重试 reload）。引导脚本内联，不新增请求。 */
+const boot = `<script>(async()=>{
+var q=new URLSearchParams(location.search).get('sharecode'),s=q?'?sharecode='+encodeURIComponent(q):'';
+var start=document.getElementById('start'),go=start.querySelector('.go'),ok=0,dead=0,st='加载中…',tm=0;
+var set=function(t,p){st=t;go.classList.add('loading');go.textContent=t;go.style.background=p==null?'':'linear-gradient(90deg,#c0392b '+p+'%,#382b24 '+p+'%)';};
+set('加载中…');
+window.__gameReady=function(){ok=1;go.style.background='';go.classList.remove('loading','err');};
+start.addEventListener('click',function(e){
+  if(ok)return;
+  e.stopImmediatePropagation();e.preventDefault();
+  if(dead){location.reload();return;}
+  go.textContent='还在加载，稍等…';
+  clearTimeout(tm);
+  tm=setTimeout(function(){if(!ok&&!dead)go.textContent=st;},1200);
+},true);
+var fail=function(){if(ok)return;dead=1;go.classList.remove('loading');go.classList.add('err');go.style.background='';go.textContent='加载失败，点此重试';};
+try{
+  if(self.DecompressionStream){
+    var r=await fetch('${gzName}'+s);
+    if(r.ok){
+      var total=+r.headers.get('content-length')||0,got=0,ch=[],rd=r.body.getReader();
+      for(;;){
+        var d=await rd.read();if(d.done)break;
+        ch.push(d.value);got+=d.value.length;
+        if(total){var p=Math.min(80,Math.floor(got*80/total));set('加载中 '+p+'%',p);}
+      }
+      set('解压引擎…',84);
+      var b=await new Response(new Blob(ch).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      set('启动场景…',94);
+      await import(URL.createObjectURL(new Blob([b],{type:'text/javascript'})));
+      return;
+    }
+  }
+}catch(e){}
+try{
+  set('加载脚本…',30);
+  await import('game.min.js'+s);
+}catch(e){fail();}
+})();</script>`;
 new Function(boot.slice('<script>'.length, -'</script>'.length)); // 引导脚本语法门
 if (!html.includes('</body>')) throw new Error('未找到 </body>');
 html = html.replace('</body>', boot + '</body>');
