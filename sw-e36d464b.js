@@ -1,4 +1,4 @@
-const C='cat-backrooms-6ae0e0d4';
+const C='cat-backrooms-e36d464b';
 const THREE_URL='https://unpkg.com/three@0.160.0/build/three.module.min.js';
 const key=u=>{const x=new URL(u,self.location.href);return x.origin+x.pathname;};
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -6,7 +6,7 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
     || (await self.clients.matchAll({type:'window'})).map(c=>new URL(c.url).searchParams.get('sharecode')).find(Boolean);
   const q=sc?'?sharecode='+encodeURIComponent(sc):'';
   const c=await caches.open(C);
-  await Promise.all(['./index.html'+q,'./game-6ae0e0d4.min.js.gz'+q,'./game.min.js'+q,THREE_URL].map(async u=>{
+  await Promise.all(['./index.html'+q,'./game-e36d464b.min.js.gz'+q,'./game.min.js'+q,THREE_URL].map(async u=>{
     try{const r=await fetch(u,{cache:'reload'});if(r.ok)await c.put(key(u),r);}catch(_){}
   }));
   await self.skipWaiting();

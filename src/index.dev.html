@@ -143,8 +143,9 @@
   #tbHide{right:var(--g);bottom:calc(var(--g) + var(--tb)*2.72);width:calc(var(--tb)*.84);height:calc(var(--tb)*.84);
     font-size:calc(var(--tb)*.17);background:rgba(10,10,14,.45);border-color:rgba(255,255,255,.4);}
   .tbtn.off,#touchLayer.fold .tbtn:not(#tbHide),#touchLayer.fold #btnNight{display:none;}
-  #btnNight{position:absolute;left:14px;bottom:80px;width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+  #btnNight,#tbView{position:absolute;left:14px;width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;
     font-size:12px;color:#8ff;background:rgba(0,40,60,.45);border:1px solid #8ff;pointer-events:auto;}
+  #btnNight{bottom:80px;} #tbView{bottom:140px;}
   #rotateHint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:12;display:none;text-align:center;
     background:rgba(0,0,0,.82);color:#ffd76a;padding:22px 28px;border-radius:16px;font-size:18px;border:1px solid #ffd76a;}
   #rotateHint.show{display:block;}
@@ -177,7 +178,7 @@
     <b>E</b> 拿起/戴上/推杯子 + <b>通用互动</b>（扒冰箱·吃鱼喝奶·推垃圾桶·钻洗衣机·骑扫地机·躲纸箱·逗小猫） &nbsp; <b>Q</b> 甩飞武器 &nbsp; <b>R</b> 换弹<br>
     <b>G</b> 抓沙发/床/地毯留抓痕 &nbsp; <b>V</b> 喵一声把奶奶引过来<br>
     <b>WASD</b> 移动 &nbsp; <b>Shift</b> 冲刺（最多连冲 20 秒） &nbsp; <b>空格</b> 跳<br>
-    <b>3</b> 灶台烤肉 &nbsp; <b>2</b> 秒传跑道入口（追逐中不可用） &nbsp; <b>C</b> 钻家具底 &nbsp; <b>M</b> 午夜模式<br>
+    <b>3</b> 灶台烤肉 &nbsp; <b>2</b> 秒传跑道入口（追逐中不可用） &nbsp; <b>4</b> 切换第三人称（再按回第一人称） &nbsp; <b>C</b> 钻家具底 &nbsp; <b>M</b> 午夜模式<br>
     <b>T</b> 商城：<b>买全走按键</b> —— <b>8</b> 手枪 / <b>9</b> AK47 / <b>0</b> 小猫伙伴 / <b>1~7</b> 花色（没解锁时第一次按=花币买下，再按才换上，<b>不会自动穿</b>） &nbsp; <b>, / .</b> 灵敏度（<b id="sensVal"></b>）<br>
     <b style="color:#ffd76a">v3.0</b>：奶奶按<b>作息表</b>过日子（做饭→收碗→<b>拖地</b>→趴窗），罗盘直接写她在干嘛；刚拖的地<b>打滑刹不住</b>，拖把可以按 E 抢；她每隔几秒喊一声<b>「小猫咪」</b>，看不见也能听声定位<br>
     <b style="color:#ffd76a">v3.0 事件</b>：门铃响=<b>邻居来串门</b>，奶奶会停下手里的事陪聊（下手好时机），但看见烂摊子会<b>告状</b>（怒气+40、扣 15 分）；<b>午夜 M</b> 有猫夜视，能<b>钻窗帘</b>、半空<b>再蹬一次跳上柜顶</b>，但奶奶夜里靠耳朵抓人（<b>冲刺=暴露</b>）<br>
@@ -252,6 +253,7 @@
   <div class="tbtn off" id="tbBbq">烤肉<small>3</small></div>
   <div class="tbtn" id="tbHide">收起</div>
   <div class="tbtn" id="btnNight">午夜<small>M</small></div>
+  <div class="tbtn" id="tbView">第三<small>4</small></div>
 </div>
 <div id="rotateHint">📱 建议横屏游玩<br><span style="font-size:13px;opacity:.8">把手机横过来，视野更开阔</span></div>
 <div class="hud" id="deathTxt">喵呜——</div>
@@ -266,7 +268,7 @@
      沙发、电脑、桌子……全都是你的游乐场。</p>
   <p>精简版：<b style="color:#ffd76a">按 F 攻击奶奶</b>（持枪=开枪），小心她的平底锅，拍到即重开。<br>
      左上角常驻<b style="color:#ffd76a">任务榜</b>：完成任务得 <b style="color:#ffd76a">30 猫猫币</b>，<b style="color:#ffd76a">T</b> 键逛商城买手枪 / AK47、换猫花色。<br>
-     烤肉按 <b style="color:#ffd76a">3</b> · 钻桌底 <b style="color:#ffd76a">C</b> · 午夜 <b style="color:#ffd76a">M</b> · 游戏中随时按 <b style="color:#ffd76a">H</b> 展开/收起帮助。</p>
+     烤肉按 <b style="color:#ffd76a">3</b> · 钻桌底 <b style="color:#ffd76a">C</b> · 午夜 <b style="color:#ffd76a">M</b> · <b style="color:#ffd76a">4</b> 视角 · 游戏中随时按 <b style="color:#ffd76a">H</b> 展开/收起帮助。</p>
   <div class="more" id="startMore">
     <p>按 F 可以攻击奶奶——空手就是帅气的猫爪拍。但她会抄起平底锅追你，被拍到 = 立刻在奶奶床上重生。<br>
      厨房有平底锅和菜刀，房间里还有 20% 概率刷出三角洲五级头（能挡一次锅）。<br>
@@ -1580,6 +1582,45 @@ const player = {
   duct: false,                                       // v4.2 子：钻在通风管道里（§戊贰 每扇门自己的「拱死几秒」记在门对象上）
 };
 
+/* ================= v7.7：第三人称视角状态（按 4 切换） ================= */
+let thirdPerson = false;
+const TPC = { dist: 2.05, pivotY: 0.36, minDist: 0.42 };
+function thirdPersonAllowed() {
+  return (player.zone === 'house' || player.zone === 'hall') &&
+    !player.inWasher && !player.hideBox && !player.curtain && !player.duct &&
+    !player.stair && !player.b2 && player.grabT <= 0 && !player.riding && !G.pigM;
+}
+{
+  const tip = document.getElementById('keysTip');
+  if (tip) tip.insertAdjacentHTML('beforeend', '<b style="color:#ffd76a">v7.7 第三人称</b>：<b>按 4</b> 在第一 / 第三人称间来回切；第三人称会看到一只<b>像人一样两脚站立的小猫</b>（约老奶奶 1/3 高，毛色跟商城花色走，手里拿什么都看得见），镜头架在猫身后、贴墙自动拉近；钻纸箱 / 洗衣机 / 管道 / 楼梯 / 会室等窄地方自动切回第一人称<br>');
+}
+let viewBadgeEl = null;
+function syncThirdPersonHud() {
+  if (!viewBadgeEl) {
+    viewBadgeEl = document.createElement('div');
+    viewBadgeEl.className = 'hud';
+    viewBadgeEl.id = 'viewBadge';
+    viewBadgeEl.style.cssText = 'left:50%;bottom:26px;transform:translateX(-50%);display:none;font-size:12px;padding:4px 12px;border-radius:10px;background:rgba(15,30,40,.6);border:1px solid #8ff;color:#bff;white-space:nowrap;';
+    viewBadgeEl.innerHTML = '🐾 第三人称 · 按 <b>4</b> 切回第一人称';
+    document.body.appendChild(viewBadgeEl);
+  }
+  viewBadgeEl.style.display = thirdPerson ? 'block' : 'none';
+  const t = document.getElementById('tbView');
+  if (t) { t.classList.toggle('on', thirdPerson); t.innerHTML = (thirdPerson ? '第一' : '第三') + '<small>4</small>'; }
+}
+function toggleThirdPerson() {
+  if (!thirdPerson) {
+    if (!thirdPersonAllowed()) { toast('钻在窄地方，先出来再切第三人称'); return false; }
+    thirdPerson = true;
+    toast('🐾 第三人称：一只站立的小猫（按 <b>4</b> 切回第一人称）');
+  } else {
+    thirdPerson = false;
+    toast('👁 第一人称（按 <b>4</b> 再切第三人称）');
+  }
+  syncThirdPersonHud();
+  return thirdPerson;
+}
+
 /* ================= v4.0 状态桶 =================
    这批十二条的状态必须声明在 resolve() / grandmaSees() 之前——那两条要读 FR.glow / lampOffN / fatBig()，
    function 声明会提升，但 const / let 有暂时性死区，放文件尾会在加载期炸。行为逻辑本身在 §v4.0 大块里。 */
@@ -1698,6 +1739,96 @@ let fishBowlProp = null;
 const viewModel = new THREE.Group();
 viewModel.position.set(0.32, -0.26, -0.6);
 camera.add(viewModel); scene.add(camera);
+
+/* ================= v7.7：第三人称站立猫化身（像人一样直立，身高 ~0.58m ≈ 奶奶 1/3） ================= */
+const catAvatar = new THREE.Group();
+catAvatar.visible = false;
+const AV = {};
+{
+  const fur = catFurMat;                              // 共享猫毛材质：商城换花色会同步染到化身
+  const cream = M(0xf4e7cf, 0.92), pink = M(0xe69898, 0.85);
+  const eyeM = M(0x66c97a, 0.35, 0.1), dark = M(0x241d18, 0.7);
+  const t = (mesh, parent = catAvatar) => { mesh.castShadow = true; parent.add(mesh); return mesh; };
+  const cap = (r, len, m, parent) => t(new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), m), parent);
+
+  AV.body = new THREE.Group(); catAvatar.add(AV.body);
+  cap(0.082, 0.13, fur, AV.body).position.set(0, 0.275, 0);
+  const belly = t(new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), cream), AV.body);
+  belly.scale.set(0.95, 1.25, 0.5); belly.position.set(0, 0.26, -0.068);
+
+  AV.head = new THREE.Group(); AV.head.position.set(0, 0.44, -0.01); AV.body.add(AV.head);
+  const hd = t(new THREE.Mesh(new THREE.SphereGeometry(0.098, 16, 14), fur), AV.head);
+  hd.scale.set(1.08, 0.96, 0.96);
+  for (const s of [-1, 1]) {
+    const ear = t(new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.095, 5), fur), AV.head);
+    ear.position.set(0.065 * s, 0.095, 0.005); ear.rotation.z = -0.22 * s;
+    const inner = t(new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.06, 5), pink), AV.head);
+    inner.position.set(0.065 * s, 0.092, -0.022); inner.rotation.z = -0.22 * s;
+    const eye = t(new THREE.Mesh(new THREE.SphereGeometry(0.019, 10, 8), eyeM), AV.head);
+    eye.position.set(0.04 * s, 0.012, -0.088); eye.scale.set(1, 1.18, 0.55);
+    const pupil = t(new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), dark), AV.head);
+    pupil.position.set(0.04 * s, 0.012, -0.099); pupil.scale.set(0.55, 1.4, 0.5);
+    const cheek = t(new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 8), cream), AV.head);
+    cheek.position.set(0.032 * s, -0.03, -0.086); cheek.scale.set(1.2, 0.78, 0.7);
+    for (const wy of [-0.012, -0.032]) {
+      const w = t(new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.075, 4), cream), AV.head);
+      w.rotation.z = Math.PI / 2 + (wy < -0.02 ? -0.12 : 0.12);
+      w.position.set(0.09 * s, wy, -0.084);
+    }
+  }
+  const nose = t(new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), pink), AV.head);
+  nose.position.set(0, -0.02, -0.112); nose.scale.set(1.2, 0.85, 0.7);
+
+  AV.armL = new THREE.Group(); AV.armL.position.set(-0.095, 0.345, 0); AV.body.add(AV.armL);
+  AV.armR = new THREE.Group(); AV.armR.position.set(0.095, 0.345, 0); AV.body.add(AV.armR);
+  for (const [arm, s] of [[AV.armL, -1], [AV.armR, 1]]) {
+    cap(0.032, 0.09, fur, arm).position.set(0.008 * s, -0.068, 0);
+    const paw = t(new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), fur), arm);
+    paw.position.set(0, -0.135, -0.006); paw.scale.set(0.95, 0.85, 1.1);
+    const pad = t(new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), pink), arm);
+    pad.position.set(0, -0.14, -0.032); pad.scale.set(1, 0.85, 0.4);
+  }
+  AV.legL = new THREE.Group(); AV.legL.position.set(-0.045, 0.185, 0); AV.body.add(AV.legL);
+  AV.legR = new THREE.Group(); AV.legR.position.set(0.045, 0.185, 0); AV.body.add(AV.legR);
+  for (const leg of [AV.legL, AV.legR]) {
+    cap(0.038, 0.10, fur, leg).position.y = -0.075;
+    const foot = t(new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), fur), leg);
+    foot.position.set(0, -0.15, -0.022); foot.scale.set(0.95, 0.6, 1.3);
+  }
+  AV.tail = new THREE.Group(); AV.tail.position.set(0, 0.20, 0.075); AV.body.add(AV.tail);
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.055, 0.085),
+    new THREE.Vector3(0, 0.16, 0.11), new THREE.Vector3(0, 0.24, 0.065),
+    new THREE.Vector3(0, 0.27, 0.005)]);
+  t(new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 16, 0.018, 7, false), fur), AV.tail);
+  const tailTip = t(new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), cream), AV.tail);
+  tailTip.position.set(0, 0.27, 0.005);
+
+  AV.held = new THREE.Group(); AV.held.position.set(0, -0.15, -0.03); AV.armR.add(AV.held);
+  AV.heldPan = new THREE.Group();
+  const panD = t(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.014, 14), dark), AV.heldPan);
+  panD.rotation.x = Math.PI / 2; panD.position.set(0, -0.02, -0.085);
+  const panH = t(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.1, 6), mat.wood), AV.heldPan);
+  panH.rotation.x = Math.PI / 2; panH.position.set(0, -0.02, -0.02);
+  AV.heldPan.visible = false; AV.held.add(AV.heldPan);
+  AV.heldBlade = new THREE.Group();
+  const bl = t(new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.085, 0.008), mat.steel), AV.heldBlade);
+  bl.position.set(0, -0.07, -0.04);
+  const bh = t(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.055, 0.018), mat.wood), AV.heldBlade);
+  bh.position.set(0, -0.01, -0.04);
+  AV.heldBlade.visible = false; AV.held.add(AV.heldBlade);
+  AV.heldGun = new THREE.Group();
+  const gb = t(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.045, 0.13), mat.black), AV.heldGun);
+  gb.position.set(0, -0.02, -0.08);
+  const gb2 = t(new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 0.09), mat.steel), AV.heldGun);
+  gb2.position.set(0, -0.01, -0.16);
+  AV.heldGun.visible = false; AV.held.add(AV.heldGun);
+  AV.heldFish = new THREE.Group();
+  const fb = t(new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), M(0xd8763a, 0.5)), AV.heldFish);
+  fb.scale.set(0.6, 0.7, 1.8); fb.position.set(0, -0.02, -0.05);
+  AV.heldFish.visible = false; AV.held.add(AV.heldFish);
+}
+scene.add(catAvatar);
 const pawPadMat = M(0xd98f83, 0.92, 0.02);                       // v5.2：肉垫独立材质，颜色随花色走
 function refreshPawPads() {
   const c = new THREE.Color(); c.copy(catFurMat.color);
@@ -1939,6 +2070,7 @@ tbtn('tbThrow', () => throwHeld());
 tbtn('tbCrouch', () => toggleCrouch());
 tbtn('tbRun', () => tpRunway());   // v7.5：触屏秒传跑道入口
 tbtn('tbBbq', () => { if (nearStove()) bbqFlip(); else toast('走近灶台才能烤肉哦'); });
+tbtn('tbView', () => toggleThirdPerson());   // v7.7：触屏切第三人称
 tbtn('btnNight', () => toggleNight());
 tbtn('tbHide', () => { touchSave.fold = !touchSave.fold; applyTouchMode(); });
 const tbVis = { tbReload: null, tbThrow: null, tbBbq: null };
@@ -3407,6 +3539,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN') toggleSound(); // v4.5 甲：音效开关
   if (e.code === 'Digit3' && nearStove() && !shopOpen) bbqFlip();
   if (e.code === 'Digit2') tpRunway();   // v7.5：秒传跑道入口（商城里 2 是买花色，shopOpen 时 tpRunway 自行拒绝）
+  if ((e.code === 'Digit4' || e.code === 'Numpad4') && !cheatOpen && !shopOpen) toggleThirdPerson();   // v7.7：第一/第三人称来回切
 });
 
 /* ================= 死亡 / 重生 ================= */
@@ -12527,6 +12660,91 @@ function v37NewRound() {                                   // 每一整圈钟点
 /* ================= 主循环 ================= */
 let prev = performance.now();
 let started = false, paused = false;
+/* v7.7：第三人称相机——沿视线反方向架在猫身后，AABB 射线遇墙自动拉近 */
+function camRayDist(x1, y1, z1, x2, y2, z2, outside, floorY) {
+  const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
+  let tMin = 1;
+  for (const c of colliders) {
+    if (c.air || (!!c.zone !== outside)) continue;
+    if (c.dynamic && (c.door ? c.door.open > 0.55 : doorOpen > 0.6)) continue;
+    if (floorY !== undefined && c.top <= floorY + 0.05) continue;
+    const y0 = c.bottom !== undefined ? c.bottom : 0;
+    let t0 = 0, t1 = 1, ok = true;
+    for (const [p, d, lo, hi] of [[x1, dx, c.x0 - 0.04, c.x1 + 0.04],
+                                  [y1, dy, y0, c.top],
+                                  [z1, dz, c.z0 - 0.04, c.z1 + 0.04]]) {
+      if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) { ok = false; break; } }
+      else {
+        let a = (lo - p) / d, b = (hi - p) / d;
+        if (a > b) { const q = a; a = b; b = q; }
+        t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+        if (t0 > t1) { ok = false; break; }
+      }
+    }
+    if (ok && t0 <= t1 && t1 >= 0 && t0 < tMin) tMin = t0;
+  }
+  return tMin;
+}
+function updateThirdPersonCamera(dt) {
+  const active3 = thirdPerson && thirdPersonAllowed();
+  if (thirdPerson && !active3) {
+    thirdPerson = false; syncThirdPersonHud(); toast('空间太窄，已切回第一人称');
+  }
+  catAvatar.visible = active3;
+  viewModel.visible = !active3;
+  if (active3) {
+    const crouchK = player.crouch ? 0.62 : 1;
+    catAvatar.position.set(player.pos.x, player.feet, player.pos.z);
+    catAvatar.rotation.set(0, player.yaw, 0);
+    AV.body.scale.set(1, crouchK, 1);
+    const mv = Math.hypot(player.vel.x, player.vel.z);
+    const now = performance.now();
+    const swing = Math.sin(now * 0.011) * Math.min(1, mv / 2.6) * 0.55;
+    AV.legL.rotation.x = swing; AV.legR.rotation.x = -swing;
+    AV.armL.rotation.x = -swing * 0.7; AV.armR.rotation.x = swing * 0.7;
+    AV.head.rotation.z = Math.sin(now * 0.002) * 0.035;
+    AV.tail.rotation.y = Math.sin(now * 0.004) * 0.42;
+    AV.heldPan.visible = player.held === 'pan';
+    AV.heldBlade.visible = player.held === 'cleaver';
+    AV.heldGun.visible = isGun(player.held);
+    AV.heldFish.visible = player.held === 'fish';
+    const p3 = Math.max(-0.85, Math.min(0.35, player.pitch));
+    const cp = Math.cos(p3), sp = Math.sin(p3);
+    const fx = -Math.sin(player.yaw) * cp, fy = sp, fz = -Math.cos(player.yaw) * cp;
+    const pivotY = player.feet + TPC.pivotY * (player.crouch ? 0.7 : 1);
+    const desired = TPC.dist;
+    const cx = player.pos.x - fx * desired, cy = Math.max(0.22, pivotY - fy * desired), cz = player.pos.z - fz * desired;
+    const hit = camRayDist(player.pos.x, pivotY, player.pos.z, cx, cy, cz, player.zone !== 'house', player.feet);
+    if (hit < 0.14) {
+      thirdPerson = false; syncThirdPersonHud(); toast('身后贴墙了，已切回第一人称');
+      catAvatar.visible = false; viewModel.visible = true;
+      camera.position.copy(player.pos);
+      camera.position.y = player.feet + (player.crouch ? CFG.crawlEye : CFG.catEye);
+      camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+    } else {
+      const d = Math.max(TPC.minDist, Math.min(desired, hit * desired - 0.18));
+      camera.position.set(player.pos.x - fx * d, Math.max(0.22, pivotY - fy * d), player.pos.z - fz * d);
+      camera.lookAt(player.pos.x, pivotY, player.pos.z);
+    }
+  } else {
+    camera.position.copy(player.pos);
+    camera.position.y = player.feet + (player.crouch ? CFG.crawlEye : CFG.catEye);
+    camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  }
+  if (shakeT > 0) {
+    shakeT -= dt;
+    camera.position.x += (Math.random()-0.5)*shakeAmp;
+    camera.position.y += (Math.random()-0.5)*shakeAmp;
+  }
+  v28Camera();                 // v2.8：纸箱里压低视线、洗衣机里天旋地转
+  if (deathCine > 0) {         // 慢镜头演出：猫瘫倒侧翻、锅跟进画面、爪无力垂下
+    const k = 1 - deathCine / CFG.deathCineT;
+    camera.rotation.z = k * 0.55;
+    if (!active3) camera.position.y = Math.max(0.22, camera.position.y - k * (CFG.catEye - 0.15));
+    gmParts.armR.rotation.x = 0.4 + k * 0.9;   // 拍完顺势压下来怼脸
+    viewModel.rotation.x = -k * 1.2;
+  }
+}
 function frame(dt) {
   if (deathCine > 0 && started && locked && !paused) {   // v2.2 死亡慢镜头：整个世界按 deathSlowF 降速推进
     dt *= CFG.deathSlowF;
@@ -12625,22 +12843,7 @@ function frame(dt) {
   if (!hint && G.shout && !player.dead) hint = '🔊 奶奶在喊：<b>「' + G.shout.txt + '」</b>（罗盘箭头指方向）';   // v3.0 A3
   setPrompt(hint);
 
-  camera.position.copy(player.pos);
-  camera.position.y = player.feet + (player.crouch ? CFG.crawlEye : CFG.catEye);
-  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
-  if (shakeT > 0) {
-    shakeT -= dt;
-    camera.position.x += (Math.random()-0.5)*shakeAmp;
-    camera.position.y += (Math.random()-0.5)*shakeAmp;
-  }
-  v28Camera();                 // v2.8：纸箱里压低视线、洗衣机里天旋地转
-  if (deathCine > 0) {         // 慢镜头演出：猫瘫倒侧翻、锅跟进画面、爪无力垂下
-    const k = 1 - deathCine / CFG.deathCineT;
-    camera.rotation.z = k * 0.55;
-    camera.position.y = Math.max(0.22, camera.position.y - k * (CFG.catEye - 0.15));
-    gmParts.armR.rotation.x = 0.4 + k * 0.9;   // 拍完顺势压下来怼脸
-    viewModel.rotation.x = -k * 1.2;
-  }
+  updateThirdPersonCamera(dt);   // v7.7：第一/第三人称相机 + 站立猫化身
   renderer.render(scene, camera);
 }
 /* 20：切后台 / 合盖就冻住整局——钟点、作息、到货队列不该在你看不见的地方自己走完（`paused` 这个名
@@ -12935,6 +13138,9 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   paws, spawnPaw, pawStep, updatePaws, nearestPaws,
   DAY, dayTick, hourEvent, clockLabel, dawnWin, renderDayBadge, DAILY, DAILY_POOL, rollDaily, dailyHit, dailyDone, streakData, saveStreak,
   RING, ringTick, ringRender, ringLap, ringReset, tpRunway,
+  /* v7.7 第三人称验证入口 */
+  toggleThirdPerson, catAvatar, AV, camRayDist, TPC, syncThirdPersonHud,
+  get thirdPerson() { return thirdPerson; },
   ALBUM, albumPush, albumTop, albumCommit, albumBest: () => albumBest, tvSlideCount, drawCatSlide,
   furIdUnlock, furScoreCheck: scoreFurCheck, addCoins, get furScoreTier() { return furScoreTier; }, setFurScoreTier: v => { furScoreTier = v; },
   panFarFromHer, get panMesh() { return kitchenPan; },
