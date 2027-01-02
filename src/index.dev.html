@@ -6419,6 +6419,26 @@ function buildWallRun() {
   shelf(14.6, 5.2, 2.45);                                          // 中段 5.2m 连续跑道，可冲刺
   /* 东段起伏，跨过 x=21 / x=34.5 两扇南窗与窗帘（窗高处由过桥灯衔接） */
   [[24.2, 2.15], [26.5, 1.65], [28.8, 2.15], [31.1, 2.45], [37.2, 2.15]].forEach(([x, h]) => shelf(x, SW, h));
+  /* v7.2：跨窗过桥踏板——把「墙架线」和「过桥灯线」之间 5~6m 的大空档补成连续木板。
+     两扇南窗上方各铺一条 2.34m 高的长踏板：后沿贴墙架前沿、前脸贴过桥灯边沿（z 31.43~32.30），
+     x 向与两侧墙架端面齐平；猫沿墙架中心线（z≈32.35）可一路走过去，不必大跳跨窗。 */
+  const bridge = (x0, x1, h) => {
+    const w = x1 - x0, cx = (x0 + x1) / 2, bz0 = 31.43, bz1 = 32.30, bz = (bz0 + bz1) / 2, bd = bz1 - bz0;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, ST, bd), runBoardM);
+    b.position.set(cx, h - ST / 2, bz); b.castShadow = b.receiveShadow = true; scene.add(b);
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.028, bd + 0.02), brass);
+    lip.position.set(cx, h - 0.018, bz); scene.add(lip);
+    const under = new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, 0.022, 0.022), glowM);
+    under.position.set(cx, h - ST - 0.015, bz0 + 0.03); scene.add(under);          // 前沿暖光轮廓（同墙架）
+    for (const gx of [cx - w / 3, cx + w / 3]) {                                   // 板底两道深色托条
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, bd), mat.darkWood);
+      bar.position.set(gx, h - ST - 0.03, bz); scene.add(bar);
+    }
+    const c = { x0, x1, z0: bz0, z1: bz1, top: h, bottom: h - ST, stand: true, tag: 'wallshelf' };
+    colliders.push(c); wallCols.push(c);
+  };
+  bridge(17.18, 23.20, 2.34);   // 跨 x=21 南窗（接长跑道东端 → 24.2 墙架）
+  bridge(32.10, 36.20, 2.34);   // 跨 x=34.5 南窗（接 31.1 墙架 → 37.2 墙架）
   /* 剑麻抓柱 + 跑道绿植 + 通往吊灯线的麻绳桥（纯视觉，无碰撞） */
   for (const [x, h] of [[6.4, 1.15], [24.2, 2.15], [37.2, 2.15]]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.7, 10), M(0xd2b17c, 0.95));
