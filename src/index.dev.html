@@ -186,7 +186,7 @@
     <b>手机/平板</b>：左半屏拖动=摇杆走位 · 右半屏滑动=转视角 · 右下只留<b>攻击/拾取/跳跃/冲刺</b>四钮，换弹/甩出/烤肉<b>用到才出现</b>，点<b>「收起」</b>可整块藏起来<br>
     触屏笔记本 / 想强制开关圆钮：开始页底部<b>「屏幕按键：自动 / 开 / 关」</b>（记住选择）<br>
     <b>找奶奶</b>：罗盘边上的 <b>◀▶</b> = 她在背后那个方向 · 听到<b>脚步声</b>或看到 <b>🐾</b> = 她就在附近<br>
-    <b style="color:#ffd76a">v6.2 空中跑酷</b>：<b>罗盘找「🏃跑酷墙」</b>——南墙那面深胡桃格栅 + 浅橡木踏板 + 暖光轮廓的<b>壁挂跳板跑道</b>，西端 0.65m 单跳上墙，顺墙爬到 2.45m 接上 26 盏疏密有致的<b>吊顶灯网</b>（板下磨砂玻璃球吊灯），一口气能横穿大半个家。板面加宽，<b>叼着东西也站得住</b>；不落地连踩 <b>10 盏</b>送成就「飞越吊灯」<br>
+    <b style="color:#ffd76a">v6.2 空中跑酷</b>：<b>罗盘找「🏃跑酷墙」</b>——南墙那面深胡桃格栅 + 浅橡木踏板 + 暖光轮廓的<b>壁挂跳板跑道</b>，西端 0.65m 单跳上墙，顺墙爬到 2.45m 接上 26 盏疏密有致的<b>吊顶灯网</b>（板下磨砂玻璃球吊灯），一口气能横穿大半个家。板面加宽，<b>叼着东西也站得住</b>；不落地连踩 <b>10 盏</b>送成就「飞越吊灯」。<b>v7.3 东半环</b>：跑道从南墙东端一路接出去——东南角转角 → 东墙（跨东窗）→ 三间房南墙（跨门洞）→ 三间房西墙（跨两处门洞）→ 北墙脚端台，全程 2.15m（跨窗/跨门板 2.34m），一口气能走到北墙脚<br>
     <b style="color:#ffd76a">v3.6 一日</b>：左上角那口钟 <b>12 秒 = 1 小时</b>，早上 8 点开局。9 点她出门买菜（<b>门口有菜篮子</b>，按 E 翻，翻到钱包她当场翻脸）、13 点来客人、21 点她看电视、22 点<b>自己入夜</b>（午夜模式）、23 点洗完澡、24 点刷完牙睡下；<b>活到早上 8 点算通关</b><br>
     <b style="color:#ffd76a">v3.6 今日搞事</b>：左上角那件事 + 3 分钟倒计时，做完送币并累计<b>连犯天数</b>（3 天送「惯犯灰」）；单局搞事分 <b>500 / 1000</b> 各送一色——新花色要在商城<b>点色块</b>换（数字键只有 1~7）<br>
     <b style="color:#ff6a5a">v3.6 会室</b>：长廊东头那面墙<b>开了一道门</b>——穿过去是第二条更长的走廊，警报灯每 5 米一盏、<b>体力一格不回</b>、身后跟着<b>两团黑</b>。<b>贴着别人家的门框站住别动</b>，3 秒后那团东西就看不见你；<b>听那阵嗡</b>——越尖它越近。活满 60 秒送「回室黄」<br>
@@ -6439,6 +6439,102 @@ function buildWallRun() {
   };
   bridge(17.18, 23.20, 2.34);   // 跨 x=21 南窗（接长跑道东端 → 24.2 墙架）
   bridge(32.10, 36.20, 2.34);   // 跨 x=34.5 南窗（接 31.1 墙架 → 37.2 墙架）
+
+  /* ===== v7.3 东半环（两步计划的第一步）：南墙东延 → 东南转角 → 东墙（跨窗）→ 东北转角 → 三间房南墙（跨门）→ 内转角 → 三间房西墙（两处跨门）→ 北墙脚端台 =====
+     沿用南墙那套「浅橡木踏板 + 黄铜包边 + 前沿暖光 + 三角托架」。常规板高 2.15m、跨窗/跨门过桥板 2.34m（差 0.19m，
+     supportHeight 的 0.26m 自动上台阶内，直接走过去）；进深 0.95m，板底 2.05m——地面人物走路完全不受影响
+     （resolve 只挡 bottom < 0.57 的障碍，且玩家 resolve 的 fromY 恒为 0）。
+     转角用 1.7×1.7 的转角平台：冲刺 100m/s 一帧 1.7m，0.95m 窄板拐直角必掉；门洞处用过桥板（无壁挂托架，跨在门楣上）。 */
+  const H0 = 2.15, H1 = 2.34;
+  const wMesh = (g, geo, m, x, y, z, cast) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); if (cast) { q.castShadow = true; q.receiveShadow = true; } g.add(q); return q; };
+  const wBar = (g, ax, ay, az, bx, by, bz, th, m) => {            // 组内两点间的实心杆（局部坐标）
+    const A = new THREE.Vector3(ax, ay, az), B = new THREE.Vector3(bx, by, bz), d = B.clone().sub(A);
+    const q = new THREE.Mesh(new THREE.BoxGeometry(th, th, d.length()), m);
+    q.position.copy(A).add(B).multiplyScalar(0.5);
+    q.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize());
+    q.castShadow = true; g.add(q); return q;
+  };
+  const wGrp = (cx, cz, ry) => { const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = ry; scene.add(g); return g; };
+  const wCol = (cx, cz, sx, sz, h, ry) => {                       // 组局部尺寸 → 世界 AABB（ry 只取 0 / ±π/2 / π）
+    const alongX = Math.abs(Math.sin(ry)) < 0.5;
+    const c = alongX ? { x0: cx - sx / 2, x1: cx + sx / 2, z0: cz - sz / 2, z1: cz + sz / 2 }
+                     : { x0: cx - sz / 2, x1: cx + sz / 2, z0: cz - sx / 2, z1: cz + sx / 2 };
+    c.top = h; c.bottom = h - ST; c.stand = true; c.tag = 'wallshelf';
+    colliders.push(c); wallCols.push(c);
+  };
+  /* 壁挂板段：局部 X = 板长、Z = 进深、墙在 +Z 侧；ry=0 南墙 / π/2 东墙 / π 三间房南墙（墙在 -Z） */
+  const wSeg = (cx, cz, w, h, ry) => {
+    const g = wGrp(cx, cz, ry), zWl = 0.47, zTip = -SD * 0.34, yArm = h - ST - 0.025, yFoot = h - ST - 0.38;
+    wMesh(g, new THREE.BoxGeometry(w, ST, SD), runBoardM, 0, h - ST / 2, 0, 1);
+    wMesh(g, new THREE.BoxGeometry(w + 0.02, 0.028, SD + 0.02), brass, 0, h - 0.018, 0, 0);
+    wMesh(g, new THREE.BoxGeometry(w - 0.10, 0.022, 0.022), glowM, 0, h - ST - 0.015, -SD / 2 + 0.03, 0);
+    for (const dx of [-w / 2 + 0.28, w / 2 - 0.28]) {
+      wBar(g, dx, yFoot, zWl, dx, yArm, zWl, 0.065, strutM);       // 竖边（贴墙）
+      wBar(g, dx, yArm, zWl, dx, yArm, zTip, 0.065, strutM);       // 横边（托住板底）
+      wBar(g, dx, yFoot, zWl, dx, yArm, zTip, 0.065, strutM);      // 斜边
+    }
+    wCol(cx, cz, w, SD, h, ry);
+  };
+  /* 过桥板（跨窗 / 跨门）：不走壁挂托架，板底两道深色托条 */
+  const wBridge = (cx, cz, w, h, ry) => {
+    const g = wGrp(cx, cz, ry);
+    wMesh(g, new THREE.BoxGeometry(w, ST, SD), runBoardM, 0, h - ST / 2, 0, 1);
+    wMesh(g, new THREE.BoxGeometry(w + 0.02, 0.028, SD + 0.02), brass, 0, h - 0.018, 0, 0);
+    wMesh(g, new THREE.BoxGeometry(w - 0.06, 0.022, 0.022), glowM, 0, h - ST - 0.015, -SD / 2 + 0.03, 0);
+    for (const gx of [-w / 6, w / 6]) wMesh(g, new THREE.BoxGeometry(0.08, 0.06, SD), mat.darkWood, gx, h - ST - 0.03, 0, 0);
+    wCol(cx, cz, w, SD, h, ry);
+  };
+  /* 转角平台：局部 sx×sz；主墙在局部 +Z，侧墙在局部 side·X（side=+1/-1；side=0 表示没有侧墙——凸角外挑平台，
+     此时托架位置由 brkL 显式给出，暖光条两侧都装） */
+  const wPlat = (cx, cz, sx, sz, h, ry, side, brkL) => {
+    const g = wGrp(cx, cz, ry), yArm = h - ST - 0.025, yFoot = h - ST - 0.38;
+    const zWl = sz / 2 + 0.02, xWl = side * (sx / 2 + 0.02);
+    wMesh(g, new THREE.BoxGeometry(sx, ST, sz), runBoardM, 0, h - ST / 2, 0, 1);
+    wMesh(g, new THREE.BoxGeometry(sx + 0.02, 0.028, sz + 0.02), brass, 0, h - 0.018, 0, 0);
+    wMesh(g, new THREE.BoxGeometry(Math.max(0.2, sx - 0.6), 0.022, 0.022), glowM, 0, h - ST - 0.015, -sz / 2 + 0.03, 0);   // 前沿暖光
+    for (const gs of (side ? [-side] : [1, -1]))
+      wMesh(g, new THREE.BoxGeometry(0.022, 0.022, Math.max(0.2, sz - 0.6)), glowM, gs * (sx / 2 - 0.03), h - ST - 0.015, 0, 0);
+    for (const lx of (brkL || [-sx / 2 + 0.32, sx / 2 - 0.32])) {   // 主墙托架
+      wBar(g, lx, yFoot, zWl, lx, yArm, zWl, 0.065, strutM);
+      wBar(g, lx, yArm, zWl, lx, yArm, zWl - 0.55, 0.065, strutM);
+      wBar(g, lx, yFoot, zWl, lx, yArm, zWl - 0.55, 0.065, strutM);
+    }
+    if (side) for (const lz of [-sz / 2 + 0.32, sz / 2 - 0.32]) {   // 侧墙托架
+      wBar(g, xWl, yFoot, lz, xWl, yArm, lz, 0.065, strutM);
+      wBar(g, xWl, yArm, lz, xWl - side * 0.55, yArm, lz, 0.065, strutM);
+      wBar(g, xWl, yFoot, lz, xWl - side * 0.55, yArm, lz, 0.065, strutM);
+    }
+    wCol(cx, cz, sx, sz, h, ry);
+  };
+  /* 在 [a,b] 里等距铺 n 块宽 w 的板，净缝（含两端）均分，返回各块中心 */
+  const fillRun = (a, b, w, n) => { const gap = (b - a - n * w) / (n + 1), cs = []; for (let i = 0; i < n; i++) cs.push(a + gap + w / 2 + i * (w + gap)); return cs; };
+
+  /* ① 南墙东延：x 38.225（东段墙架端面）→ 58.1（东南转角平台西缘），9 块板，净缝 0.14m */
+  fillRun(38.225, 58.1, SW, 9).forEach(x => shelf(x, SW, H0));
+  /* ② 东南转角平台：占 (58.1..59.825, 31.15..32.825)；主墙=东墙(+X)，侧墙=南墙(+Z)→ry=π/2 时 +Z→+X、-X→+Z */
+  wPlat(58.9625, 31.9875, 1.675, 1.725, H0, Math.PI / 2, -1);
+  /* ③ 东墙（x=59.35）：z 31.15 → 16.35；z=22.5 那扇东窗（21.6..23.4）铺 3.8m 过桥板（2.34m） */
+  fillRun(24.4, 31.15, SW, 3).forEach(z => wSeg(59.35, z, SW, H0, Math.PI / 2));
+  wBridge(59.35, 22.5, 3.8, H1, Math.PI / 2);
+  fillRun(16.35, 20.6, SW, 2).forEach(z => wSeg(59.35, z, SW, H0, Math.PI / 2));
+  /* ④ 东北转角平台：占 (58.1..59.825, 14.675..16.35)；主墙=东墙(+X)，侧墙=三间房南墙(-Z)→局部 +X → side=+1 */
+  wPlat(58.9625, 15.5125, 1.675, 1.725, H0, Math.PI / 2, 1);
+  /* ⑤ 三间房南墙（z=15.15）：x 47.9 → 54.5（3 块）；洗澡间门洞 x 55.0..56.5 由 3.6m 过门桥（54.5..58.1）跨过并接住转角平台 */
+  fillRun(47.9, 54.5, SW, 3).forEach(x => wSeg(x, 15.15, SW, H0, Math.PI));
+  wBridge(56.3, 15.15, 3.6, H1, Math.PI);
+  /* ⑥ 内转角平台（三间房外墙凸角处，外挑 1.925×1.7）：x 45.975..47.9、z 14.675..16.375；主墙=房间南墙(z=14.675)，
+     贴墙两副托架落在 x=47.25 / 47.65（都在南墙上）；凸角西侧没有墙可挂，靠东半段托架外挑 */
+  wPlat(46.9375, 15.525, 1.925, 1.7, H0, Math.PI, 0, [-0.7125, -0.3125]);
+  /* ⑦ 三间房西墙（x=46.45）：z 14.675 → 1.35；两处门洞（卧室二 4.0..5.5 / 厕所 9.6..11.0）各铺 3.0m 过门桥 */
+  fillRun(1.35, 3.3, 1.8, 1).forEach(z => wSeg(46.45, z, 1.8, H0, Math.PI / 2));
+  wBridge(46.45, 4.8, 3.0, H1, Math.PI / 2);
+  fillRun(6.3, 8.8, SW, 1).forEach(z => wSeg(46.45, z, SW, H0, Math.PI / 2));
+  wBridge(46.45, 10.3, 3.0, H1, Math.PI / 2);
+  fillRun(11.8, 14.675, 2.4, 1).forEach(z => wSeg(46.45, z, 2.4, H0, Math.PI / 2));
+  /* ⑧ 北墙脚端台：占 (45.93..46.925, 0.15..1.35)；贴北墙(z=0.15)与三间房西墙(x=46.925)，右缘避开北窗(x=45±0.9)；
+        第二步的北墙跑道就从这台子西缘接出去（跨 x=45 北窗 → 跨入户门 → 绕主卧 → 西墙）。 */
+  wPlat(46.4275, 0.75, 0.995, 1.2, H0, Math.PI, -1);
+
   /* 剑麻抓柱 + 跑道绿植 + 通往吊灯线的麻绳桥（纯视觉，无碰撞） */
   for (const [x, h] of [[6.4, 1.15], [24.2, 2.15], [37.2, 2.15]]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.7, 10), M(0xd2b17c, 0.95));
