@@ -40,6 +40,8 @@
   #scoreLine{right:16px;bottom:44px;font-size:12px;color:#ffe6a8;background:rgba(20,24,32,.55);border:1px solid rgba(255,215,106,.45);padding:4px 10px;border-radius:9px;display:none;}
   #scorePop{right:16px;bottom:78px;font-size:15px;font-weight:700;color:#ffd76a;opacity:0;transition:opacity .4s;}
   #mouseStrip{font-size:11.5px;opacity:.9;color:#cfe6ff;}
+  #ringLine{font-size:11.5px;color:#ffd9a0;margin:2px 0;}
+  #ringLine b{color:#ffd76a;}
   #dayBadge{font-size:11.5px;color:#ffe6a8;background:rgba(24,20,34,.55);border:1px solid rgba(255,215,106,.3);
     padding:2px 8px;border-radius:8px;margin-bottom:2px;}
   #dailyStrip{font-size:11px;opacity:.92;color:#d8c8ff;margin-top:2px;display:none;}
@@ -165,6 +167,7 @@
   <div id="coinLine">🪙 猫猫币 <b id="coinVal">0</b> <span style="font-size:11px;opacity:.8">（按 T 逛商城）</span></div>
   <div id="taskStrip"></div>
   <div id="mouseStrip"></div>
+  <div id="ringLine">🏃 环屋环线 <b>0/8</b></div>
   <div id="dailyStrip"></div>
   <span id="helpToggle">❓ 帮助 / 玩法（H）</span>
   <div id="helpBox">
@@ -186,7 +189,7 @@
     <b>手机/平板</b>：左半屏拖动=摇杆走位 · 右半屏滑动=转视角 · 右下只留<b>攻击/拾取/跳跃/冲刺</b>四钮，换弹/甩出/烤肉<b>用到才出现</b>，点<b>「收起」</b>可整块藏起来<br>
     触屏笔记本 / 想强制开关圆钮：开始页底部<b>「屏幕按键：自动 / 开 / 关」</b>（记住选择）<br>
     <b>找奶奶</b>：罗盘边上的 <b>◀▶</b> = 她在背后那个方向 · 听到<b>脚步声</b>或看到 <b>🐾</b> = 她就在附近<br>
-    <b style="color:#ffd76a">v6.2 空中跑酷</b>：<b>罗盘找「🏃跑酷墙」</b>——南墙那面深胡桃格栅 + 浅橡木踏板 + 暖光轮廓的<b>壁挂跳板跑道</b>，西端 0.65m 单跳上墙，顺墙爬到 2.45m 接上 26 盏疏密有致的<b>吊顶灯网</b>（板下磨砂玻璃球吊灯），一口气能横穿大半个家。板面加宽，<b>叼着东西也站得住</b>；不落地连踩 <b>10 盏</b>送成就「飞越吊灯」。<b>v7.3 东半环</b>：跑道从南墙东端一路接出去——东南角转角 → 东墙（跨东窗）→ 三间房南墙（跨门洞）→ 三间房西墙（跨两处门洞）→ 北墙脚端台，全程 2.15m（跨窗/跨门板 2.34m），一口气能走到北墙脚<br>
+    <b style="color:#ffd76a">v6.2 空中跑酷</b>：<b>罗盘找「🏃环线」</b>——南墙那面深胡桃格栅 + 浅橡木踏板 + 暖光轮廓的<b>壁挂跳板跑道</b>，西端 0.65m 单跳上墙，顺墙爬到 2.45m 接上 26 盏疏密有致的<b>吊顶灯网</b>（板下磨砂玻璃球吊灯），一口气能横穿大半个家。板面加宽，<b>叼着东西也站得住</b>；不落地连踩 <b>10 盏</b>送成就「飞越吊灯」。<b>v7.3 东半环</b>：跑道从南墙东端一路接出去——东南角转角 → 东墙（跨东窗）→ 三间房南墙（跨门洞）→ 三间房西墙（跨两处门洞）→ 北墙脚端台，全程 2.15m（跨窗/跨门板 2.34m），一口气能走到北墙脚；<b style="color:#ffd76a">v7.4 全环闭合</b>：北墙（跨北窗→书柜顶长桥→跨入户门）→ 绕主卧（东墙→借门顶吊灯过门→南墙）→ 西墙 → 西南角平台三级台阶回到起点，整圈约 185m。沿环 <b>8 个检查点</b>（罗盘指下一站、左上角「环线 n/8」），<b>必须按序经过、中途落地进度清零</b>；跑完一圈送成就「绕屋一周」，<b>每天首圈 +30🪙</b><br>
     <b style="color:#ffd76a">v3.6 一日</b>：左上角那口钟 <b>12 秒 = 1 小时</b>，早上 8 点开局。9 点她出门买菜（<b>门口有菜篮子</b>，按 E 翻，翻到钱包她当场翻脸）、13 点来客人、21 点她看电视、22 点<b>自己入夜</b>（午夜模式）、23 点洗完澡、24 点刷完牙睡下；<b>活到早上 8 点算通关</b><br>
     <b style="color:#ffd76a">v3.6 今日搞事</b>：左上角那件事 + 3 分钟倒计时，做完送币并累计<b>连犯天数</b>（3 天送「惯犯灰」）；单局搞事分 <b>500 / 1000</b> 各送一色——新花色要在商城<b>点色块</b>换（数字键只有 1~7）<br>
     <b style="color:#ff6a5a">v3.6 会室</b>：长廊东头那面墙<b>开了一道门</b>——穿过去是第二条更长的走廊，警报灯每 5 米一盏、<b>体力一格不回</b>、身后跟着<b>两团黑</b>。<b>贴着别人家的门框站住别动</b>，3 秒后那团东西就看不见你；<b>听那阵嗡</b>——越尖它越近。活满 60 秒送「回室黄」<br>
@@ -315,6 +318,7 @@ const CFG = {
   eatTime: 4,                // 完美烤肉后奶奶偷吃时长（秒）
   bbqRate: 2.5, bbqFlip: 9, bbqPerfect: [60, 90], bbqBurn: 110,  // 烤肉：被动火候/秒、按3翻面+、完美区间、烤糊阈值
   coinPerTask: 30,       // 每完成一个任务获得猫猫币
+  ringCoins: 30, ringScore: 60,   // v7.4：环屋跑酷每天首圈奖励 / 首圈分数
   pistolCost: 30, akCost: 120,
   pistolMag: 5, akMag: 20,          // 弹匣容量
   pistolReload: 2, akReload: 1,     // 换弹秒数
@@ -605,8 +609,8 @@ windowFx(HW-0.12, 7.5*S, -Math.PI/2); windowFx(HW-0.12, 3.5*S, -Math.PI/2); wind
 /* ---- 卧室门（碰一下自动打开） ---- */
 const doorPivot = new THREE.Group();
 doorPivot.position.set(CFG.doorGap[0], 0, 3);
-const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(CFG.doorGap[1]-CFG.doorGap[0]+0.05, 2.2, 0.08), mat.wood);
-doorMesh.position.set((CFG.doorGap[1]-CFG.doorGap[0])/2, 1.1, 0);
+const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(CFG.doorGap[1]-CFG.doorGap[0]+0.05, 2.0, 0.08), mat.wood);   // v7.4：门扇 2.2→2.0m，给门顶吊灯板/西墙跑酷板底（2.22 / 2.05）让净空
+doorMesh.position.set((CFG.doorGap[1]-CFG.doorGap[0])/2, 1.0, 0);
 doorMesh.castShadow = true;
 const knob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), mat.steel);
 knob.position.set(CFG.doorGap[1]-CFG.doorGap[0]-0.12, 1.05, 0.07);
@@ -703,7 +707,7 @@ function albumTop() {
     week: 4, dog: 3, playdead: 3, thief: 3, ally: 3, yarn: 2, nip: 2, tvshop: 2, litter: 2, echo: 1, clut: 2, bell: 2, flyer: 1, lift: 3,
     yogurt: 3, howl: 3, flap: 2, bird: 2, nap: 2, vac: 2, tree: 1, glow: 2,   // v4.0
     mirror: 3, fish: 3, snore: 2, spot: 2, music: 2, vigil: 4, castle: 3, wild: 2, pill: 4, guide: 3,   // v4.1
-    duct: 3, call: 2, pad: 2, lockout: 4, mimic: 2, reclaim: 3, green: 3, sweater: 2, drink: 1, door: 1 };   // v4.2
+    duct: 3, call: 2, pad: 2, lockout: 4, mimic: 2, reclaim: 3, green: 3, sweater: 2, drink: 1, door: 1, ring: 4 };   // v4.2 / v7.4
   return Object.keys(ALBUM).map(k => ({ k, n: ALBUM[k].n, text: ALBUM[k].text, sc: (w[k] || 1) * ALBUM[k].n }))
     .sort((a, b) => b.sc - a.sc).slice(0, 3);
 }
@@ -1153,7 +1157,7 @@ chair(BIGT.x + BIGT.hw + 0.62, BIGT.z + 0.3, -Math.PI / 2);
   const frame = (x, y, z, ry, w, h, art) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
     g.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.07, h + 0.07, 0.03), mat.darkWood));
     const pt = new THREE.Mesh(new THREE.PlaneGeometry(w, h), M(art, 0.9)); pt.position.z = 0.017; g.add(pt); };
-  frame(31, 1.8, 0.14, 0, 0.52, 0.38, 0xf0d9b8);
+  frame(30.05, 1.8, 0.14, 0, 0.52, 0.38, 0xf0d9b8);   // v7.4：x 31→30.05，让开北墙跑酷板 x=31.187 的三角托架
   frame(42.5, 1.75, 0.14, 0, 0.38, 0.52, 0xd9e6f0);
   frame(59.86, 1.7, 22, -Math.PI / 2, 0.62, 0.44, 0xe8dcc8);
 }
@@ -1218,15 +1222,15 @@ chair(BIGT.x + BIGT.hw + 0.62, BIGT.z + 0.3, -Math.PI / 2);
   if (books.instanceColor) books.instanceColor.needsUpdate = true;
   scene.add(books);
   colliders.push({ x0: bx - BW / 2, x1: bx + BW / 2, z0: bz - BD / 2, z1: bz + BD / 2, top: BH, stand: true, tag: 'bookshelf' });
-  // 柜顶两盆小绿植 + 一只相框
-  for (const dx of [-1.9, 1.85]) {
+  // v7.4：柜顶摆件挪走（北墙跑道 2.15m 从柜顶 2.0m 上方 5cm 穿过，摆件会穿板）——两盆小绿植改放西墙矮柜顶，相框改放北墙玄关矮柜顶
+  for (const pz of [10.62, 11.12]) {
     const pt = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.22, 10), M(0xe07850, 0.9));
-    pt.position.set(bx + dx, BH + 0.11, bz); pt.castShadow = true; scene.add(pt);
+    pt.position.set(0.55, 0.85, pz); pt.castShadow = true; scene.add(pt);
     for (let i = 0; i < 5; i++) { const lf = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), mat.plant);
-      lf.position.set(bx + dx + Math.cos(i * 1.3) * 0.09, BH + 0.28 + (i % 2) * 0.05, bz + Math.sin(i * 1.3) * 0.09); scene.add(lf); }
+      lf.position.set(0.55 + Math.cos(i * 1.3) * 0.09, 1.02 + (i % 2) * 0.05, pz + Math.sin(i * 1.3) * 0.09); scene.add(lf); }
   }
-  { const fr = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.38), mat.darkWood); fr.position.set(bx + 0.2, BH + 0.15, bz); scene.add(fr);
-    const ph = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.3), M(0xf0d9b8, 0.9)); ph.position.set(bx + 0.175, BH + 0.15, bz); ph.rotation.y = -Math.PI / 2; scene.add(ph); }
+  { const fr = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.38), mat.darkWood); fr.position.set(14.0, 0.94, 0.57); fr.rotation.y = Math.PI / 2; scene.add(fr);
+    const ph = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.3), M(0xf0d9b8, 0.9)); ph.position.set(14.0, 0.94, 0.595); scene.add(ph); }
 }
 { // ② 电视区地毯（纯地面陈设，不占地也不挡路）
   const rg = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.8), mat.rug);
@@ -3515,6 +3519,7 @@ const ACH = {
   stray_cat:     '别人家的猫：把 102 那位的猫摸到它主人抄锅出来',
   dawn_cat:       '熬到天亮：从早上 8 点一直活到第二天 8 点',
   week_cat:       '惯犯一周：今日搞事连续完成 7 天',
+  ring_lap:       '绕屋一周：沿贴墙跑道按序踩完 8 个检查点、跑完整间屋子一圈',
   /* v3.7 */
   yarn_master:    '毛线球马拉松：一团线滚遍五个点位',
   nip_head:       '薄荷脑袋：啃一株灶台边的猫薄荷',
@@ -6475,13 +6480,13 @@ function buildWallRun() {
     }
     wCol(cx, cz, w, SD, h, ry);
   };
-  /* 过桥板（跨窗 / 跨门）：不走壁挂托架，板底两道深色托条 */
-  const wBridge = (cx, cz, w, h, ry) => {
+  /* 过桥板（跨窗 / 跨门）：不走壁挂托架，板底两道深色托条；bars=false 时连托条也不装（跨入户门那一段要让门扇从板底扫过） */
+  const wBridge = (cx, cz, w, h, ry, bars = true) => {
     const g = wGrp(cx, cz, ry);
     wMesh(g, new THREE.BoxGeometry(w, ST, SD), runBoardM, 0, h - ST / 2, 0, 1);
     wMesh(g, new THREE.BoxGeometry(w + 0.02, 0.028, SD + 0.02), brass, 0, h - 0.018, 0, 0);
     wMesh(g, new THREE.BoxGeometry(w - 0.06, 0.022, 0.022), glowM, 0, h - ST - 0.015, -SD / 2 + 0.03, 0);
-    for (const gx of [-w / 6, w / 6]) wMesh(g, new THREE.BoxGeometry(0.08, 0.06, SD), mat.darkWood, gx, h - ST - 0.03, 0, 0);
+    if (bars) for (const gx of [-w / 6, w / 6]) wMesh(g, new THREE.BoxGeometry(0.08, 0.06, SD), mat.darkWood, gx, h - ST - 0.03, 0, 0);
     wCol(cx, cz, w, SD, h, ry);
   };
   /* 转角平台：局部 sx×sz；主墙在局部 +Z，侧墙在局部 side·X（side=+1/-1；side=0 表示没有侧墙——凸角外挑平台，
@@ -6534,6 +6539,36 @@ function buildWallRun() {
   /* ⑧ 北墙脚端台：占 (45.93..46.925, 0.15..1.35)；贴北墙(z=0.15)与三间房西墙(x=46.925)，右缘避开北窗(x=45±0.9)；
         第二步的北墙跑道就从这台子西缘接出去（跨 x=45 北窗 → 跨入户门 → 绕主卧 → 西墙）。 */
   wPlat(46.4275, 0.75, 0.995, 1.2, H0, Math.PI, -1);
+
+  /* ===== v7.4 第二步（闭合 + 奖励）：北墙（跨北窗 → 书柜顶长桥 → 跨入户门）→ 绕主卧（东墙 → 借卧室门顶吊灯过门 → 南墙）→ 西墙 → 西南角平台 + 三级下阶梯回起点 =====
+     高度纪律同前：常规板 2.15m；跨窗桥 2.34m；跨入户门那段 2.40m（门框顶 2.44，板前移 0.15m 让开；门扇顶 2.29，
+     板底 2.30 正好让门从底下扫过）；主卧门洞不铺新板——既有门顶吊灯板 [1.5, 3.5, 2.30] 刚好 1.45×0.85 横跨门洞，
+     板底 2.22 高于门扇顶 2.0（门扇截短到 2.0m，给西墙板底 2.05 让净空）。 */
+  const H2 = 2.40;
+  /* ⑨ 北窗过桥（x 44.1..45.9）：从北墙脚端台西缘 45.93 铺到 44.0，顶 2.34 */
+  wBridge(44.965, 0.625, 1.93, H1, Math.PI);
+  /* ⑩ 北墙西段：x 27.3 → 44.0（8 块 2.05m，净缝 0.033） */
+  fillRun(27.3, 44.0, SW, 8).forEach(x => wSeg(x, 0.625, SW, H0, Math.PI));
+  /* ⑪ 大书柜顶（x 21.5..26.5，柜顶 2.0m）：6.6m 长过桥板 20.7..27.3，板下两根托条直接压在柜顶上（柜顶摆件已挪走） */
+  wBridge(24.0, 0.625, 6.6, H0, Math.PI);
+  /* ⑫ 北墙门东段：x 5.65 → 20.7（7 块，净缝 0.0875） */
+  fillRun(5.65, 20.7, SW, 7).forEach(x => wSeg(x, 0.625, SW, H0, Math.PI));
+  /* ⑬ 跨入户门：板 2.40m、前移到 z 0.30..1.25（让开门框 z≤0.27 与门扇弧顶 2.29），西端伸到主卧东墙 x=3.06 兼作转角平台 */
+  wBridge(4.355, 0.775, 2.59, H2, Math.PI, false);
+  /* ⑭ 主卧东墙（x=3.06，z 0.15..3.0）：从门桥南缘 z=1.25 到东南凸角平台 z=2.31，一块 0.95m 板（净缝 0.055） */
+  wSeg(3.535, 1.78, 0.95, H0, -Math.PI / 2);
+  /* ⑮ 主卧东南凸角平台：x 3.08..4.78、z 2.31..4.01；主墙=主卧东墙，托架只挂在墙上 z=2.55 / 2.90 两处（南端是凸角没墙） */
+  wPlat(3.93, 3.16, 1.7, 1.7, H0, -Math.PI / 2, 0, [-0.61, -0.26]);
+  /* ⑯ 主卧南墙（z=3.06 外侧）：东段 x 2.19..3.04 一块接凸角平台；门洞 x 1.0..2.05 由既有门顶吊灯板（x 0.775..2.225）跨过；
+        吊灯板与西墙板（x 0.15..1.10）在 x 0.775..1.10 重叠，顺手充当西南转角（2.30 ↔ 2.15 一步台阶） */
+  wSeg(2.615, 3.535, 0.85, H0, Math.PI);
+  /* ⑰ 西墙（x=0.15）：z 3.06 → 31.10；首块 3.06..5.11 垫在门顶吊灯板下面，余下 25.99m 12 块 2.05m（净缝 0.107） */
+  wSeg(0.625, 4.085, SW, H0, -Math.PI / 2);
+  fillRun(5.11, 31.10, SW, 12).forEach(z => wSeg(0.625, z, SW, H0, -Math.PI / 2));
+  /* ⑱ 西南转角平台：x 0.15..1.85、z 31.10..32.80；主墙=南墙，侧墙=西墙 */
+  wPlat(1.0, 31.95, 1.7, 1.7, H0, 0, -1);
+  /* ⑲ 回起点三级下阶梯（贴南墙 z=32.35，0.40 宽）：1.65 → 1.15 → 0.65，与起点 0.65 台面齐平 */
+  [[2.08125, 1.65], [2.5125, 1.15], [2.94375, 0.65]].forEach(([x, h]) => wSeg(x, 32.35, 0.40, h, 0));
 
   /* 剑麻抓柱 + 跑道绿植 + 通往吊灯线的麻绳桥（纯视觉，无碰撞） */
   for (const [x, h] of [[6.4, 1.15], [24.2, 2.15], [37.2, 2.15]]) {
@@ -8680,7 +8715,9 @@ function updateCompass() {
   h += cmpMark('厨房', bd(kitX - 0.6 - player.pos.x, kitZ - player.pos.z), '#8fd3ff');
   if (tvOn) h += cmpMark('电视', bd(8*S - player.pos.x, TV_Z + 0.05 - player.pos.z), '#c9b8ff');
   h += cmpMark('床', bd(1.5 - player.pos.x, 1.15 - player.pos.z), '#9fda9f');
-  h += cmpMark('🏃跑酷墙', bd(14.6 - player.pos.x, 32.3 - player.pos.z), '#ffd08a');   // v6.1：定位南墙壁挂跑道
+  const rc = RING.cps[RING.next % 8];   // v7.4：定位环线下一站（起点 / 下一检查点 / 冲线）
+  h += cmpMark('🏃环线' + (RING.next >= 8 ? '冲线' : RING.next === 0 ? '起点' : RING.next + '/8'),
+    bd(rc[0] - player.pos.x, rc[1] - player.pos.z), '#ffd08a');
   let nm = null, nd = 1e9;   // v3.0 B6：把最近的一只老鼠也标到罗盘上
   for (const m of mice) {
     if (m.saved || !m.shown) continue;
@@ -8924,6 +8961,70 @@ function dailyTick(dt) {
   }
   if (Math.floor(DAILY.left) !== DAILY.shown) { DAILY.shown = Math.floor(DAILY.left); renderDaily(); }
 }
+
+/* ================= v7.4：环屋猫跑酷——8 个检查点 / 环线进度 / 每日首圈奖励 =================
+   环线：南墙西端阶梯(0) → 南墙东延(1) → 东墙窗桥(2) → 三间房南墙(3) → 北墙脚端台(4) → 北墙书柜顶(5)
+        → 西墙书桌上方(6) → 西墙南段(7) → 西南角下台阶回到起点(0) 冲线。
+   规则：必须按序经过；中途落到地面（feet<0.5）进度清零；踩齐 0..7 后再回到起点算一圈。
+   每天（本地日号同今日搞事）首圈 +CFG.ringCoins 🪙 + 分数 + 成就「绕屋一周」+ 相册；之后同一天再绕只报时、记最佳。 */
+const RING = {
+  cps: [[4.2, 32.35, 0.65], [48.1625, 32.35, 2.15], [59.35, 22.5, 2.34], [51.2, 15.15, 2.15],
+        [46.4275, 0.75, 2.15], [24.0, 0.625, 2.15], [0.625, 17.0265, 2.15], [0.625, 27.8112, 2.15]],
+  names: ['南墙阶梯', '南墙东延', '东墙窗桥', '三间房南墙', '北墙脚端台', '北墙书柜顶', '西墙书桌', '西墙南段'],
+  r: 1.25, next: 0, t: 0, doneDay: 0, best: 0,
+};
+try {
+  const r = JSON.parse(localStorage.getItem('imacat-ring') || '{}');
+  if (typeof r.doneDay === 'number') RING.doneDay = r.doneDay;
+  if (typeof r.best === 'number') RING.best = r.best;
+} catch (e) {}
+function saveRing() { try { localStorage.setItem('imacat-ring', JSON.stringify({ doneDay: RING.doneDay, best: RING.best })); } catch (e) {} }
+function ringFmt(t) { return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'); }
+function ringRender() {
+  const el = document.getElementById('ringLine');
+  if (!el) return;
+  const n = Math.min(RING.next, 8);
+  el.innerHTML = '🏃 环屋环线 <b>' + n + '/8' + (RING.next >= 8 ? ' 冲线' : '') + '</b> · ' +
+    (RING.doneDay === dayNum() ? '今日首圈已领' : '今日首圈 +' + CFG.ringCoins + '🪙');
+}
+function ringReset(msg) {
+  if (!RING.next && !RING.t) return;
+  RING.next = 0; RING.t = 0; ringRender();
+  if (msg) toast(msg, true);
+}
+function ringLap() {
+  const t = RING.t, nm = ringFmt(t);
+  if (t > 3 && (!RING.best || t < RING.best)) RING.best = t;
+  saveRing();
+  if (RING.doneDay !== dayNum()) {
+    RING.doneDay = dayNum(); saveRing();
+    addCoins(CFG.ringCoins, '绕屋一周'); addScore(CFG.ringScore, '绕屋一周');
+    unlock('ring_lap'); albumPush('ring', '沿着贴墙跑道绕了整间屋子一整圈');
+    toast('<b>绕屋一周完成！</b>用时 <b>' + nm + '</b> · 今日首圈猫猫币 +' + CFG.ringCoins + ' 🪙', true);
+    tone(660, 1180, 0.25, 'sine', 0.25);
+  } else {
+    addScore(5, '环线加圈');
+    toast('<b>又绕完一圈！</b>用时 <b>' + nm + '</b>（今日首圈奖励已领，最佳 ' + (RING.best ? ringFmt(RING.best) : '--') + '）', true);
+    tone(720, 1080, 0.18, 'sine', 0.18);
+  }
+}
+function ringTick(dt) {
+  if (!started || player.dead || player.zone !== 'house') { ringReset(); return; }
+  if (player.feet < 0.5) { ringReset('落地了——环线进度清零，回<b>南墙西端阶梯</b>重新起跑'); return; }
+  if (RING.next > 0) RING.t += dt;
+  const k = RING.next % 8, cp = RING.cps[k];
+  if (Math.hypot(player.pos.x - cp[0], player.pos.z - cp[1]) > RING.r || Math.abs(player.feet - cp[2]) > 0.35) return;
+  if (RING.next === 8) { ringLap(); RING.next = 1; RING.t = 0; ringRender(); return; }   // 冲线后已经站在起点上，下一站直接是 1
+  if (RING.next === 0) {
+    RING.next = 1; RING.t = 0; ringRender();
+    toast('🏃 环线起跑（1/8 <b>' + RING.names[0] + '</b>）—— 沿墙一路绕屋一圈', true);
+    return;
+  }
+  RING.next++; ringRender();
+  if (RING.next < 8) toast('🏃 环线 ' + RING.next + '/8 · <b>' + RING.names[k] + '</b>');
+  else toast('🏃 环线 8/8 —— 沿西墙下台阶到<b>南墙西端阶梯</b>冲线！', true);
+}
+ringRender();
 let dailyEl = null;
 function renderDaily() {
   if (!dailyEl) dailyEl = document.getElementById('dailyStrip');
@@ -12674,6 +12775,7 @@ function updatePlayer(dt) {
       player.feet = s2; player.vel.y = 0; player.onGround = true; player.airJump = false;
     }
   }
+  ringTick(dt);   // v7.4：环屋跑酷检查点 / 落地清零 / 每日首圈奖励
   // 蹭倒桌上物件
   const moving = Math.hypot(player.vel.x, player.vel.z) > 1.2;
   for (const pr of props) {
@@ -12816,6 +12918,7 @@ window.__G = { CFG, S, HW, HD, colliders, player, grandma, G, pickables, centerT
   basket, spawnBasket, basketTake, basketLeft, nearBasket, mobBlock, updateDoorGlow, petStrayCat, updateCatsHall,
   paws, spawnPaw, pawStep, updatePaws, nearestPaws,
   DAY, dayTick, hourEvent, clockLabel, dawnWin, renderDayBadge, DAILY, DAILY_POOL, rollDaily, dailyHit, dailyDone, streakData, saveStreak,
+  RING, ringTick, ringRender, ringLap, ringReset,
   ALBUM, albumPush, albumTop, albumCommit, albumBest: () => albumBest, tvSlideCount, drawCatSlide,
   furIdUnlock, furScoreCheck: scoreFurCheck, addCoins, get furScoreTier() { return furScoreTier; }, setFurScoreTier: v => { furScoreTier = v; },
   panFarFromHer, get panMesh() { return kitchenPan; },
